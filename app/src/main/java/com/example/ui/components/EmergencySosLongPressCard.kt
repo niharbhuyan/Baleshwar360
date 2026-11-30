@@ -255,8 +255,7 @@ fun EmergencySosLongPressCard(
                                     permissionLauncher.launch(
                                         arrayOf(
                                             Manifest.permission.ACCESS_FINE_LOCATION,
-                                            Manifest.permission.ACCESS_COARSE_LOCATION,
-                                            Manifest.permission.SEND_SMS
+                                            Manifest.permission.ACCESS_COARSE_LOCATION
                                         )
                                     )
                                     isPressing = true

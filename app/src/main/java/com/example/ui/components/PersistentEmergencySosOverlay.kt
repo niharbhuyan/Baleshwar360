@@ -186,7 +186,7 @@ fun PersistentEmergencySosOverlay(
         }
     }
 
-    // Runtime permission launcher for RECORD_AUDIO (+ CALL_PHONE for direct 112 call)
+    // Runtime permission launcher for RECORD_AUDIO (112 dialing uses zero-permission ACTION_DIAL)
     val voiceGuardPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestMultiplePermissions()
     ) { permissions ->
@@ -200,7 +200,7 @@ fun PersistentEmergencySosOverlay(
                 if (language == AppLanguage.ODIA)
                     "🎤 ଫୋରଗ୍ରାଉଣ୍ଡ 'Help me' ଭଏସ୍ ଗାର୍ଡ ସକ୍ରିୟ! ଆପ୍ ଖୋଲା ଥିବା ବେଳେ 'Help me' କୁହନ୍ତୁ।"
                 else
-                    "🎤 Foreground 'Help me' Voice Guard active! Say 'Help me' anytime while app is open to call 112.",
+                    "🎤 Foreground 'Help me' Voice Guard active! Say 'Help me' anytime while app is open to dial 112.",
                 Toast.LENGTH_LONG
             ).show()
         } else {
@@ -222,29 +222,19 @@ fun PersistentEmergencySosOverlay(
                 context,
                 Manifest.permission.RECORD_AUDIO
             ) == PackageManager.PERMISSION_GRANTED
-            val hasCall = ContextCompat.checkSelfPermission(
-                context,
-                Manifest.permission.CALL_PHONE
-            ) == PackageManager.PERMISSION_GRANTED
             if (hasMic) {
                 foregroundVoiceTrigger.setArmed(true)
                 foregroundVoiceTrigger.onAppResumed()
-                if (!hasCall) {
-                    voiceGuardPermissionLauncher.launch(arrayOf(Manifest.permission.CALL_PHONE))
-                } else {
-                    Toast.makeText(
-                        context,
-                        if (language == AppLanguage.ODIA)
-                            "🎤 'Help me' ଭଏସ୍ ଗାର୍ଡ ସକ୍ରିୟ ହେଲା (୧୧୨ ଜରୁରୀ କଲ୍)"
-                        else
-                            "🎤 Listening in foreground: Say 'Help me' to call 112",
-                        Toast.LENGTH_SHORT
-                    ).show()
-                }
+                Toast.makeText(
+                    context,
+                    if (language == AppLanguage.ODIA)
+                        "🎤 'Help me' ଭଏସ୍ ଗାର୍ଡ ସକ୍ରିୟ ହେଲା (୧୧୨ ଜରୁରୀ ଡାଏଲ୍)"
+                    else
+                        "🎤 Listening in foreground: Say 'Help me' to dial 112",
+                    Toast.LENGTH_SHORT
+                ).show()
             } else {
-                val needed = mutableListOf(Manifest.permission.RECORD_AUDIO)
-                if (!hasCall) needed.add(Manifest.permission.CALL_PHONE)
-                voiceGuardPermissionLauncher.launch(needed.toTypedArray())
+                voiceGuardPermissionLauncher.launch(arrayOf(Manifest.permission.RECORD_AUDIO))
             }
         } else {
             foregroundVoiceTrigger.setArmed(false)

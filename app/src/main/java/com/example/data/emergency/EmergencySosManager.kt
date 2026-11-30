@@ -218,56 +218,31 @@ object EmergencySosManager {
     }
 
     /**
-     * Dispatches SMS to pre-set emergency contacts.
-     * Uses SmsManager if SEND_SMS permission is granted, otherwise falls back to ACTION_SENDTO intent.
+     * Dispatches SMS to pre-set emergency contacts using Play-compliant zero-permission
+     * ACTION_SENDTO (smsto:) intent pre-filled with GPS location and alert body.
      */
     fun sendSosSms(
         context: Context,
         recipients: List<String>,
         message: String
     ): Boolean {
-        val hasSmsPermission = ContextCompat.checkSelfPermission(
-            context,
-            Manifest.permission.SEND_SMS
-        ) == PackageManager.PERMISSION_GRANTED
-
-        if (hasSmsPermission) {
-            try {
-                @Suppress("DEPRECATION")
-                val smsManager = SmsManager.getDefault()
-                val parts = smsManager.divideMessage(message)
-                for (number in recipients) {
-                    val cleanNumber = number.replace("-", "").replace(" ", "").trim()
-                    if (parts.size > 1) {
-                        smsManager.sendMultipartTextMessage(cleanNumber, null, parts, null, null)
-                    } else {
-                        smsManager.sendTextMessage(cleanNumber, null, message, null, null)
-                    }
-                }
-                return true
-            } catch (e: Exception) {
-                Log.e(TAG, "SmsManager send failed, launching fallback intent: ${e.message}")
-            }
-        }
-
-        // Fallback: Launch SMS application with pre-filled numbers and text
-        try {
-            val cleanNumbers = recipients.joinToString(";") { it.replace("-", "").trim() }
+        return try {
+            val cleanNumbers = recipients.joinToString(";") { it.replace("-", "").replace(" ", "").trim() }
             val smsUri = Uri.parse("smsto:$cleanNumbers")
             val intent = Intent(Intent.ACTION_SENDTO, smsUri).apply {
                 putExtra("sms_body", message)
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
             context.startActivity(intent)
-            return true
+            true
         } catch (e: Exception) {
-            Log.e(TAG, "Fallback SMS intent failed: ${e.message}")
-            return false
+            Log.e(TAG, "SOS SMS intent failed: ${e.message}")
+            false
         }
     }
 
     /**
-     * Initiates immediate call to the nearest police station or 112 control room.
+     * Initiates immediate dialer launch for the nearest police station or 112 control room.
      */
     fun dialPoliceControlRoom(context: Context, phoneNumber: String): Boolean {
         return try {
@@ -284,30 +259,11 @@ object EmergencySosManager {
     }
 
     /**
-     * Initiates an immediate direct call to Balasore Emergency Helpline 112 using CALL_PHONE permission.
-     * If CALL_PHONE permission is granted, uses Intent.ACTION_CALL for immediate 1-tap dialing.
-     * Otherwise or upon security fallback, falls back to Intent.ACTION_DIAL.
+     * Opens the system dialer pre-filled with Balasore Emergency Helpline 112 using
+     * Play-compliant zero-permission Intent.ACTION_DIAL.
      */
     fun makeDirectEmergencyCall(context: Context, phoneNumber: String = POLICE_CONTROL_ROOM_112): Boolean {
         val cleanNumber = phoneNumber.replace("-", "").trim()
-        val hasCallPermission = ContextCompat.checkSelfPermission(
-            context,
-            Manifest.permission.CALL_PHONE
-        ) == PackageManager.PERMISSION_GRANTED
-
-        if (hasCallPermission) {
-            try {
-                val callIntent = Intent(Intent.ACTION_CALL).apply {
-                    data = Uri.parse("tel:$cleanNumber")
-                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                }
-                context.startActivity(callIntent)
-                return true
-            } catch (e: Exception) {
-                Log.w(TAG, "Direct ACTION_CALL failed, falling back to ACTION_DIAL: ${e.message}")
-            }
-        }
-
         return dialPoliceControlRoom(context, cleanNumber)
     }
 

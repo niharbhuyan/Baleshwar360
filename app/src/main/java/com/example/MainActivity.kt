@@ -601,28 +601,10 @@ fun BalasoreApp(
         }
     }
 
-    // Emergency 112 Call Launcher using CALL_PHONE permission
-    val emergencyCallLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestPermission()
-    ) { isGranted ->
-        if (isGranted) {
-            EmergencySosManager.makeDirectEmergencyCall(context, "112")
-        } else {
-            Toast.makeText(
-                context,
-                if (uiState.language == AppLanguage.ODIA) "କଲ୍ ଅନୁମତି ଆବଶ୍ୟକ। ଡାଏଲର୍ ଖୋଲାଯାଉଛି..." else "CALL_PHONE permission required. Opening dialer for 112...",
-                Toast.LENGTH_SHORT
-            ).show()
-            EmergencySosManager.dialPoliceControlRoom(context, "112")
-        }
-    }
-
+    // Play-compliant zero-permission Emergency 112 Dialer trigger (ACTION_DIAL)
     val triggerEmergency112Call = {
-        if (ContextCompat.checkSelfPermission(context, Manifest.permission.CALL_PHONE) == PackageManager.PERMISSION_GRANTED) {
-            EmergencySosManager.makeDirectEmergencyCall(context, "112")
-        } else {
-            emergencyCallLauncher.launch(Manifest.permission.CALL_PHONE)
-        }
+        EmergencySosManager.dialPoliceControlRoom(context, "112")
+        Unit
     }
 
     // Auto-check for updates on app launch

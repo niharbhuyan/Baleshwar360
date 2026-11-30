@@ -41,6 +41,7 @@ import androidx.compose.material.icons.filled.Hub
 import androidx.compose.material.icons.filled.Layers
 import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material.icons.filled.Streetview
 import androidx.compose.material.icons.filled.Whatshot
 import androidx.compose.material.icons.filled.ZoomIn
 import androidx.compose.material.icons.filled.ZoomOut
@@ -521,6 +522,7 @@ fun OsmCivicEyeOverlayComponent(
     var filterState by remember { mutableStateOf(CivicEyeMapFilterState()) }
     var clusteringEnabled by remember { mutableStateOf(true) }
     var showHeatmapLayer by remember { mutableStateOf(false) }
+    var streetViewMode by remember { mutableStateOf(false) }
     var currentZoom by remember { mutableDoubleStateOf(initialZoom) }
     var viewportBounds by remember { mutableStateOf<CivicMapViewportBounds?>(null) }
     var selectedReport by remember { mutableStateOf<CivicReportEntity?>(null) }
@@ -734,8 +736,44 @@ fun OsmCivicEyeOverlayComponent(
                         )
                     }
 
-                    // Heatmap & Clustering Toggle Chips
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    // Street View, Heatmap & Clustering Toggle Chips
+                    Row(
+                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        val streetViewTarget = selectedReport ?: visibleReports.firstOrNull()
+                        FilterChip(
+                            selected = streetViewMode,
+                            onClick = {
+                                if (streetViewTarget != null) {
+                                    if (selectedReport == null) selectedReport = streetViewTarget
+                                    streetViewMode = !streetViewMode
+                                }
+                            },
+                            enabled = streetViewTarget != null,
+                            modifier = Modifier
+                                .heightIn(min = 36.dp)
+                                .testTag("osm_civic_streetview_toggle"),
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = Icons.Default.Streetview,
+                                    contentDescription = "Toggle Google Maps Street View for selected road defect",
+                                    modifier = Modifier.size(14.dp)
+                                )
+                            },
+                            label = {
+                                Text(
+                                    text = if (streetViewMode) "Street ON" else "Street View",
+                                    fontSize = 10.5.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = Color(0xFF7C3AED),
+                                selectedLabelColor = Color.White,
+                                selectedLeadingIconColor = Color(0xFFE9D5FF)
+                            )
+                        )
                         FilterChip(
                             selected = showHeatmapLayer,
                             onClick = { showHeatmapLayer = !showHeatmapLayer },
@@ -931,7 +969,7 @@ fun OsmCivicEyeOverlayComponent(
 
         // Selected Civic Eye Report Detail Card
         AnimatedVisibility(
-            visible = selectedReport != null,
+            visible = selectedReport != null && !streetViewMode,
             enter = slideInVertically(initialOffsetY = { it }) + fadeIn(),
             exit = slideOutVertically(targetOffsetY = { it }) + fadeOut(),
             modifier = Modifier
@@ -959,6 +997,25 @@ fun OsmCivicEyeOverlayComponent(
                         }
                     },
                     onDismiss = { selectedReport = null }
+                )
+            }
+        }
+
+        // Embedded Google Maps Street View API Overlay for the selected road defect marker
+        val activeStreetViewReport = selectedReport ?: visibleReports.firstOrNull()
+        AnimatedVisibility(
+            visible = streetViewMode && activeStreetViewReport != null,
+            enter = fadeIn(),
+            exit = fadeOut(),
+            modifier = Modifier.fillMaxSize()
+        ) {
+            activeStreetViewReport?.let { targetReport ->
+                CivicDefectStreetViewOverlay(
+                    selectedReport = targetReport,
+                    allReports = visibleReports.ifEmpty { resolvedReports },
+                    language = language,
+                    onSelectReport = { picked -> selectedReport = picked },
+                    onExitStreetView = { streetViewMode = false }
                 )
             }
         }

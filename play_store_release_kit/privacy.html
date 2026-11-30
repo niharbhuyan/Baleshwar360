@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Privacy Policy - Baleshwar 360</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Noto+Sans+Oriya:wght@500;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --primary: #0284c7;
+      --slate-900: #0f172a;
+      --slate-700: #334155;
+      --slate-500: #64748b;
+      --slate-200: #e2e8f0;
+      --slate-50: #f8fafc;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      background: #f8fafc;
+      color: var(--slate-900);
+      line-height: 1.7;
+      padding: 32px 16px 64px;
+      display: flex;
+      justify-content: center;
+    }
+    .container {
+      max-width: 820px;
+      width: 100%;
+      background: white;
+      border-radius: 20px;
+      padding: 40px 36px;
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.05);
+      border: 1px solid var(--slate-200);
+    }
+    .back-nav {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--primary);
+      text-decoration: none;
+      margin-bottom: 24px;
+    }
+    .back-nav:hover { text-decoration: underline; }
+    h1 { font-size: 30px; font-weight: 800; color: var(--slate-900); margin-bottom: 6px; }
+    .meta {
+      font-size: 13px;
+      color: var(--slate-500);
+      margin-bottom: 28px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--slate-200);
+    }
+    h2 { font-size: 18px; font-weight: 700; color: var(--slate-900); margin-top: 28px; margin-bottom: 10px; }
+    p { margin-bottom: 14px; color: var(--slate-700); font-size: 14.5px; }
+    ul { margin-left: 24px; margin-bottom: 16px; color: var(--slate-700); font-size: 14.5px; }
+    li { margin-bottom: 8px; }
+    a { color: var(--primary); text-decoration: underline; }
+    code {
+      background: #f1f5f9;
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-size: 13px;
+      color: #0f172a;
+    }
+    .badge {
+      background: #dcfce7;
+      color: #15803d;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 6px;
+      display: inline-block;
+      margin-bottom: 16px;
+    }
+    .disclaimer-box {
+      background: #fffbeb;
+      border: 1px solid #fde68a;
+      border-radius: 12px;
+      padding: 16px 20px;
+      margin: 18px 0;
+      font-size: 13.5px;
+      color: #78350f;
+    }
+    .contact-box {
+      background: var(--slate-50);
+      border-radius: 12px;
+      padding: 20px;
+      border: 1px solid var(--slate-200);
+      margin-top: 24px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <a href="/" class="back-nav">&larr; Back to Baleshwar 360 App Overview</a>
+    <div class="badge">Google Play Developer Policy Compliant</div>
+    <h1>Privacy Policy</h1>
+    <div class="meta">
+      <strong>Application:</strong> Baleshwar 360 &bull; <strong>Package ID:</strong> com.niharsales.baleshwar360 &bull; <strong>Effective Date:</strong> November 30, 2026 &bull; <strong>Developer:</strong> Nihar Bhuyan
+    </div>
+
+    <div class="disclaimer-box">
+      <strong>Independent Community Information Disclaimer:</strong> Baleshwar 360 is an independent local utility, tourism, and community guide built by Nihar Bhuyan. It is <strong>not affiliated with, endorsed by, or representing any government entity</strong>. Public safety helplines, weather bulletins, and disaster preparedness references are aggregated from publicly accessible sources (such as IMD, Open-Meteo, OpenWeatherMap, and public Odisha emergency directories).
+    </div>
+
+    <h2>1. Introduction</h2>
+    <p>
+      This Privacy Policy explains how <strong>Baleshwar 360</strong> (<code>com.niharsales.baleshwar360</code>), developed by <strong>Nihar Bhuyan</strong> (<a href="mailto:niharbhuyan@gmail.com">niharbhuyan@gmail.com</a>), handles user data in compliance with Google Play Developer Program Policies and applicable Indian privacy laws.
+    </p>
+
+    <h2>2. Data We Process &amp; Local-First Storage</h2>
+    <ul>
+      <li><strong>No Mandatory Account:</strong> Core features—including local Balasore news, weather, Chandipur tidal schedules, tourism discovery, route planning, bus/train directories, and emergency helplines—work without creating an account.</li>
+      <li><strong>Optional Google Sign-In (Civic Eye Cloud Sync):</strong> If you choose to sign in with Google via Firebase Authentication to submit Civic Eye civic reports to Firebase Firestore, we process your basic Google profile identifier (UID, display name, and email) solely to associate and manage your submitted reports.</li>
+      <li><strong>On-Device Room Cache:</strong> Bookmarks, language preferences (English / Odia / Hindi), cached news, weather forecasts, and offline emergency logs are stored locally on your device. You can erase cached data anytime via <em>Essentials &rarr; Emergency Directory Settings &rarr; Clear Cached Data</em>.</li>
+      <li><strong>Zero Broad Storage Permissions:</strong> Selecting photos for Civic Eye issue reports uses the zero-permission Android Photo Picker (<code>PickVisualMedia</code>). The app never requests <code>READ_EXTERNAL_STORAGE</code>, <code>READ_MEDIA_IMAGES</code>, or <code>READ_MEDIA_VIDEO</code>.</li>
+      <li><strong>Zero Call/SMS Permissions:</strong> Emergency SOS dialing and SMS alerts use standard Android system intents (<code>ACTION_DIAL</code> and <code>ACTION_SENDTO</code>), opening your device's Phone or Messages app with numbers/text pre-filled. The app never declares <code>CALL_PHONE</code> or <code>SEND_SMS</code> and never places calls or sends messages automatically.</li>
+    </ul>
+
+    <h2>3. Declared Android Permissions &amp; Purposes</h2>
+    <ul>
+      <li><code>INTERNET</code> &amp; <code>ACCESS_NETWORK_STATE</code>: Fetches live weather, regional news feeds, map tiles, and optional Civic Eye cloud updates, and detects offline status.</li>
+      <li><code>ACCESS_COARSE_LOCATION</code> &amp; <code>ACCESS_FINE_LOCATION</code> (Optional, Foreground Only): Used only while the app is open to show your distance to Balasore landmarks, calculate directions, check proximity to Chandipur shoreline/cyclone shelters, or attach GPS coordinates to a Civic Eye report you submit. Background location is never requested.</li>
+      <li><code>CAMERA</code> (Optional): Used only when you explicitly capture photo evidence inside the Civic Eye report form or scan a QR code.</li>
+      <li><code>RECORD_AUDIO</code> (Optional): Used only when you actively tap voice search or enable foreground voice-to-text input. Audio is processed ephemerally by system speech recognition and is never stored or uploaded by us.</li>
+      <li><code>POST_NOTIFICATIONS</code> &amp; <code>VIBRATE</code> &amp; <code>RECEIVE_BOOT_COMPLETED</code> (Optional): Delivers user-enabled Chandipur tide reminders and severe weather advisories via WorkManager and Firebase Cloud Messaging.</li>
+      <li><code>USE_BIOMETRIC</code> (Optional): Supports device-local biometric lock preferences if enabled by the user; biometric credentials never leave the Android hardware keystore.</li>
+    </ul>
+
+    <h2>4. Third-Party Services &amp; Advertising</h2>
+    <ul>
+      <li><strong>Google AdMob:</strong> Displays non-personalized banner ads (Publisher ID <code>pub-4880243637225183</code>) to keep the app free. The app explicitly removes <code>com.google.android.gms.permission.AD_ID</code> and disables ad personalization signals in its manifest. See <a href="https://policies.google.com/technologies/ads" target="_blank" rel="noopener">Google Ads Privacy</a>.</li>
+      <li><strong>Google Firebase (Authentication, Firestore, Cloud Messaging):</strong> Secures optional Civic Eye cloud reports and push notifications with TLS encryption in transit. See <a href="https://firebase.google.com/support/privacy" target="_blank" rel="noopener">Firebase Privacy &amp; Security</a>.</li>
+      <li><strong>Google Maps SDK / Street View &amp; OpenStreetMap:</strong> Powers interactive Balasore tourism maps, directions, and street-level road defect inspection.</li>
+      <li><strong>Open-Meteo, OpenWeatherMap &amp; Public RSS Feeds:</strong> Provide public Balasore weather forecasts and local news headlines.</li>
+    </ul>
+
+    <h2>5. Children's Privacy</h2>
+    <p>
+      Baleshwar 360 is a general-audience regional utility and travel app not directed to children under 13. We do not knowingly collect personal information from children under 13.
+    </p>
+
+    <h2>6. Account &amp; Data Deletion</h2>
+    <p>
+      All local cached records can be erased anytime inside the app (<strong>Clear Cached Data</strong>) or by clearing app storage / uninstalling the app. If you signed in with Google for Civic Eye cloud reports and want your account record and submitted cloud reports permanently deleted, email <a href="mailto:niharbhuyan@gmail.com?subject=Baleshwar%20360%20Account%20and%20Data%20Deletion%20Request">niharbhuyan@gmail.com</a> from your registered email address with the subject <em>"Baleshwar 360 Data Deletion Request"</em>; deletion is completed within 7 business days.
+    </p>
+
+    <div class="contact-box">
+      <h2 style="margin-top: 0;">7. Contact Information</h2>
+      <p style="margin-bottom: 0;">
+        <strong>Developer:</strong> Nihar Bhuyan<br>
+        <strong>Email:</strong> <a href="mailto:niharbhuyan@gmail.com">niharbhuyan@gmail.com</a><br>
+        <strong>Application:</strong> Baleshwar 360 (<code>com.niharsales.baleshwar360</code>)<br>
+        <strong>Jurisdiction:</strong> Baleshwar, Odisha, India
+      </p>
+    </div>
+  </div>
+</body>
+</html>

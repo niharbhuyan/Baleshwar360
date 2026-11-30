@@ -225,16 +225,16 @@ fun PrivacyPolicySheet(
                         "Used solely for voice-to-text search input in English and Odia. Audio is processed ephemerally on-device or via system speech recognition and immediately discarded."
                 )
 
-                // Emergency Calling & SMS
+                // Emergency Calling & SMS (Zero-Permission Intents)
                 PrivacyPermissionItem(
                     icon = Icons.Default.Emergency,
                     iconTint = Color(0xFFDC2626),
-                    title = if (isOdia) "ଜରୁରୀକାଳୀନ କଲ୍ ଓ SMS" else "Emergency SOS Calling & SMS",
-                    permissionName = "CALL_PHONE, SEND_SMS",
+                    title = if (isOdia) "ଜରୁରୀକାଳୀନ କଲ୍ ଓ SMS" else "Emergency SOS Dialer & SMS",
+                    permissionName = "Zero Permissions (ACTION_DIAL, ACTION_SENDTO)",
                     description = if (isOdia)
-                        "ବାତ୍ୟା କିମ୍ବା ବିପର୍ଯ୍ୟୟ ସମୟରେ ୧୧୨, ୧୦୭୭ ବା ଭରସାଯୋଗ୍ୟ ଯୋଗାଯୋଗକୁ ସିଧାସଳଖ ଫୋନ୍ କଲ୍ ବା SMS ପଠାଇବା ପାଇଁ କେବଳ ଉପଭୋକ୍ତାଙ୍କ ହାତରେ ସକ୍ରିୟ ହୁଏ।"
+                        "ବାତ୍ୟା କିମ୍ବା ବିପର୍ଯ୍ୟୟ ସମୟରେ ୧୧୨, ୧୦୭୭ ବା ଭରସାଯୋଗ୍ୟ ଯୋଗାଯୋଗକୁ ଫୋନ୍ ଡାଏଲର୍ ବା SMS ଆପ୍ ଖୋଲିବା ପାଇଁ କେବଳ ଉପଭୋକ୍ତାଙ୍କ ହାତରେ ସକ୍ରିୟ ହୁଏ। କୌଣସି କଲ୍ ବା SMS ଅନୁମତି ଆବଶ୍ୟକ ନାହିଁ।"
                     else
-                        "User-initiated only for dialing district cyclone helplines (112, 1077, 108) or dispatching emergency SOS coordinates. Never triggered silently in the background."
+                        "User-initiated only: opens your device's standard Dialer or SMS app pre-filled with helplines (112, 1077, 108) or GPS coordinates. Does not require CALL_PHONE or SEND_SMS permissions."
                 )
 
                 // Battery Telemetry

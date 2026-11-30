@@ -5392,15 +5392,16 @@
             L.marker([r.lat, r.lng], { icon: pinIcon })
               .bindPopup(
                 '<div style="min-width:190px;">' +
-                '<div style="font-size:11px;font-weight:800;text-transform:uppercase;color:#0284c7;">' + r.status.replace('-', ' ') + ' • ' + r.priority + '</div>' +
-                '<strong style="font-size:13px;">' + r.title + '</strong>' +
-                '<div style="font-size:11.5px;color:#475569;margin-top:4px;">📍 ' + r.ward + '</div>' +
-                '<div style="font-size:11.5px;color:#334155;margin-top:4px;">' + r.description + '</div>' +
-                '<button type="button" onclick="openCivicDefectStreetView(\'' + r.id + '\')" style="margin-top:8px;width:100%;padding:6px 10px;border:none;border-radius:8px;background:#7c3aed;color:#fff;font-size:11.5px;font-weight:700;cursor:pointer;">👁️ Inspect in Street View</button>' +
+                '<div style="font-size:11px;font-weight:800;text-transform:uppercase;color:#0284c7;">' + escapeCivicHtml(String(r.status).replace('-', ' ')) + ' • ' + escapeCivicHtml(r.priority) + '</div>' +
+                '<strong style="font-size:13px;">' + escapeCivicHtml(r.title) + '</strong>' +
+                '<div style="font-size:11.5px;color:#475569;margin-top:4px;">📍 ' + escapeCivicHtml(r.ward) + '</div>' +
+                '<div style="font-size:11.5px;color:#334155;margin-top:4px;">' + escapeCivicHtml(r.description) + '</div>' +
+                '<button type="button" onclick="openCivicDefectStreetView(\'' + escapeCivicHtml(r.id) + '\')" style="margin-top:8px;width:100%;padding:6px 10px;border:none;border-radius:8px;background:#7c3aed;color:#fff;font-size:11.5px;font-weight:700;cursor:pointer;">👁️ Inspect in Street View</button>' +
                 '</div>'
               )
               .on('click', function () {
                 civicState.selectedStreetViewReportId = r.id;
+                syncStreetViewToggleSelectionUi(r);
               })
               .addTo(civicState.markerLayerGroup);
           }
@@ -5782,6 +5783,27 @@
       };
 
       // --- GOOGLE MAPS STREET VIEW API TOGGLE FOR #civicOsmMapContainer ---
+      function escapeCivicHtml(val) {
+        return String(val == null ? '' : val)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function syncStreetViewToggleSelectionUi(report) {
+        var btn = document.getElementById('osmToggleStreetView');
+        if (btn && report) {
+          btn.title = 'Toggle Google Maps Street View for: ' + report.title + ' (' + report.ward + ')';
+          btn.setAttribute('aria-label', 'Street View for ' + report.title);
+          if (!streetViewState.active) {
+            btn.textContent = '👁️ Street View: ' + (report.ward ? report.ward.split(' ')[0] : 'Selected');
+          }
+        }
+        populateStreetViewDefectDropdown();
+      }
+
       var streetViewState = {
         active: false,
         heading: 34,

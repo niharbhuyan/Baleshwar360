@@ -580,17 +580,10 @@ fun EmergencySosDashboardBanner(
                 Button(
                     onClick = {
                         BalasoreHapticHelper.vibrateEmergencySos(context)
-                        val sosSmsBody = "🚨 BALESHWAR EMERGENCY SOS! I need urgent assistance near Baleshwar ($gpsLat° N, $gpsLng° E). Live GPS Map: $mapsUrl"
-                        runCatching {
-                            if (ContextCompat.checkSelfPermission(context, Manifest.permission.SEND_SMS) == PackageManager.PERMISSION_GRANTED) {
-                                @Suppress("DEPRECATION")
-                                SmsManager.getDefault().sendTextMessage(emergencyContact, null, sosSmsBody, null, null)
-                            }
-                        }
-                        lastSosStatus = "✓ SOS Activated: High-volume siren + Morse SOS haptic (... --- ...), calling 112 & GPS ($gpsLat°N, $gpsLng°E) sent to $emergencyContact"
+                        lastSosStatus = "✓ SOS Activated: High-volume siren + Morse SOS haptic (... --- ...), opening dialer for 112 (GPS: $gpsLat°N, $gpsLng°E)"
                         Toast.makeText(
                             context,
-                            "🚨 SOS Siren + Haptic (... --- ...) Triggered! Calling 112 & sending GPS ($gpsLat, $gpsLng) to $emergencyContact",
+                            "🚨 SOS Siren + Haptic (... --- ...) Triggered! Opening 112 dialer (GPS: $gpsLat, $gpsLng)",
                             Toast.LENGTH_LONG
                         ).show()
 
