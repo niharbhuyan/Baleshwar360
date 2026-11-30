@@ -110,8 +110,13 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.runtime.collectAsState
 import androidx.compose.material.icons.filled.RateReview
+import com.example.data.local.CivicReportEntity
+import com.example.ui.features.map.CivicEyeMapFilterState
+import com.example.ui.features.map.CivicEyeStatusFilterBar
 import com.example.ui.features.map.TourismMapDirectionsHelper
 import com.example.ui.features.map.TourismSpotReviewsAndDirectionsSheet
+import com.example.ui.features.map.rememberRoomCivicReportsState
+import com.example.ui.screens.CivicReportDetailCard
 import com.example.data.model.AppLanguage
 import com.example.data.model.BalasoreTransitDataSource
 import com.example.data.model.BusRouteOverlay
@@ -216,6 +221,7 @@ fun BalasoreExploreMapSection(
     var selectedStation by remember { mutableStateOf<RailwayStationNode?>(null) }
     var selectedNewsLocation by remember { mutableStateOf<BalasoreGeoNewsLocation?>(null) }
     var selectedWeatherAlertZone by remember { mutableStateOf<BalasoreWeatherAlertZone?>(null) }
+    var selectedCivicReport by remember { mutableStateOf<CivicReportEntity?>(null) }
     var selectedHotspot by remember {
         mutableStateOf<TouristLocationItem?>(BALASORE_TOURIST_LOCATIONS.firstOrNull())
     }
@@ -223,6 +229,23 @@ fun BalasoreExploreMapSection(
     val reviewDao = remember(context) { com.example.data.local.AppDatabase.getInstance(context).reviewDao() }
     val allMapHotspotReviews by reviewDao.getReviewsByType("HOTSPOT")
         .collectAsState(initial = emptyList())
+
+    // Civic Eye Infrastructure Issues Layer (backed by Room with Pending / In-Progress / Resolved toggles)
+    val (allCivicReports, handleAdvanceCivicStatus) = rememberRoomCivicReportsState()
+    var civicFilterState by remember { mutableStateOf(CivicEyeMapFilterState()) }
+    val civicStatusCounts = remember(allCivicReports, civicFilterState.categoryFilter) {
+        civicFilterState.computeStatusCounts(allCivicReports)
+    }
+    val filteredCivicReports = remember(allCivicReports, civicFilterState) {
+        civicFilterState.filterReports(allCivicReports, ignoreLayerToggle = true)
+    }
+    val isCivicEyeVisibleOnMap = civicFilterState.layerEnabled || activeExploreMode == "CIVIC_EYE"
+
+    LaunchedEffect(allCivicReports) {
+        selectedCivicReport?.let { current ->
+            selectedCivicReport = allCivicReports.find { it.id == current.id }
+        }
+    }
 
     // Real-Time Bus GPS Telemetry Feed (CRUT Mo Bus & OSRTC Local Transit Providers)
     val coroutineScope = rememberCoroutineScope()
@@ -293,6 +316,7 @@ fun BalasoreExploreMapSection(
     val newsLocationMarkersMap = remember { mutableMapOf<String, Marker>() }
     val weatherAlertMarkersMap = remember { mutableMapOf<String, Marker>() }
     val weatherAlertCirclesMap = remember { mutableMapOf<String, Circle>() }
+    val civicReportMarkersMap = remember { mutableMapOf<String, Marker>() }
     val busStopMarkersMap = remember { mutableMapOf<String, Marker>() }
     val liveBusMarkersMap = remember { mutableMapOf<String, Marker>() }
     val trainMarkersMap = remember { mutableMapOf<String, Marker>() }
@@ -361,6 +385,7 @@ fun BalasoreExploreMapSection(
         newsLocationMarkersMap.clear()
         weatherAlertMarkersMap.clear()
         weatherAlertCirclesMap.clear()
+        civicReportMarkersMap.clear()
         busStopMarkersMap.clear()
         liveBusMarkersMap.clear()
         trainMarkersMap.clear()
@@ -373,6 +398,7 @@ fun BalasoreExploreMapSection(
         val showWeatherAlerts = activeExploreMode == "ALL_OVERLAYS" || activeExploreMode == "WEATHER_ALERTS"
         val showBusRoutes = activeExploreMode == "ALL_OVERLAYS" || activeExploreMode == "BUS_ROUTES"
         val showTrains = activeExploreMode == "ALL_OVERLAYS" || activeExploreMode == "TRAIN_STATUS"
+        val showCivicReports = isCivicEyeVisibleOnMap
 
         // 0. Base raster tile overlay for seamless rendering without server authorization dependence
         try {
@@ -570,6 +596,26 @@ fun BalasoreExploreMapSection(
                 }
             }
         }
+
+        // 6. Draw Civic Eye Infrastructure Report Markers (Pending / In-Progress / Resolved)
+        if (showCivicReports) {
+            filteredCivicReports.forEach { report ->
+                val bucket = CivicEyeMapFilterState.bucketForStatus(report.status)
+                val statusLabel = if (language == AppLanguage.ODIA) bucket.labelOr else bucket.labelEn
+                val lat = report.latitude ?: 21.4934
+                val lng = report.longitude ?: 86.9135
+                val civicMarker = map.addMarker(
+                    MarkerOptions()
+                        .position(LatLng(lat, lng))
+                        .title("${CivicEyeMapFilterState.categoryEmoji(report.category)} ${report.title}")
+                        .snippet("$statusLabel • ${report.category} (${report.wardLocation})")
+                        .icon(BitmapDescriptorFactory.defaultMarker(bucket.googleMapHue))
+                )
+                if (civicMarker != null) {
+                    civicReportMarkersMap[report.id] = civicMarker
+                }
+            }
+        }
     }
 
     // Reactively refresh map whenever active mode, selections, filters, or live GPS buses change
@@ -580,6 +626,9 @@ fun BalasoreExploreMapSection(
         selectedTrain,
         selectedNewsLocation,
         selectedWeatherAlertZone,
+        selectedCivicReport,
+        filteredCivicReports,
+        civicFilterState,
         selectedLiveBus,
         filteredLiveBuses,
         showLiveGpsBusLayer,
@@ -699,6 +748,7 @@ fun BalasoreExploreMapSection(
             ) {
                 val modes = listOf(
                     Triple("ALL_OVERLAYS", if (language == AppLanguage.ODIA) "ସବୁ ସ୍ତର (All)" else "All Overlays", "🗺️"),
+                    Triple("CIVIC_EYE", if (language == AppLanguage.ODIA) "ସିଭିକ୍ ଆଇ (${filteredCivicReports.size})" else "Civic Eye (${filteredCivicReports.size})", "📸"),
                     Triple("NEWS_LOCATIONS", if (language == AppLanguage.ODIA) "ଖବର ସ୍ଥାନ (${newsLocationsList.size})" else "News Locations (${newsLocationsList.size})", "📰"),
                     Triple("WEATHER_ALERTS", if (language == AppLanguage.ODIA) "ପାଣିପାଗ ସତର୍କତା (${weatherAlertZonesList.size})" else "Weather Alerts (${weatherAlertZonesList.size})", "⛈️"),
                     Triple("HOTSPOTS", if (language == AppLanguage.ODIA) "ପର୍ଯ୍ୟଟନ ସ୍ଥଳୀ (${BALASORE_TOURIST_LOCATIONS.size})" else "Hotspots (${BALASORE_TOURIST_LOCATIONS.size})", "🛕"),
@@ -713,6 +763,19 @@ fun BalasoreExploreMapSection(
                         onClick = {
                             activeExploreMode = modeKey
                             when (modeKey) {
+                                "CIVIC_EYE" -> {
+                                    if (!civicFilterState.layerEnabled) {
+                                        civicFilterState = civicFilterState.copy(layerEnabled = true)
+                                    }
+                                    if (selectedCivicReport == null) {
+                                        selectedCivicReport = filteredCivicReports.firstOrNull()
+                                    }
+                                    selectedNewsLocation = null
+                                    selectedWeatherAlertZone = null
+                                    selectedBusRoute = null
+                                    selectedTrain = null
+                                    selectedHotspot = null
+                                }
                                 "NEWS_LOCATIONS" -> {
                                     if (selectedNewsLocation == null) {
                                         selectedNewsLocation = newsLocationsList.firstOrNull()
@@ -721,6 +784,7 @@ fun BalasoreExploreMapSection(
                                     selectedBusRoute = null
                                     selectedTrain = null
                                     selectedHotspot = null
+                                    selectedCivicReport = null
                                 }
                                 "WEATHER_ALERTS" -> {
                                     if (selectedWeatherAlertZone == null) {
@@ -730,6 +794,7 @@ fun BalasoreExploreMapSection(
                                     selectedBusRoute = null
                                     selectedTrain = null
                                     selectedHotspot = null
+                                    selectedCivicReport = null
                                 }
                                 "HOTSPOTS" -> {
                                     if (selectedHotspot == null) {
@@ -739,6 +804,7 @@ fun BalasoreExploreMapSection(
                                     selectedWeatherAlertZone = null
                                     selectedBusRoute = null
                                     selectedTrain = null
+                                    selectedCivicReport = null
                                 }
                                 "BUS_ROUTES" -> {
                                     if (selectedBusRoute == null) {
@@ -748,6 +814,7 @@ fun BalasoreExploreMapSection(
                                     selectedWeatherAlertZone = null
                                     selectedTrain = null
                                     selectedHotspot = null
+                                    selectedCivicReport = null
                                 }
                                 "TRAIN_STATUS" -> {
                                     if (selectedTrain == null) {
@@ -757,6 +824,7 @@ fun BalasoreExploreMapSection(
                                     selectedWeatherAlertZone = null
                                     selectedBusRoute = null
                                     selectedHotspot = null
+                                    selectedCivicReport = null
                                 }
                             }
                         },
@@ -774,6 +842,7 @@ fun BalasoreExploreMapSection(
                         },
                         colors = FilterChipDefaults.filterChipColors(
                             selectedContainerColor = when (modeKey) {
+                                "CIVIC_EYE" -> Color(0xFFDC2626)
                                 "NEWS_LOCATIONS" -> Color(0xFF4F46E5)
                                 "WEATHER_ALERTS" -> Color(0xFFDC2626)
                                 "BUS_ROUTES" -> Color(0xFF0284C7)
@@ -1037,8 +1106,9 @@ fun BalasoreExploreMapSection(
                         Triple("ALL", "All Spots", "🗺️"),
                         Triple("TEMPLE", "Temples", "🛕"),
                         Triple("BEACH", "Beaches", "🏖️"),
-                        Triple("LANDMARK", "Landmarks", "🏛️"),
-                        Triple("NATURE", "Eco/Safari", "🌿")
+                        Triple("PICNIC", "Picnic Spots", "🧺"),
+                        Triple("LANDMARK", "Heritage", "🏛️"),
+                        Triple("NATURE", "Wildlife", "🌿")
                     )
 
                     subCats.forEach { (catKey, label, emoji) ->
@@ -1369,6 +1439,22 @@ fun BalasoreExploreMapSection(
                 )
 
                 FilterChip(
+                    selected = civicFilterState.layerEnabled,
+                    onClick = { civicFilterState = civicFilterState.toggleLayer() },
+                    label = {
+                        Text(
+                            text = if (language == AppLanguage.ODIA) "📸 ସିଭିକ୍ ଆଇ (${filteredCivicReports.size})" else "📸 Civic Eye Layer (${filteredCivicReports.size})",
+                            fontSize = 10.5.sp
+                        )
+                    },
+                    colors = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = Color(0xFFDC2626),
+                        selectedLabelColor = Color.White
+                    ),
+                    modifier = Modifier.testTag("map_civic_eye_layer_chip")
+                )
+
+                FilterChip(
                     selected = showLiveGpsBusLayer,
                     onClick = { showLiveGpsBusLayer = !showLiveGpsBusLayer },
                     label = {
@@ -1424,7 +1510,24 @@ fun BalasoreExploreMapSection(
                 }
             }
 
-            Spacer(modifier = Modifier.height(10.dp))
+            Spacer(modifier = Modifier.height(6.dp))
+
+            // 4C. Civic Eye Status Filter Bar (Independent Pending / In-Progress / Resolved Toggles)
+            AnimatedVisibility(visible = isCivicEyeVisibleOnMap) {
+                CivicEyeStatusFilterBar(
+                    filterState = civicFilterState,
+                    statusCounts = civicStatusCounts,
+                    language = language,
+                    onTogglePending = { civicFilterState = civicFilterState.togglePending() },
+                    onToggleInProgress = { civicFilterState = civicFilterState.toggleInProgress() },
+                    onToggleResolved = { civicFilterState = civicFilterState.toggleResolved() },
+                    tagPrefix = "explore_civic_toggle",
+                    showHeaderPill = true,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp)
+                )
+            }
+
+            Spacer(modifier = Modifier.height(8.dp))
 
             // 5. Interactive Map View Container (Supports both Vector Canvas & Google Maps SDK)
             Box(
@@ -1504,6 +1607,18 @@ fun BalasoreExploreMapSection(
                             selectedBusRoute = null
                             selectedTrain = null
                             selectedHotspot = null
+                            selectedCivicReport = null
+                        },
+                        civicReports = filteredCivicReports,
+                        showCivicEyeLayer = isCivicEyeVisibleOnMap,
+                        selectedCivicReport = selectedCivicReport,
+                        onSelectCivicReport = { report ->
+                            selectedCivicReport = report
+                            selectedNewsLocation = null
+                            selectedWeatherAlertZone = null
+                            selectedBusRoute = null
+                            selectedTrain = null
+                            selectedHotspot = null
                         }
                     )
                 } else if (mapView != null) {
@@ -1573,6 +1688,26 @@ fun BalasoreExploreMapSection(
 
                                     // Marker click listener
                                     map.setOnMarkerClickListener { marker ->
+                                        // 0. Check if it's a Civic Eye Infrastructure Report marker
+                                        val matchedCivic = filteredCivicReports.find {
+                                            civicReportMarkersMap[it.id]?.id == marker.id
+                                        }
+                                        if (matchedCivic != null) {
+                                            selectedCivicReport = matchedCivic
+                                            selectedNewsLocation = null
+                                            selectedWeatherAlertZone = null
+                                            selectedBusRoute = null
+                                            selectedTrain = null
+                                            selectedHotspot = null
+                                            val lat = matchedCivic.latitude ?: 21.4934
+                                            val lng = matchedCivic.longitude ?: 86.9135
+                                            map.animateCamera(
+                                                CameraUpdateFactory.newLatLngZoom(LatLng(lat, lng), 13.5f)
+                                            )
+                                            marker.showInfoWindow()
+                                            return@setOnMarkerClickListener true
+                                        }
+
                                         // 0A. Check if it's a Geotagged News Location marker
                                         val matchedNewsLoc = newsLocationsList.find {
                                             newsLocationMarkersMap[it.id]?.id == marker.id
@@ -1583,6 +1718,7 @@ fun BalasoreExploreMapSection(
                                             selectedBusRoute = null
                                             selectedTrain = null
                                             selectedHotspot = null
+                                            selectedCivicReport = null
                                             map.animateCamera(
                                                 CameraUpdateFactory.newLatLngZoom(
                                                     LatLng(matchedNewsLoc.latitude, matchedNewsLoc.longitude),
@@ -1841,12 +1977,13 @@ fun BalasoreExploreMapSection(
                     ) {
                         Text(
                             text = when (activeExploreMode) {
+                                "CIVIC_EYE" -> "📸 Tap Civic Eye pins (Pending / In-Progress / Resolved)"
                                 "NEWS_LOCATIONS" -> "📰 Tap any news pin for story details"
                                 "WEATHER_ALERTS" -> "⛈️ Tap any weather alert zone for IMD advisory"
                                 "BUS_ROUTES" -> "🚌 Tap any bus line for schedule"
                                 "TRAIN_STATUS" -> "🚆 Tap train markers for live status"
                                 "HOTSPOTS" -> "🛕 Tap markers for distance & transit"
-                                else -> "🗺️ Tap news, weather zones & hotspots"
+                                else -> "🗺️ Tap Civic Eye pins, news, weather & hotspots"
                             },
                             fontSize = 10.5.sp,
                             color = Color.White,
@@ -2183,8 +2320,31 @@ fun BalasoreExploreMapSection(
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            // 5. Dynamic Interactive Dossier Card: Shows News Location OR Weather Alert Area OR Bus Schedule OR Train Status OR Hotspot Info
-            if (selectedNewsLocation != null) {
+            // 5. Dynamic Interactive Dossier Card: Shows Civic Eye Report OR News Location OR Weather Alert Area OR Bus Schedule OR Train Status OR Hotspot Info
+            if (selectedCivicReport != null) {
+                val report = selectedCivicReport!!
+                CivicReportDetailCard(
+                    report = report,
+                    language = language,
+                    onAdvanceStatus = handleAdvanceCivicStatus,
+                    onNavigate = { lat, lng, name ->
+                        val geoUri = Uri.parse("geo:$lat,$lng?q=$lat,$lng(${Uri.encode(name)})")
+                        val mapIntent = Intent(Intent.ACTION_VIEW, geoUri).apply {
+                            setPackage("com.google.android.apps.maps")
+                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        }
+                        try {
+                            context.startActivity(mapIntent)
+                        } catch (_: Exception) {
+                            val fallbackIntent = Intent(Intent.ACTION_VIEW, Uri.parse("https://maps.google.com/?q=$lat,$lng"))
+                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            context.startActivity(fallbackIntent)
+                        }
+                    },
+                    onDismiss = { selectedCivicReport = null },
+                    modifier = Modifier.padding(horizontal = 4.dp)
+                )
+            } else if (selectedNewsLocation != null) {
                 val newsLoc = selectedNewsLocation!!
                 val distanceFromOriginKm = remember(newsLoc, selectedOrigin) {
                     calculateHaversineDistanceKm(

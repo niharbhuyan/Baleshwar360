@@ -441,14 +441,14 @@ fun CivicIssuesMapScreen(
                     description = "Snapped photo of 20cm asphalt depth crater. Poses skid hazard for two-wheelers during monsoon.",
                     status = "DRAFT",
                     urgency = "HIGH",
-                    assignedDepartment = "PWD & Balasore Municipality Road Div",
+                    assignedDepartment = "PWD & Baleshwar Municipality Road Div",
                     reportedTimestamp = now - (45 * 60 * 1000L),
                     lastUpdatedTimestamp = now - (45 * 60 * 1000L),
                     hasPhotoAttached = true,
                     photoUri = "preset://pothole_ot_road",
                     latitude = 21.4925,
                     longitude = 86.9312,
-                    geoAddress = "OT Road, Phandi Chhak, Ward 14, Balasore",
+                    geoAddress = "OT Road, Phandi Chhak, Ward 14, Baleshwar",
                     resolutionNotes = "Local draft recorded via Civic Eye camera. Ready for submission."
                 ),
                 CivicReportEntity(
@@ -459,14 +459,14 @@ fun CivicIssuesMapScreen(
                     description = "Vehicles skidding during rain. Hot mix bitumen patch requested.",
                     status = "IN_PROGRESS",
                     urgency = "HIGH",
-                    assignedDepartment = "PWD & Balasore Municipality Road Div",
+                    assignedDepartment = "PWD & Baleshwar Municipality Road Div",
                     reportedTimestamp = now - (3 * 3600 * 1000L),
                     lastUpdatedTimestamp = now - (30 * 60 * 1000L),
                     hasPhotoAttached = true,
                     photoUri = "preset://pothole_ot_road",
                     latitude = 21.4930,
                     longitude = 86.9320,
-                    geoAddress = "OT Road, Phandi Chhak, Balasore",
+                    geoAddress = "OT Road, Phandi Chhak, Baleshwar",
                     resolutionNotes = "Synced to Firestore. Road contractor dispatched with bitumen batch."
                 ),
                 CivicReportEntity(
@@ -484,7 +484,7 @@ fun CivicIssuesMapScreen(
                     photoUri = "preset://drain_cinema_chhak",
                     latitude = 21.4928,
                     longitude = 86.9316,
-                    geoAddress = "OT Road Near Phandi Chhak, Ward 14, Balasore",
+                    geoAddress = "OT Road Near Phandi Chhak, Ward 14, Baleshwar",
                     resolutionNotes = "Local draft recorded via Civic Eye camera. High-density cluster with adjacent craters."
                 ),
                 CivicReportEntity(
@@ -502,7 +502,7 @@ fun CivicIssuesMapScreen(
                     photoUri = "preset://drain_cinema_chhak",
                     latitude = 21.4910,
                     longitude = 86.9265,
-                    geoAddress = "Cinema Chhak, Ward 12, Balasore",
+                    geoAddress = "Cinema Chhak, Ward 12, Baleshwar",
                     resolutionNotes = "Local draft recorded via Civic Eye GPS telemetry."
                 ),
                 CivicReportEntity(
@@ -520,7 +520,7 @@ fun CivicIssuesMapScreen(
                     photoUri = "preset://pothole_ot_road",
                     latitude = 21.4914,
                     longitude = 86.9268,
-                    geoAddress = "Cinema Chhak Junction, Balasore",
+                    geoAddress = "Cinema Chhak Junction, Baleshwar",
                     resolutionNotes = "Queued in Room DB for municipal maintenance upload."
                 ),
                 CivicReportEntity(
@@ -538,7 +538,7 @@ fun CivicIssuesMapScreen(
                     photoUri = "preset://drain_cinema_chhak",
                     latitude = 21.4975,
                     longitude = 86.9250,
-                    geoAddress = "Nuabazar Market, Sahadevkhunta, Balasore",
+                    geoAddress = "Nuabazar Market, Sahadevkhunta, Baleshwar",
                     resolutionNotes = "Submitted to municipal grievance queue. Awaiting cloud synchronization."
                 ),
                 CivicReportEntity(
@@ -556,7 +556,7 @@ fun CivicIssuesMapScreen(
                     photoUri = "preset://drain_cinema_chhak",
                     latitude = 21.4981,
                     longitude = 86.9240,
-                    geoAddress = "Sahadevkhunta Bus Stand Area, Ward 4, Balasore",
+                    geoAddress = "Sahadevkhunta Bus Stand Area, Ward 4, Baleshwar",
                     resolutionNotes = "Local draft recorded via Civic Eye GPS telemetry."
                 ),
                 CivicReportEntity(
@@ -567,14 +567,14 @@ fun CivicIssuesMapScreen(
                     description = "Dark stretch at night causing safety concern for evening student commuters.",
                     status = "RESOLVED",
                     urgency = "NORMAL",
-                    assignedDepartment = "TPNODL & Balasore Municipal Electrical Div",
+                    assignedDepartment = "TPNODL & Baleshwar Municipal Electrical Div",
                     reportedTimestamp = now - (24 * 3600 * 1000L),
                     lastUpdatedTimestamp = now - (2 * 3600 * 1000L),
                     hasPhotoAttached = false,
                     photoUri = null,
                     latitude = 21.5034,
                     longitude = 86.9180,
-                    geoAddress = "FM University Approach Road, Ward 1, Balasore",
+                    geoAddress = "FM University Approach Road, Ward 1, Baleshwar",
                     resolutionNotes = "Synced to Firestore. Charge controller replaced. Tested and functional."
                 )
             )
@@ -838,7 +838,7 @@ fun CivicIssuesMapScreen(
                                 setZoom(13.5)
                                 animateTo(GeoPoint(userLatitude, userLongitude))
                             }
-                            Toast.makeText(context, "Centered on your location (Balasore)", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, "Centered on your location (Baleshwar)", Toast.LENGTH_SHORT).show()
                         },
                         modifier = Modifier.testTag("civic_map_recenter_btn")
                     ) {
@@ -1051,7 +1051,7 @@ fun CivicIssuesMapScreen(
                                 )
                                 Text(
                                     text = if (isOfflineOnly) {
-                                        "Zero data usage • Cached Balasore ward tiles active"
+                                        "Zero data usage • Cached Baleshwar ward tiles active"
                                     } else {
                                         "Live online tile streaming • Toggle to save data"
                                     },
@@ -2204,7 +2204,7 @@ private fun updateCivicMapPins(
     val userMarker = Marker(mapView).apply {
         position = GeoPoint(userLat, userLng)
         title = if (language == AppLanguage.ODIA) "ଆପଣଙ୍କ ସ୍ଥିତି" else "You Are Here"
-        snippet = "Balasore OT Road • Center of Proximity Radar"
+        snippet = "Baleshwar OT Road • Center of Proximity Radar"
         setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
         icon = createUserLocationDrawable(context)
     }
@@ -3864,7 +3864,7 @@ fun CivicEyeImpactDialog(
                                 color = BentoSlate900
                             )
                             Text(
-                                text = if (language == AppLanguage.ODIA) "ବାଲେଶ୍ୱର ପୌରପାଳିକା ସ୍ୱଚ୍ଛତା ରିପୋର୍ଟ" else "Balasore Municipal Resolution SLA",
+                                text = if (language == AppLanguage.ODIA) "ବାଲେଶ୍ୱର ପୌରପାଳିକା ସ୍ୱଚ୍ଛତା ରିପୋର୍ଟ" else "Baleshwar Municipal Resolution SLA",
                                 fontSize = 10.5.sp,
                                 color = BentoSlate600
                             )

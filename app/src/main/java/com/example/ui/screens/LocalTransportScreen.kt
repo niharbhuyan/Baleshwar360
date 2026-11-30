@@ -45,6 +45,7 @@ import com.example.ui.components.ApproachingStopLiveBanner
 import com.example.ui.components.ApproachingStopPulseBadge
 import com.example.ui.components.BusApproachingPulseIndicator
 import com.example.ui.components.LocalBusTracker
+import com.example.ui.features.transit.BalasoreHubBusScheduleEmbeddedSection
 import com.example.ui.features.transit.BalasoreLiveTrainStatusSheet
 import com.example.ui.theme.*
 import kotlinx.coroutines.delay
@@ -630,7 +631,7 @@ fun LocalTransportScreen(
                                 Column(modifier = Modifier.weight(1f)) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         Text(
-                                            text = if (isOdia) "ସହଦେବଖୁଣ୍ଟା କେନ୍ଦ୍ରୀୟ ବସ୍ ଷ୍ଟାଣ୍ଡ ଲାଇଭ୍ ସୂଚୀ" else "Sahadevkhunta Central Bus Stand Timetable",
+                                            text = if (isOdia) "ବାଲେଶ୍ୱର ଜିଲ୍ଲା ବସ୍ ସମୟ ସନ୍ଧାନ (ହବ୍-ଟୁ-ହବ୍)" else "Searchable Baleshwar Hub-to-Hub Bus Schedules",
                                             fontWeight = FontWeight.Bold,
                                             fontSize = 13.sp,
                                             color = Color(0xFF78350F)
@@ -641,7 +642,7 @@ fun LocalTransportScreen(
                                             color = Color(0xFFB45309)
                                         ) {
                                             Text(
-                                                text = "ROOM DB",
+                                                text = "12 HUBS",
                                                 color = Color.White,
                                                 fontSize = 8.sp,
                                                 fontWeight = FontWeight.Bold,
@@ -651,7 +652,7 @@ fun LocalTransportScreen(
                                     }
                                     Spacer(modifier = Modifier.height(2.dp))
                                     Text(
-                                        text = if (isOdia) "ଗନ୍ତବ୍ୟସ୍ଥଳ, ଛାଡ଼ିବା ସମୟ ଫିଲ୍ଟର୍ ଓ ପ୍ଲାଟଫର୍ମ ସହିତ ସମସ୍ତ ଲାଇଭ୍ ବସ୍" else "Filter by destination & departure times • Live platform numbers",
+                                        text = if (isOdia) "ପ୍ରମୁଖ ଜିଲ୍ଲା ବସ୍ ଷ୍ଟାଣ୍ଡ ମଧ୍ୟରେ ପ୍ରସ୍ଥାନ ଓ ଆଗମନ ସମୟ ଖୋଜନ୍ତୁ" else "Query departure & arrival times between Baleshwar, Chandipur, Nilagiri, Soro, Jaleswar & more",
                                         fontSize = 11.sp,
                                         color = Color(0xFF92400E)
                                     )
@@ -685,6 +686,12 @@ fun LocalTransportScreen(
                 }
 
                 TransportTab.ROUTE_SCHEDULES -> {
+                    item(key = "hub_to_hub_bus_schedule_panel") {
+                        BalasoreHubBusScheduleEmbeddedSection(
+                            language = language,
+                            onOpenFullSchedule = { showBusStandDbSchedule = true }
+                        )
+                    }
                     items(filteredRoutes, key = { it.routeId }) { route ->
                         TransitRouteScheduleCard(
                             route = route,

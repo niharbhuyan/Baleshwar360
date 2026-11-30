@@ -175,12 +175,16 @@ object CivicEyeMediaAndLocationHelper {
      * Compresses a captured camera bitmap into a compact `data:image/jpeg;base64,...` string
      * guaranteed to fit comfortably within Firestore's document and security rule limits.
      */
-    suspend fun encodeBitmapForFirestore(bitmap: Bitmap): String? = withContext(Dispatchers.IO) {
+    suspend fun encodeBitmapForFirestore(
+        bitmap: Bitmap,
+        maxChars: Int = MAX_FIRESTORE_BASE64_CHARS,
+        maxDimensionPx: Int = MAX_THUMBNAIL_DIMENSION_PX
+    ): String? = withContext(Dispatchers.IO) {
         runCatching {
             val width = bitmap.width
             val height = bitmap.height
-            val scale = if (max(width, height) > MAX_THUMBNAIL_DIMENSION_PX) {
-                MAX_THUMBNAIL_DIMENSION_PX.toFloat() / max(width, height).toFloat()
+            val scale = if (max(width, height) > maxDimensionPx) {
+                maxDimensionPx.toFloat() / max(width, height).toFloat()
             } else {
                 1f
             }
@@ -194,12 +198,12 @@ object CivicEyeMediaAndLocationHelper {
 
             var quality = 65
             var encoded: String? = null
-            while (quality >= 25) {
+            while (quality >= 20) {
                 val baos = ByteArrayOutputStream()
                 scaled.compress(Bitmap.CompressFormat.JPEG, quality, baos)
                 val b64 = Base64.encodeToString(baos.toByteArray(), Base64.NO_WRAP)
                 val dataUri = "data:image/jpeg;base64,$b64"
-                if (dataUri.length <= MAX_FIRESTORE_BASE64_CHARS) {
+                if (dataUri.length <= maxChars) {
                     encoded = dataUri
                     break
                 }
@@ -210,6 +214,31 @@ object CivicEyeMediaAndLocationHelper {
             }
             encoded
         }.getOrNull()
+    }
+
+    /**
+     * Compresses up to [CivicPhotoCodec.MAX_PHOTOS] bitmaps so the combined `|||"-delimited
+     * Base64 payload fits cleanly inside Firestore's 120,000-character `photoBase64` cap.
+     */
+    suspend fun encodeBitmapsForFirestore(bitmaps: List<Bitmap>): String? = withContext(Dispatchers.IO) {
+        val list = bitmaps.take(CivicPhotoCodec.MAX_PHOTOS)
+        if (list.isEmpty()) return@withContext null
+        val delimiterAllowance = (list.size - 1) * CivicPhotoCodec.DELIMITER.length
+        val perPhotoBudget = ((MAX_FIRESTORE_BASE64_CHARS - delimiterAllowance) / list.size)
+            .coerceAtLeast(18_000)
+        val perPhotoMaxDim = when (list.size) {
+            1 -> MAX_THUMBNAIL_DIMENSION_PX
+            2 -> 420
+            else -> 320
+        }
+        val encoded = list.mapNotNull { bmp ->
+            encodeBitmapForFirestore(
+                bitmap = bmp,
+                maxChars = perPhotoBudget,
+                maxDimensionPx = perPhotoMaxDim
+            )
+        }
+        CivicPhotoCodec.encodePhotos(encoded)
     }
 
     /**

@@ -17,37 +17,41 @@ class BalasoreDashboardWeatherWidgetTest {
         val forecast = BalasoreRepository.forecast3Days
         assertEquals(3, forecast.size)
 
-        // Day 1: Tomorrow
+        // Day 1: Today
         val day1 = forecast[0]
-        assertEquals("Tomorrow", day1.dayLabel)
+        assertEquals("Today", day1.dayLabel)
         assertEquals(31, day1.highTempC)
         assertEquals(24, day1.lowTempC)
         assertTrue(day1.rainProbability > 0)
-        assertTrue(day1.hourlySlots.isNotEmpty())
+        assertTrue(day1.condition.isNotBlank())
 
-        // Day 2: Friday
+        // Day 2: Tomorrow
         val day2 = forecast[1]
-        assertEquals("Friday", day2.dayLabel)
-        assertEquals(29, day2.highTempC)
-        assertEquals(23, day2.lowTempC)
-        assertEquals("⚡", day2.weatherIcon)
-        assertTrue(day2.rainProbability >= 80)
+        assertEquals("Tomorrow", day2.dayLabel)
+        assertEquals(32, day2.highTempC)
+        assertEquals(25, day2.lowTempC)
+        assertEquals("⛅", day2.weatherIcon)
+        assertTrue(day2.rainProbability >= 15)
 
-        // Day 3: Saturday
+        // Day 3: Wednesday
         val day3 = forecast[2]
-        assertEquals("Saturday", day3.dayLabel)
-        assertEquals(33, day3.highTempC)
-        assertEquals(25, day3.lowTempC)
-        assertEquals("☀️", day3.weatherIcon)
+        assertEquals("Wednesday", day3.dayLabel)
+        assertEquals(30, day3.highTempC)
+        assertEquals(24, day3.lowTempC)
+        assertEquals("🌦️", day3.weatherIcon)
     }
 
     @Test
     fun testSevereWeatherAlertsPresent() {
         val alerts = DefaultData.getInitialWeatherAlerts()
         assertTrue(alerts.isNotEmpty())
-        val severeAlert = alerts.firstOrNull { it.severity == AlertSeverity.WARNING || it.severity == AlertSeverity.CYCLONE_ALERT }
-        assertNotNull(severeAlert)
-        assertTrue(severeAlert!!.actionableInstructions.isNotEmpty())
+        val activeAlert = alerts.firstOrNull {
+            it.severity == AlertSeverity.WARNING ||
+                it.severity == AlertSeverity.CYCLONE_ALERT ||
+                it.severity == AlertSeverity.HIGH_TIDE
+        }
+        assertNotNull(activeAlert)
+        assertTrue(activeAlert!!.actionableInstructions.isNotEmpty())
     }
 
     @Test

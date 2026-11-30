@@ -154,10 +154,21 @@
                 <action android:name="com.example.action.TRIGGER_SAFE_WALK_APPROACHING" />
                 <action android:name="com.example.action.TRIGGER_SAFE_WALK_ENDING" />
                 <action android:name="com.example.action.TRIGGER_HIGH_TIDE_WARNING" />
+                <action android:name="com.example.action.TRIGGER_LOW_TIDE_REMINDER" />
+                <action android:name="com.example.action.TRIGGER_SCHEDULED_TIDE_EVENT" />
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
                 <action android:name="android.intent.action.TIME_SET" />
                 <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+        </receiver>
+
+        <!-- Heritage 500-Meter Tourism Geofence Proximity Alert Receiver -->
+        <receiver
+            android:name="com.example.data.notification.HeritageGeofenceReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.example.action.HERITAGE_GEOFENCE_ENTER" />
             </intent-filter>
         </receiver>
 

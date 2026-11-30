@@ -388,7 +388,13 @@ object ChandipurSafeWalkService {
 
     private fun scheduleAlarmExact(alarmManager: AlarmManager, triggerEpochMs: Long, pendingIntent: PendingIntent) {
         try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                alarmManager.setAndAllowWhileIdle(
+                    AlarmManager.RTC_WAKEUP,
+                    triggerEpochMs,
+                    pendingIntent
+                )
+            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
                 alarmManager.setExactAndAllowWhileIdle(
                     AlarmManager.RTC_WAKEUP,
                     triggerEpochMs,
@@ -402,12 +408,19 @@ object ChandipurSafeWalkService {
                 )
             }
         } catch (e: SecurityException) {
-            // Fallback gracefully if exact alarm scheduling is restricted
-            alarmManager.set(
-                AlarmManager.RTC_WAKEUP,
-                triggerEpochMs,
-                pendingIntent
-            )
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                alarmManager.setAndAllowWhileIdle(
+                    AlarmManager.RTC_WAKEUP,
+                    triggerEpochMs,
+                    pendingIntent
+                )
+            } else {
+                alarmManager.set(
+                    AlarmManager.RTC_WAKEUP,
+                    triggerEpochMs,
+                    pendingIntent
+                )
+            }
             Log.w(TAG, "Exact alarm permission restricted; fallback to standard alarm: ${e.message}")
         }
     }

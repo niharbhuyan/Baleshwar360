@@ -54,7 +54,7 @@ class CivicReportRepository(
                     reportedTimestamp = now - (3 * 3600 * 1000L),
                     lastUpdatedTimestamp = now - (30 * 60 * 1000L),
                     hasPhotoAttached = true,
-                    photoUri = "preset://pothole_ot_road",
+                    photoUri = "preset://pothole_ot_road|||preset://pothole_ot_road_closeup|||preset://pothole_ot_road_traffic",
                     resolutionNotes = "Road contractor assigned. Bitumen hot-mix batch dispatched to Phandi Chhak.",
                     syncStatus = "SYNCED"
                 ),
@@ -70,7 +70,7 @@ class CivicReportRepository(
                     reportedTimestamp = now - (24 * 3600 * 1000L),
                     lastUpdatedTimestamp = now - (2 * 3600 * 1000L),
                     hasPhotoAttached = true,
-                    photoUri = "preset://streetlight_fm_road",
+                    photoUri = "preset://streetlight_fm_road|||preset://streetlight_fm_road_restored",
                     latitude = 21.5034,
                     longitude = 86.9180,
                     geoAddress = "FM University Approach Road, Ward 1, Balasore",
@@ -89,7 +89,7 @@ class CivicReportRepository(
                     reportedTimestamp = now - (2 * 3600 * 1000L),
                     lastUpdatedTimestamp = now - (50 * 60 * 1000L),
                     hasPhotoAttached = true,
-                    photoUri = "preset://water_supply_motiganj",
+                    photoUri = "preset://water_supply_motiganj|||preset://water_supply_motiganj_valve",
                     latitude = 21.4892,
                     longitude = 86.9340,
                     geoAddress = "Motiganj Bazaar, Ward 7, Balasore",
@@ -123,7 +123,7 @@ class CivicReportRepository(
                     reportedTimestamp = now - (45 * 60 * 1000L),
                     lastUpdatedTimestamp = now - (45 * 60 * 1000L),
                     hasPhotoAttached = true,
-                    photoUri = "preset://pothole_ot_road",
+                    photoUri = "preset://pothole_ot_road|||preset://pothole_ot_road_closeup",
                     latitude = 21.4925,
                     longitude = 86.9312,
                     geoAddress = "Proof Road, Ward 21, Balasore",
@@ -142,7 +142,7 @@ class CivicReportRepository(
                     reportedTimestamp = now - (20 * 60 * 1000L),
                     lastUpdatedTimestamp = now - (20 * 60 * 1000L),
                     hasPhotoAttached = true,
-                    photoUri = "preset://drain_cinema_chhak",
+                    photoUri = "preset://drain_cinema_chhak|||preset://drain_cinema_chhak_overflow",
                     latitude = 21.4910,
                     longitude = 86.9265,
                     geoAddress = "Cinema Chhak, Ward 12, Balasore",
@@ -256,6 +256,12 @@ class CivicReportRepository(
         try {
             firestoreService?.submitCivicReport(submitted)
             if (context != null) {
+                com.example.data.fcm.FcmManager.subscribeToCivicReportUpdates(context, submitted.id)
+                com.example.data.notification.CivicIssueStatusPushManager.recordBaselineStatus(
+                    context = context,
+                    reportId = submitted.id,
+                    rawStatus = submitted.status
+                )
                 com.example.data.notification.CivicNotificationHelper.notifyCivicReportSynced(
                     context = context,
                     reportId = submitted.id,
@@ -311,9 +317,13 @@ class CivicReportRepository(
     }
 
     /**
-     * Progresses a single report's status to the next stage (PENDING -> IN_PROGRESS -> RESOLVED).
+     * Progresses a single report's status to the next stage (PENDING -> IN_PROGRESS -> RESOLVED)
+     * and dispatches a push notification alert when [context] is provided.
      */
-    suspend fun progressReportStatus(reportId: String): CivicReportEntity? {
+    suspend fun progressReportStatus(
+        reportId: String,
+        context: Context? = null
+    ): CivicReportEntity? {
         val existing = civicReportDao.getReportById(reportId) ?: return null
         val now = System.currentTimeMillis()
         val (nextStatus, notes) = when (existing.status) {
@@ -341,14 +351,21 @@ class CivicReportRepository(
             resolutionNotes = notes
         )
         civicReportDao.insertOrUpdateReport(updated)
+        if (context != null && !existing.status.equals(updated.status, ignoreCase = true)) {
+            com.example.data.notification.CivicIssueStatusPushManager.notifyEntityStatusTransition(
+                context = context,
+                previousEntity = existing,
+                updatedEntity = updated
+            )
+        }
         return updated
     }
 
     /**
-     * Automatically called by Balasore 360's background engine to simulate live municipal
-     * status progression for submitted citizen issues over time.
+     * Automatically called by Balasore 360's background engine to progress municipal
+     * status for submitted citizen issues over time and notify users on status transitions.
      */
-    suspend fun autoProgressReports(): Int {
+    suspend fun autoProgressReports(context: Context? = null): Int {
         val reports = civicReportDao.getAllReportsSync()
         var updatedCount = 0
         val now = System.currentTimeMillis()
@@ -357,23 +374,49 @@ class CivicReportRepository(
             if (report.status == "PENDING") {
                 val elapsedMinutes = (now - report.reportedTimestamp) / (60 * 1000L)
                 if (elapsedMinutes >= 1) {
+                    val notes = "Inspection assigned to ${report.assignedDepartment}. Field technician en route to ${report.wardLocation}."
                     civicReportDao.updateReportStatus(
                         id = report.id,
                         newStatus = "IN_PROGRESS",
                         updatedAt = now,
-                        notes = "Inspection assigned to ${report.assignedDepartment}. Field technician en route to ${report.wardLocation}."
+                        notes = notes
                     )
+                    if (context != null) {
+                        com.example.data.notification.CivicIssueStatusPushManager.notifyStatusTransition(
+                            context = context,
+                            reportId = report.id,
+                            title = report.title,
+                            newStatus = "IN_PROGRESS",
+                            previousStatus = "PENDING",
+                            category = report.category,
+                            wardLocation = report.wardLocation,
+                            remark = notes
+                        )
+                    }
                     updatedCount++
                 }
             } else if (report.status == "IN_PROGRESS") {
                 val elapsedSinceUpdate = (now - report.lastUpdatedTimestamp) / (60 * 1000L)
                 if (elapsedSinceUpdate >= 3) {
+                    val notes = "Repair work completed by municipal squad. Quality check passed by Balasore Ward Supervisor."
                     civicReportDao.updateReportStatus(
                         id = report.id,
                         newStatus = "RESOLVED",
                         updatedAt = now,
-                        notes = "Repair work completed by municipal squad. Quality check passed by Balasore Ward Supervisor."
+                        notes = notes
                     )
+                    if (context != null) {
+                        com.example.data.notification.CivicIssueStatusPushManager.notifyStatusTransition(
+                            context = context,
+                            reportId = report.id,
+                            title = report.title,
+                            newStatus = "RESOLVED",
+                            previousStatus = "IN_PROGRESS",
+                            category = report.category,
+                            wardLocation = report.wardLocation,
+                            remark = notes
+                        )
+                    }
                     updatedCount++
                 }
             }

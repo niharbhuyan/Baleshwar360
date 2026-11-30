@@ -7,6 +7,10 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.util.Log
+import com.example.data.notification.BalasoreSevereWeatherAlertWorker
+import com.example.data.notification.ChandipurTidalTelemetryWorker
+import com.example.data.notification.ChandipurTideNotificationScheduler
+import com.example.data.notification.ChandipurTideType
 import com.example.data.notification.TideAndWeatherNotificationManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -70,6 +74,23 @@ class ChandipurTideAlarmReceiver : BroadcastReceiver() {
                         ChandipurLunarTideService.schedulePreHighTideAlerts(context)
                     }
 
+                    ACTION_TRIGGER_LOW_TIDE_REMINDER -> {
+                        val minutesUntilLowTide = intent.getIntExtra(EXTRA_MINUTES_UNTIL_OPEN, 30)
+                        val recededDistance = intent.getDoubleExtra(EXTRA_RECEDED_KM, 3.8)
+                        val windowDuration = intent.getDoubleExtra(EXTRA_WINDOW_DURATION_HOURS, 3.5)
+
+                        Log.i(TAG, "Executing 30-Min Pre-Low Tide Reminder push notification (receded: ${recededDistance}km, in ${minutesUntilLowTide}m)")
+
+                        TideAndWeatherNotificationManager.showWalkWindowAboutToOpen(
+                            context = context,
+                            minutesUntilOpen = minutesUntilLowTide,
+                            distanceRecededKm = recededDistance,
+                            windowDurationHours = windowDuration
+                        )
+
+                        ChandipurLunarTideService.scheduleHighAndLowTideReminders(context)
+                    }
+
                     ACTION_TRIGGER_HIGH_TIDE_WARNING -> {
                         val minutesUntilHighTide = intent.getIntExtra(EXTRA_MINUTES_UNTIL_HIGH_TIDE, 30)
                         val tideHeight = intent.getDoubleExtra(EXTRA_TIDE_HEIGHT, 4.2)
@@ -84,17 +105,43 @@ class ChandipurTideAlarmReceiver : BroadcastReceiver() {
                             estimatedHeight = tideHeight
                         )
 
-                        // Re-evaluate and schedule next lunar high tide alerts
-                        ChandipurLunarTideService.schedulePreHighTideAlerts(context)
+                        // Re-evaluate and schedule next lunar high & low tide alerts
+                        ChandipurLunarTideService.scheduleHighAndLowTideReminders(context)
+                    }
+
+                    ACTION_TRIGGER_SCHEDULED_TIDE_EVENT -> {
+                        val eventId = intent.getStringExtra(EXTRA_TIDE_EVENT_ID).orEmpty()
+                        val tideType = ChandipurTideType.fromWireKey(intent.getStringExtra(EXTRA_TIDE_TYPE))
+                        val peakEpochMs = intent.getLongExtra(EXTRA_TIDE_PEAK_EPOCH_MS, System.currentTimeMillis() + 30 * 60_000L)
+                        val leadMinutes = intent.getIntExtra(EXTRA_TIDE_LEAD_MINUTES, ChandipurTideNotificationScheduler.DEFAULT_LEAD_MINUTES)
+                        val tideHeight = intent.getDoubleExtra(EXTRA_TIDE_HEIGHT, if (tideType == ChandipurTideType.HIGH_TIDE) 3.6 else 0.7)
+                        val recededKm = intent.getDoubleExtra(EXTRA_RECEDED_KM, if (tideType == ChandipurTideType.LOW_TIDE) 3.8 else 0.5)
+
+                        Log.i(TAG, "Executing scheduled Chandipur tide notification: id=$eventId, type=${tideType.wireKey}, lead=${leadMinutes}m")
+                        ChandipurTideNotificationScheduler.dispatchScheduledTideNotification(
+                            context = context,
+                            eventId = eventId.ifBlank { "${tideType.wireKey}_$peakEpochMs" },
+                            tideType = tideType,
+                            peakEpochMs = peakEpochMs,
+                            leadMinutes = leadMinutes,
+                            predictedHeightMeters = tideHeight,
+                            estimatedRecessionKm = recededKm
+                        )
                     }
 
                     Intent.ACTION_BOOT_COMPLETED,
                     Intent.ACTION_MY_PACKAGE_REPLACED,
                     Intent.ACTION_TIME_CHANGED,
                     Intent.ACTION_TIMEZONE_CHANGED -> {
-                        Log.i(TAG, "System event $action: Rescheduling Chandipur safe walk background alarms")
+                        Log.i(TAG, "System event $action: Rescheduling Chandipur tide alarms & hourly Balasore weather worker")
                         ChandipurSafeWalkService.startService(context)
-                        ChandipurLunarTideService.schedulePreHighTideAlerts(context)
+                        ChandipurLunarTideService.scheduleHighAndLowTideReminders(context)
+                        ChandipurTideNotificationScheduler.reschedulePersistedNotifications(context)
+                        ChandipurTidalTelemetryWorker.schedulePeriodic(context, intervalMinutes = 15)
+                        BalasoreSevereWeatherAlertWorker.schedulePeriodicWeatherAlertCheck(
+                            context = context,
+                            repeatIntervalMinutes = BalasoreSevereWeatherAlertWorker.DEFAULT_HOURLY_INTERVAL_MINUTES
+                        )
                     }
                 }
             } catch (e: Exception) {
@@ -112,6 +159,8 @@ class ChandipurTideAlarmReceiver : BroadcastReceiver() {
         const val ACTION_TRIGGER_SAFE_WALK_APPROACHING = "com.example.action.TRIGGER_SAFE_WALK_APPROACHING"
         const val ACTION_TRIGGER_SAFE_WALK_ENDING = "com.example.action.TRIGGER_SAFE_WALK_ENDING"
         const val ACTION_TRIGGER_HIGH_TIDE_WARNING = "com.example.action.TRIGGER_HIGH_TIDE_WARNING"
+        const val ACTION_TRIGGER_LOW_TIDE_REMINDER = "com.example.action.TRIGGER_LOW_TIDE_REMINDER"
+        const val ACTION_TRIGGER_SCHEDULED_TIDE_EVENT = "com.example.action.TRIGGER_SCHEDULED_TIDE_EVENT"
 
         const val EXTRA_MINUTES_UNTIL_OPEN = "extra_minutes_until_open"
         const val EXTRA_MINUTES_REMAINING = "extra_minutes_remaining"
@@ -123,5 +172,9 @@ class ChandipurTideAlarmReceiver : BroadcastReceiver() {
         const val EXTRA_LUNAR_PHASE = "extra_lunar_phase"
         const val EXTRA_IS_SPRING_TIDE = "extra_is_spring_tide"
         const val EXTRA_WATER_VELOCITY = "extra_water_velocity"
+        const val EXTRA_TIDE_EVENT_ID = "extra_tide_event_id"
+        const val EXTRA_TIDE_TYPE = "extra_tide_type"
+        const val EXTRA_TIDE_PEAK_EPOCH_MS = "extra_tide_peak_epoch_ms"
+        const val EXTRA_TIDE_LEAD_MINUTES = "extra_tide_lead_minutes"
     }
 }

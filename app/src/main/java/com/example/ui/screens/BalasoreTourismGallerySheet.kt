@@ -557,7 +557,7 @@ fun BalasoreTourismGallerySheet(
                                         overflow = TextOverflow.Ellipsis
                                     )
                                     Text(
-                                        text = "📍 ${currentPhoto.item.baseDistanceKm} km from Balasore • ⭐ ${currentPhoto.item.rating}",
+                                        text = "📍 ${currentPhoto.item.baseDistanceKm} km from Baleshwar • ⭐ ${currentPhoto.item.rating}",
                                         fontSize = 11.sp,
                                         color = Color(0xFF38BDF8)
                                     )
@@ -750,7 +750,7 @@ fun BalasoreTourismGallerySheet(
                         odiaName = currentPhoto.item.nameOr,
                         category = currentPhoto.item.categoryEn,
                         description = currentPhoto.item.shortDescEn,
-                        location = "Balasore, Odisha",
+                        location = "Baleshwar, Odisha",
                         rating = currentPhoto.item.rating,
                         isFeatured = true,
                         timing = currentPhoto.item.timings,

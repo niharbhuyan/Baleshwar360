@@ -296,7 +296,9 @@ data class WeatherInfo(
     val weatherCode: Int = 2,
     val conditionIconUrl: String = "https://openweathermap.org/img/wn/02d@2x.png",
     val iconType: String = "partly_cloudy",
-    val isDay: Boolean = true
+    val isDay: Boolean = true,
+    val windDirectionDeg: Int = 135,
+    val windDirectionCardinal: String = "SE"
 )
 
 data class BalasoreForecastHour(

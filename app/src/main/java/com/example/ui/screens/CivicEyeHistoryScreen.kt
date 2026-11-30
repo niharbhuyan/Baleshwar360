@@ -104,7 +104,9 @@ import com.example.R
 import com.example.data.local.CivicReportEntity
 import com.example.data.model.AppLanguage
 import com.example.data.model.FirestoreUserReport
+import com.example.ui.features.civic.CivicEvidencePhotoView
 import com.example.ui.features.civic.CivicEyeMediaAndLocationHelper
+import com.example.ui.features.civic.CivicReportPhotoGallery
 import com.example.ui.theme.LocalAppTheme
 import com.example.util.BalasoreHapticHelper
 import kotlinx.coroutines.Dispatchers
@@ -882,12 +884,26 @@ private fun CivicHistoryTimelineRow(
                         }
                     }
 
-                    if (!entry.report.photoUri.isNullOrBlank()) {
+                    val reportPhotos = remember(entry.report.photoUri) { entry.report.attachedPhotos }
+                    if (reportPhotos.size == 1) {
                         CivicHistoryPhotoThumbnail(
-                            photoSource = entry.report.photoUri,
+                            photoSource = reportPhotos.first(),
+                            wardLocation = entry.report.wardLocation,
                             modifier = Modifier.size(64.dp)
                         )
                     }
+                }
+
+                // Swipeable multi-photo gallery directly on the report card when 2+ photos are attached
+                val cardGalleryPhotos = remember(entry.report.photoUri) { entry.report.attachedPhotos }
+                if (cardGalleryPhotos.size > 1) {
+                    CivicReportPhotoGallery(
+                        photos = cardGalleryPhotos,
+                        reportId = "history_${entry.report.id}",
+                        reportTitle = entry.report.title,
+                        wardLocation = entry.report.wardLocation,
+                        height = 166.dp
+                    )
                 }
 
                 // Ward Location & Exact + Relative Timestamp Row
@@ -1067,75 +1083,22 @@ private fun CivicHistoryTimelineRow(
 @Composable
 private fun CivicHistoryPhotoThumbnail(
     photoSource: String,
+    wardLocation: String = "",
     modifier: Modifier = Modifier
 ) {
-    val context = LocalContext.current
-    val isRemoteUrl = photoSource.startsWith("http://", ignoreCase = true) ||
-        photoSource.startsWith("https://", ignoreCase = true)
-
     Surface(
         shape = RoundedCornerShape(12.dp),
         color = MaterialTheme.colorScheme.surfaceVariant,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         modifier = modifier
     ) {
-        if (isRemoteUrl) {
-            AsyncImage(
-                model = photoSource,
-                contentDescription = stringResource(R.string.civic_history_photo_cd),
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize()
-            )
-        } else {
-            val decodedBitmap by produceState<Bitmap?>(initialValue = null, key1 = photoSource) {
-                value = withContext(Dispatchers.IO) {
-                    when {
-                        photoSource.startsWith("data:image", ignoreCase = true) ->
-                            CivicEyeMediaAndLocationHelper.decodeBase64Photo(photoSource)
-                        photoSource.startsWith("content://", ignoreCase = true) ||
-                            photoSource.startsWith("file://", ignoreCase = true) ->
-                            CivicEyeMediaAndLocationHelper.decodeSampledBitmap(
-                                context = context,
-                                uri = Uri.parse(photoSource),
-                                maxDimPx = 256
-                            )
-                        else -> {
-                            val localFile = File(photoSource)
-                            if (localFile.exists()) {
-                                CivicEyeMediaAndLocationHelper.decodeSampledBitmap(
-                                    context = context,
-                                    file = localFile,
-                                    maxDimPx = 256
-                                )
-                            } else {
-                                CivicEyeMediaAndLocationHelper.decodeBase64Photo(photoSource)
-                            }
-                        }
-                    }
-                }
-            }
-
-            if (decodedBitmap != null) {
-                Image(
-                    bitmap = decodedBitmap!!.asImageBitmap(),
-                    contentDescription = stringResource(R.string.civic_history_photo_cd),
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize()
-                )
-            } else {
-                Box(
-                    modifier = Modifier.fillMaxSize(),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.PhotoCamera,
-                        contentDescription = stringResource(R.string.civic_history_photo_cd),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(22.dp)
-                    )
-                }
-            }
-        }
+        CivicEvidencePhotoView(
+            photoSource = photoSource,
+            contentDescription = stringResource(R.string.civic_history_photo_cd),
+            wardLocation = wardLocation,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize()
+        )
     }
 }
 

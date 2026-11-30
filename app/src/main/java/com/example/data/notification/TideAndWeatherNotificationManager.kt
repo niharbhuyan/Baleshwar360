@@ -51,7 +51,7 @@ object TideAndWeatherNotificationManager {
     const val CHANNEL_NAME_WALK_WINDOW = "Chandipur Vanishing Sea Walk Alerts"
 
     const val CHANNEL_ID_WEATHER = "balasore_weather_updates_channel"
-    const val CHANNEL_NAME_WEATHER = "Balasore Weather Alerts & Updates"
+    const val CHANNEL_NAME_WEATHER = "Baleshwar Weather Alerts & Updates"
 
     // Base Notification IDs
     const val NOTIFICATION_ID_HIGH_TIDE = 8101
@@ -206,7 +206,7 @@ object TideAndWeatherNotificationManager {
                 CHANNEL_NAME_WEATHER,
                 NotificationManager.IMPORTANCE_HIGH
             ).apply {
-                description = "Real-time updates on Balasore weather, Kalbaisakhi squalls, rain forecasts, and cyclone warnings."
+                description = "Real-time updates on Baleshwar weather, Kalbaisakhi squalls, rain forecasts, and cyclone warnings."
                 enableLights(true)
                 lightColor = Color.rgb(249, 115, 22) // Amber Orange
                 enableVibration(true)
@@ -761,7 +761,7 @@ object TideAndWeatherNotificationManager {
             .setStyle(
                 NotificationCompat.BigTextStyle()
                     .bigText(message)
-                    .setSummaryText("Balasore Weather • ${tempCelsius}°C • $windSpeedKmh")
+                    .setSummaryText("Baleshwar Weather • ${tempCelsius}°C • $windSpeedKmh")
             )
             .setColor(if (isSevere) Color.rgb(234, 88, 12) else Color.rgb(2, 132, 199))
             .setPriority(if (isSevere) NotificationCompat.PRIORITY_HIGH else NotificationCompat.PRIORITY_DEFAULT)
@@ -813,7 +813,7 @@ object TideAndWeatherNotificationManager {
             com.example.data.model.AlertSeverity.SAFE -> "☀️"
         }
 
-        val primaryZoneName = alert.affectedZones.firstOrNull()?.zoneName ?: "Balasore District"
+        val primaryZoneName = alert.affectedZones.firstOrNull()?.zoneName ?: "Baleshwar District"
         val titleText = "$severityEmoji [${alert.severity.levelName}] ${alert.title}"
         val expandedBody = buildString {
             append(alert.summary)
@@ -846,13 +846,13 @@ object TideAndWeatherNotificationManager {
                 NotificationCompat.BigTextStyle()
                     .bigText(expandedBody)
                     .setBigContentTitle(titleText)
-                    .setSummaryText("Balasore Weather Watch • $primaryZoneName")
+                    .setSummaryText("Baleshwar Weather Watch • $primaryZoneName")
             )
             .setColor(colorInt)
             .setPriority(if (alert.severity.isUrgent) NotificationCompat.PRIORITY_HIGH else NotificationCompat.PRIORITY_DEFAULT)
             .setAutoCancel(true)
             .setContentIntent(pendingIntent)
-            .addAction(R.drawable.ic_notification_weather, "View Balasore Weather", pendingIntent)
+            .addAction(R.drawable.ic_notification_weather, "View Baleshwar Weather", pendingIntent)
             .build()
 
         try {
@@ -957,7 +957,7 @@ object TideAndWeatherNotificationManager {
     fun testTriggerWeatherUpdate(context: Context) {
         showWeatherUpdateNotification(
             context = context,
-            title = "Balasore Afternoon Weather Update",
+            title = "Baleshwar Afternoon Weather Update",
             message = "Current: 32°C, Humidity 78%. Nor'wester squall line forming over Nilagiri hills. Wind gusts up to 55 km/h expected by evening.",
             tempCelsius = 32,
             windSpeedKmh = "24 km/h",
@@ -974,8 +974,8 @@ object TideAndWeatherNotificationManager {
             title = "OpenWeather Alert: Nor'wester (କାଳବୈଶାଖୀ) Squall Line",
             odiaTitle = "କାଳବୈଶାଖୀ ଓ ଘୂର୍ଣ୍ଣିବାତ୍ୟା ସତର୍କତା (ବାଲେଶ୍ୱର ଓ ଚାନ୍ଦିପୁର)",
             hindiTitle = "कालवैशाखी एवं आंधी चेतावनी (बालेश्वर एवं चांदीपुर)",
-            summary = "OpenWeatherMap Doppler Radar confirms active thunderstorm squall line approaching Balasore & Chandipur with wind gusts up to 52 km/h.",
-            detailedDescription = "Convective cloud cluster detected with heavy cloud cover and lightning frequency over coastal Balasore and Remuna blocks. Fishermen advised not to venture past Chandipur harbor.",
+            summary = "OpenWeatherMap Doppler Radar confirms active thunderstorm squall line approaching Baleshwar & Chandipur with wind gusts up to 52 km/h.",
+            detailedDescription = "Convective cloud cluster detected with heavy cloud cover and lightning frequency over coastal Baleshwar and Remuna blocks. Fishermen advised not to venture past Chandipur harbor.",
             category = com.example.data.model.WeatherAlertCategory.THUNDERSTORM,
             severity = com.example.data.model.AlertSeverity.WARNING,
             affectedZones = listOf(
@@ -990,7 +990,7 @@ object TideAndWeatherNotificationManager {
                 "Halt two-wheeler travel on NH-16 and OT Road during squall onset.",
                 "Secure fishing trawlers and country boats at Balaramgadi estuary."
             ),
-            emergencyContact = "Balasore Emergency Control: 06782-262244"
+            emergencyContact = "Baleshwar Emergency Control: 06782-262244"
         )
         showLocationWeatherAlertNotification(context, sampleAlert)
     }

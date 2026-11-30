@@ -8,7 +8,6 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -26,7 +25,6 @@ import com.example.util.ShareHelper
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -45,10 +43,13 @@ import androidx.compose.material.icons.filled.Navigation
 import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.RateReview
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.StarBorder
+import com.example.ui.components.TourismEditorialHeroCard
+import com.example.ui.components.WeatherAtmosphereHeaderCard
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -143,6 +144,8 @@ import com.example.ui.components.BalasoreOpenWeatherSummaryWidget
 import com.example.ui.components.BalasoreSevenDayWeatherTrendsRechartsCard
 import com.example.ui.components.BaleshwarEventCalendarCard
 import com.example.ui.components.ChandipurTidalAnalyticsDashboard
+import com.example.ui.components.ChandipurTideScheduleCard
+import com.example.ui.components.UpcomingTideAlertsListView
 import com.example.ui.components.CoastalWellnessAndCommunityPulseCard
 import com.example.ui.components.FeedbackFormCard
 import com.example.ui.components.HotspotSwipeablePhotoGallery
@@ -156,13 +159,10 @@ import com.example.ui.components.VoiceSearchSection
 import com.example.ui.components.matchesBilingualSearchQuery
 import com.example.ui.features.coastal.DailyCoastalCleanupTrackerCard
 import com.example.ui.theme.AmberGold
-import com.example.ui.theme.BentoBlueLight
 import com.example.ui.theme.BentoSlate600
 import com.example.ui.theme.BentoSlate700
-import com.example.ui.theme.BentoSlate800
 import com.example.ui.theme.EmeraldGreen
 import com.example.ui.theme.OceanBlue
-import com.example.ui.theme.OceanBlueDark
 import com.example.ui.viewmodel.UniqueFeatureSheetType
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
@@ -220,7 +220,7 @@ fun TourismScreen(
     val activeSessionUser by authManager.activeSessionUser.collectAsStateWithLifecycle()
     val currentUser by authManager.currentUser.collectAsStateWithLifecycle()
     val activeUid = currentUser?.uid ?: activeSessionUser?.id
-    val activeUserName = activeSessionUser?.fullName ?: currentUser?.displayName ?: "Balasore Explorer"
+    val activeUserName = activeSessionUser?.fullName ?: currentUser?.displayName ?: "Baleshwar Explorer"
 
     var visitedSpotIds by remember { mutableStateOf<Set<String>>(emptySet()) }
     var ratingDialogSpot by remember { mutableStateOf<Hotspot?>(null) }
@@ -260,7 +260,7 @@ fun TourismScreen(
                 odiaName = entity.odiaName.ifBlank { entity.name },
                 category = entity.category,
                 description = entity.shortDescription,
-                location = "Balasore (${entity.distanceKmFromBls} km)",
+                location = "Baleshwar (${entity.distanceKmFromBls} km)",
                 rating = 4.6,
                 timing = entity.timings.ifBlank { "6:00 AM - 6:00 PM" },
                 distanceKm = entity.distanceKmFromBls.toDouble(),
@@ -356,200 +356,68 @@ fun TourismScreen(
         contentPadding = PaddingValues(bottom = 28.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        // 1. Hero Banner with Quick Map, Event Calendar, Offline Mode, Auth & Weather Actions
+        // 1. Editorial Full-Bleed Coastal Hero Card & Material Icon Quick-Action Rail
         item {
-            Card(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 6.dp),
-                shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                border = BorderStroke(1.dp, OceanBlue.copy(alpha = 0.2f))
-            ) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = if (isOdia) "ବାଲେଶ୍ୱର ୩୬୦ ପର୍ଯ୍ୟଟନ ଓ ଐତିହ୍ୟ" else "Explore Baleshwar 360 Hotspots",
-                                fontWeight = FontWeight.ExtraBold,
-                                fontSize = 18.sp
-                            )
-                            Text(
-                                text = "${weather.tempCelsius}°C • ${weather.condition} • ${weather.tideStatus}",
-                                fontSize = 12.sp,
-                                color = BentoSlate700
-                            )
-                        }
-                        Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = Color(0xFFF0FDF4),
-                            border = BorderStroke(1.dp, Color(0xFF86EFAC))
-                        ) {
-                            Text(
-                                text = "✓ ${visitedSpotIds.size}/${hotspots.size} Visited",
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = Color(0xFF166534),
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-                            )
-                        }
+            TourismEditorialHeroCard(
+                isOdia = isOdia,
+                weather = weather,
+                visitedCount = visitedSpotIds.size,
+                totalSpots = hotspots.size,
+                activeUserName = activeUserName,
+                isSignedIn = activeUid != null,
+                onOpenMap = { onOpenFeatureSheet(UniqueFeatureSheetType.OSM_OFFLINE_TOURISM_MAP) },
+                onOpenWeather = onNavigateToWeather,
+                onOpenAr = {
+                    BalasoreHapticHelper.vibrateButtonClick(context)
+                    onOpenFeatureSheet(UniqueFeatureSheetType.AR_LANDMARK_CAMERA)
+                },
+                onOpenCalendar = {
+                    BalasoreHapticHelper.vibrateButtonClick(context)
+                    onOpenFeatureSheet(UniqueFeatureSheetType.ODIA_FESTIVALS)
+                },
+                onOpenCivicEye = {
+                    BalasoreHapticHelper.vibrateButtonClick(context)
+                    onOpenFeatureSheet(UniqueFeatureSheetType.CITIZEN_CIVIC_EYE)
+                },
+                onOpenQrScanner = {
+                    BalasoreHapticHelper.vibrateButtonClick(context)
+                    onOpenFeatureSheet(UniqueFeatureSheetType.OFFICIAL_TOURISM_EVENT_POSTER_SCANNER)
+                },
+                onOpenOffline = {
+                    BalasoreHapticHelper.vibrateButtonClick(context)
+                    onOpenFeatureSheet(UniqueFeatureSheetType.OFFLINE_MODE_MANAGER)
+                },
+                onOpenForum = {
+                    BalasoreHapticHelper.vibrateButtonClick(context)
+                    onOpenFeatureSheet(UniqueFeatureSheetType.COMMUNITY_FORUM)
+                },
+                onOpenProfile = {
+                    BalasoreHapticHelper.vibrateButtonClick(context)
+                    onOpenFeatureSheet(UniqueFeatureSheetType.USER_PROFILE_AUTH)
+                },
+                onOpenMyCivicReports = {
+                    BalasoreHapticHelper.vibrateButtonClick(context)
+                    onOpenFeatureSheet(UniqueFeatureSheetType.MY_CIVIC_REPORTS)
+                },
+                onOpenPushAlerts = {
+                    BalasoreHapticHelper.vibrateButtonClick(context)
+                    onOpenFeatureSheet(UniqueFeatureSheetType.CHANDIPUR_TIDE_REMINDER_SETTINGS)
+                },
+                onOpenAdminPanel = {
+                    BalasoreHapticHelper.vibrateButtonClick(context)
+                    onOpenFeatureSheet(UniqueFeatureSheetType.ADMIN_MODERATOR_PANEL)
+                },
+                onShareApp = {
+                    val playStoreUrl = "https://play.google.com/store/apps/details?id=com.niharsales.baleshwar360"
+                    val shareBody = "Explore Baleshwar 360 — Odisha's Smart Coastal, Tide, Weather, Transit & Heritage Companion! Download on Google Play: $playStoreUrl"
+                    val sendIntent = Intent(Intent.ACTION_SEND).apply {
+                        type = "text/plain"
+                        putExtra(Intent.EXTRA_SUBJECT, "Share Baleshwar 360")
+                        putExtra(Intent.EXTRA_TEXT, shareBody)
                     }
-
-                    Spacer(modifier = Modifier.height(10.dp))
-
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Button(
-                            onClick = { onOpenFeatureSheet(UniqueFeatureSheetType.OSM_OFFLINE_TOURISM_MAP) },
-                            modifier = Modifier.testTag("open_osm_map_sheet_btn"),
-                            shape = RoundedCornerShape(12.dp)
-                        ) {
-                            Icon(Icons.Default.Map, contentDescription = "Open Interactive Map", modifier = Modifier.size(16.dp))
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(if (isOdia) "ଇଣ୍ଟରାକ୍ଟିଭ୍ ମ୍ୟାପ୍" else "Full Screen Map", fontSize = 12.sp)
-                        }
-                        Button(
-                            onClick = {
-                                BalasoreHapticHelper.vibrateButtonClick(context)
-                                onOpenFeatureSheet(UniqueFeatureSheetType.AR_LANDMARK_CAMERA)
-                            },
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0369A1)),
-                            modifier = Modifier.testTag("hero_open_ar_landmark_btn"),
-                            shape = RoundedCornerShape(12.dp)
-                        ) {
-                            Text(if (isOdia) "📷 AR ଐତିହ୍ୟ" else "📷 AR Landmarks", fontSize = 12.sp)
-                        }
-                        Button(
-                            onClick = {
-                                BalasoreHapticHelper.vibrateButtonClick(context)
-                                onOpenFeatureSheet(UniqueFeatureSheetType.ODIA_FESTIVALS)
-                            },
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFB45309)),
-                            modifier = Modifier.testTag("hero_open_event_calendar_btn"),
-                            shape = RoundedCornerShape(12.dp)
-                        ) {
-                            Text(if (isOdia) "🗓️ ପର୍ବ କ୍ୟାଲେଣ୍ଡର" else "🗓️ Event Calendar", fontSize = 12.sp)
-                        }
-                        Button(
-                            onClick = {
-                                BalasoreHapticHelper.vibrateButtonClick(context)
-                                onOpenFeatureSheet(UniqueFeatureSheetType.CITIZEN_CIVIC_EYE)
-                            },
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFDC2626)),
-                            modifier = Modifier.testTag("hero_open_civic_eye_btn"),
-                            shape = RoundedCornerShape(12.dp)
-                        ) {
-                            Text(if (isOdia) "📸 ସିଭିକ୍ ଆଇ (ଫଟୋ ରିପୋର୍ଟ)" else "📸 Civic Eye (Report Issue)", fontSize = 12.sp)
-                        }
-                        Button(
-                            onClick = {
-                                BalasoreHapticHelper.vibrateButtonClick(context)
-                                onOpenFeatureSheet(UniqueFeatureSheetType.OFFICIAL_TOURISM_EVENT_POSTER_SCANNER)
-                            },
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF047857)),
-                            modifier = Modifier.testTag("hero_open_qr_scanner_btn"),
-                            shape = RoundedCornerShape(12.dp)
-                        ) {
-                            Text(if (isOdia) "📷 QR ସ୍କାନର (ML Kit)" else "📷 Scan Event/Venue QR", fontSize = 12.sp)
-                        }
-                        OutlinedButton(
-                            onClick = {
-                                BalasoreHapticHelper.vibrateButtonClick(context)
-                                onOpenFeatureSheet(UniqueFeatureSheetType.OFFLINE_MODE_MANAGER)
-                            },
-                            modifier = Modifier.testTag("hero_open_offline_manager_btn"),
-                            shape = RoundedCornerShape(12.dp)
-                        ) {
-                            Text(if (isOdia) "⚡ ଅଫଲାଇନ୍ ମୋଡ୍" else "⚡ Offline Mode", fontSize = 12.sp)
-                        }
-                        Button(
-                            onClick = {
-                                BalasoreHapticHelper.vibrateButtonClick(context)
-                                onOpenFeatureSheet(UniqueFeatureSheetType.COMMUNITY_FORUM)
-                            },
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF7C3AED)),
-                            modifier = Modifier.testTag("hero_open_community_forum_btn"),
-                            shape = RoundedCornerShape(12.dp)
-                        ) {
-                            Text(if (isOdia) "💬 କମ୍ୟୁନିଟି ଫୋରମ୍" else "💬 Community Forum", fontSize = 12.sp)
-                        }
-                        OutlinedButton(
-                            onClick = {
-                                BalasoreHapticHelper.vibrateButtonClick(context)
-                                onOpenFeatureSheet(UniqueFeatureSheetType.USER_PROFILE_AUTH)
-                            },
-                            modifier = Modifier.testTag("open_user_profile_hub_btn"),
-                            shape = RoundedCornerShape(12.dp)
-                        ) {
-                            Text(
-                                text = if (activeUid != null) "👤 $activeUserName" else (if (isOdia) "ଲଗ୍-ଇନ୍ / ପ୍ରୋଫାଇଲ୍" else "Login / Profile"),
-                                fontSize = 12.sp
-                            )
-                        }
-                        OutlinedButton(
-                            onClick = {
-                                BalasoreHapticHelper.vibrateButtonClick(context)
-                                onOpenFeatureSheet(UniqueFeatureSheetType.MY_CIVIC_REPORTS)
-                            },
-                            modifier = Modifier.testTag("hero_open_my_civic_reports_btn"),
-                            shape = RoundedCornerShape(12.dp)
-                        ) {
-                            Text(if (isOdia) "📸 ସିଭିକ୍ ରିପୋର୍ଟ ଓ ଗ୍ୟାଲେରୀ" else "📸 Civic Reports & Gallery", fontSize = 12.sp)
-                        }
-                        OutlinedButton(
-                            onClick = {
-                                BalasoreHapticHelper.vibrateButtonClick(context)
-                                onOpenFeatureSheet(UniqueFeatureSheetType.PUSH_NOTIFICATION_CENTER)
-                            },
-                            modifier = Modifier.testTag("hero_open_push_notifications_btn"),
-                            shape = RoundedCornerShape(12.dp)
-                        ) {
-                            Text(if (isOdia) "🔔 ପୁଶ୍ ଆଲର୍ଟ" else "🔔 Push Alerts", fontSize = 12.sp)
-                        }
-                        OutlinedButton(
-                            onClick = {
-                                BalasoreHapticHelper.vibrateButtonClick(context)
-                                onOpenFeatureSheet(UniqueFeatureSheetType.ADMIN_MODERATOR_PANEL)
-                            },
-                            modifier = Modifier.testTag("hero_open_admin_panel_btn"),
-                            shape = RoundedCornerShape(12.dp)
-                        ) {
-                            Text(if (isOdia) "🛡️ ଆଡମିନ୍ ପ୍ୟାନେଲ୍" else "🛡️ Admin Panel", fontSize = 12.sp)
-                        }
-                        OutlinedButton(
-                            onClick = {
-                                val playStoreUrl = "https://play.google.com/store/apps/details?id=com.niharsales.baleshwar360"
-                                val shareBody = "Explore Baleshwar 360 — Odisha's Smart Coastal, Tide, Weather, Transit & Heritage Companion! Download on Google Play: $playStoreUrl"
-                                val sendIntent = Intent(Intent.ACTION_SEND).apply {
-                                    type = "text/plain"
-                                    putExtra(Intent.EXTRA_SUBJECT, "Share Baleshwar 360")
-                                    putExtra(Intent.EXTRA_TEXT, shareBody)
-                                }
-                                context.startActivity(Intent.createChooser(sendIntent, "Share Baleshwar 360"))
-                            },
-                            modifier = Modifier.testTag("hero_share_baleshwar_app_btn"),
-                            shape = RoundedCornerShape(12.dp)
-                        ) {
-                            Icon(Icons.Default.Share, contentDescription = "Share Baleshwar 360", modifier = Modifier.size(15.dp))
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(if (isOdia) "Baleshwar 360 ସେୟାର୍" else "Share Baleshwar 360", fontSize = 12.sp)
-                        }
-                        OutlinedButton(
-                            onClick = onNavigateToWeather,
-                            modifier = Modifier.testTag("navigate_weather_tab_btn"),
-                            shape = RoundedCornerShape(12.dp)
-                        ) {
-                            Text(if (isOdia) "ଜୁଆର ଓ ପାଣିପାଗ" else "Tide & Weather", fontSize = 12.sp)
-                        }
-                    }
+                    context.startActivity(Intent.createChooser(sendIntent, "Share Baleshwar 360"))
                 }
-            }
+            )
         }
 
         // 1-Weather. Interactive Balasore Hourly Weather Forecast Cards (OpenWeatherMap Integration)
@@ -617,13 +485,13 @@ fun TourismScreen(
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = if (isOdia) "✨ ଦૈନିକ ଖବର ସଂକ୍ଷିପ୍ତ (Daily News Brief • Gemini AI)" else "✨ Daily News Brief • 3-Bullet Balasore Highlight",
+                                text = if (isOdia) "✨ ଦૈନିକ ଖବର ସଂକ୍ଷିପ୍ତ (Daily News Brief • Gemini AI)" else "✨ Daily News Brief • 3-Bullet Baleshwar Highlight",
                                 fontWeight = FontWeight.ExtraBold,
                                 fontSize = 15.sp,
                                 color = OceanBlue
                             )
                             Text(
-                                text = if (isOdia) "ବାଲେଶ୍ୱରର ଶୀର୍ଷ ୩ଟି ଟ୍ରେଣ୍ଡିଂ ଖବରର AI ସାରାଂଶ" else "Gemini AI 3-bullet summary of top trending news from Balasore",
+                                text = if (isOdia) "ବାଲେଶ୍ୱରର ଶୀର୍ଷ ୩ଟି ଟ୍ରେଣ୍ଡିଂ ଖବରର AI ସାରାଂଶ" else "Gemini AI 3-bullet summary of top trending news from Baleshwar",
                                 fontSize = 11.5.sp,
                                 color = BentoSlate600
                             )
@@ -767,6 +635,20 @@ fun TourismScreen(
                     onRefresh = onRefreshOpenWeather,
                     onOpenFullScreen = onNavigateToWeather,
                     onConfigureApiKey = onNavigateToWeather
+                )
+
+                com.example.ui.components.WeatherDetailsCard(
+                    weather = weather,
+                    openWeatherCurrent = openWeatherCurrent,
+                    sevenDayForecast = openWeatherSevenDayForecast,
+                    fallbackForecastDays = forecastDays,
+                    language = language,
+                    isFahrenheit = isFahrenheit,
+                    onToggleTempUnit = onToggleTempUnit,
+                    onRefresh = {
+                        onRefreshWeather()
+                        onRefreshOpenWeather()
+                    }
                 )
 
                 BalasoreSevenDayWeatherTrendsRechartsCard(
@@ -1090,8 +972,8 @@ fun TourismScreen(
                         .testTag("tourism_search_text_field")
                 )
 
-                // Category filter chips
-                val categories = listOf("All", "Beach", "Temple", "Heritage", "Wildlife")
+                // Category filter chips (All, Temples, Beaches, Picnic Spots, Heritage, Wildlife)
+                val categories = listOf("All", "Temples", "Beaches", "Picnic Spots", "Heritage", "Wildlife")
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
@@ -1100,8 +982,9 @@ fun TourismScreen(
                         val catLabel = if (isOdia) {
                             when (cat) {
                                 "All" -> "ସମସ୍ତ (All)"
-                                "Beach" -> "ବେଳାଭୂମି (Beach)"
-                                "Temple" -> "ମନ୍ଦିର (Temple)"
+                                "Temples" -> "ମନ୍ଦିର (Temples)"
+                                "Beaches" -> "ବେଳାଭୂମି (Beaches)"
+                                "Picnic Spots" -> "ପିକନିକ୍ ସ୍ଥଳ (Picnic)"
                                 "Heritage" -> "ଐତିହ୍ୟ (Heritage)"
                                 "Wildlife" -> "ବନ୍ୟପ୍ରାଣୀ (Wildlife)"
                                 else -> cat
@@ -1109,9 +992,14 @@ fun TourismScreen(
                         } else {
                             cat
                         }
+                        val isCatSelected = selectedCategory.equals(cat, ignoreCase = true) ||
+                            (cat == "All" && selectedCategory.isBlank()) ||
+                            (cat == "Temples" && selectedCategory.equals("Temple", ignoreCase = true)) ||
+                            (cat == "Beaches" && selectedCategory.equals("Beach", ignoreCase = true)) ||
+                            (cat == "Picnic Spots" && selectedCategory.contains("Picnic", ignoreCase = true)) ||
+                            (cat == "Wildlife" && selectedCategory.equals("Eco-Tourism", ignoreCase = true))
                         FilterChip(
-                            selected = selectedCategory.equals(cat, ignoreCase = true) ||
-                                (cat == "All" && selectedCategory.isBlank()),
+                            selected = isCatSelected,
                             onClick = { onCategorySelected(cat) },
                             label = {
                                 Text(
@@ -1120,7 +1008,7 @@ fun TourismScreen(
                                     fontWeight = FontWeight.SemiBold
                                 )
                             },
-                            modifier = Modifier.testTag("tourism_category_chip_${cat.lowercase()}")
+                            modifier = Modifier.testTag("tourism_category_chip_${cat.lowercase().replace(" ", "_")}")
                         )
                     }
                 }
@@ -1158,11 +1046,12 @@ fun TourismScreen(
                     .padding(horizontal = 16.dp)
                     .clickable { selectedDetailHotspot = spot }
                     .testTag("tourism_hotspot_${spot.id}"),
-                shape = RoundedCornerShape(18.dp),
+                shape = RoundedCornerShape(22.dp),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
                 border = BorderStroke(
                     width = 1.dp,
-                    color = if (isVisited) Color(0xFF86EFAC) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
+                    color = if (isVisited) EmeraldGreen.copy(alpha = 0.55f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)
                 )
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
@@ -1170,7 +1059,7 @@ fun TourismScreen(
                     HotspotSwipeablePhotoGallery(
                         spot = spot,
                         isOdia = isOdia,
-                        modifier = Modifier.padding(bottom = 10.dp)
+                        modifier = Modifier.padding(bottom = 12.dp)
                     )
 
                     Row(
@@ -1182,74 +1071,93 @@ fun TourismScreen(
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(
                                     text = if (isOdia) spot.odiaName else spot.name,
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 16.sp
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = MaterialTheme.colorScheme.onSurface
                                 )
                                 if (isVisited) {
                                     Spacer(modifier = Modifier.width(8.dp))
                                     Surface(
-                                        shape = RoundedCornerShape(6.dp),
-                                        color = Color(0xFFDCFCE7)
+                                        shape = RoundedCornerShape(999.dp),
+                                        color = EmeraldGreen.copy(alpha = 0.14f)
                                     ) {
-                                        Text(
-                                            text = if (isOdia) "✓ ଭ୍ରମଣ ହୋଇଛି" else "✓ Visited",
-                                            fontSize = 10.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = Color(0xFF166534),
-                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                                        )
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(3.dp),
+                                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Default.CheckCircle,
+                                                contentDescription = "Visited",
+                                                tint = EmeraldGreen,
+                                                modifier = Modifier.size(12.dp)
+                                            )
+                                            Text(
+                                                text = if (isOdia) "ଭ୍ରମଣ ହୋଇଛି" else "Visited",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = EmeraldGreen
+                                            )
+                                        }
                                     }
                                 }
                             }
-                            Spacer(modifier = Modifier.height(4.dp))
-                            // User Ratings & Category Row
+                            Spacer(modifier = Modifier.height(6.dp))
+                            // Refined Rating Pill & Category Distance Row
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 Surface(
-                                    shape = RoundedCornerShape(6.dp),
-                                    color = AmberGold.copy(alpha = 0.15f)
+                                    shape = RoundedCornerShape(8.dp),
+                                    color = AmberGold.copy(alpha = 0.16f)
                                 ) {
                                     Row(
                                         verticalAlignment = Alignment.CenterVertically,
-                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                        horizontalArrangement = Arrangement.spacedBy(3.dp),
+                                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
                                     ) {
-                                        Text(
-                                            text = "★★★★★",
-                                            fontSize = 10.sp,
-                                            color = AmberGold,
-                                            fontWeight = FontWeight.ExtraBold
+                                        Icon(
+                                            imageVector = Icons.Default.Star,
+                                            contentDescription = "Rating",
+                                            tint = AmberGold,
+                                            modifier = Modifier.size(13.dp)
                                         )
-                                        Spacer(modifier = Modifier.width(4.dp))
                                         Text(
-                                            text = "$displayRating (${spot.reviewCount + spotReviews.size} reviews)",
-                                            fontSize = 10.5.sp,
+                                            text = "$displayRating (${spot.reviewCount + spotReviews.size})",
+                                            style = MaterialTheme.typography.labelSmall,
                                             fontWeight = FontWeight.Bold,
-                                            color = BentoSlate800
+                                            color = MaterialTheme.colorScheme.onSurface
                                         )
                                     }
                                 }
                                 Text(
-                                    text = "• ${spot.category} • ${spot.distanceKm} km",
-                                    fontSize = 11.5.sp,
-                                    color = OceanBlue,
-                                    fontWeight = FontWeight.SemiBold
+                                    text = "${spot.category} • ${spot.distanceKm} km",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.primary
                                 )
                             }
-                            Spacer(modifier = Modifier.height(4.dp))
-                            // Operating Hours Badge
+                            Spacer(modifier = Modifier.height(6.dp))
+                            // Operating Hours Pill with Material Schedule Icon
                             Surface(
-                                shape = RoundedCornerShape(8.dp),
-                                color = BentoBlueLight.copy(alpha = 0.65f)
+                                shape = RoundedCornerShape(10.dp),
+                                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
                             ) {
-                                Text(
-                                    text = "🕒 ${if (isOdia) "ଖୋଲିବା ସମୟ" else "Operating Hours"}: ${spot.effectiveOperatingHours}",
-                                    fontSize = 11.sp,
-                                    color = OceanBlueDark,
-                                    fontWeight = FontWeight.SemiBold,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                                )
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Schedule,
+                                        contentDescription = "Operating Hours",
+                                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                        modifier = Modifier.size(13.dp)
+                                    )
+                                    Text(
+                                        text = "${if (isOdia) "ଖୋଲିବା ସମୟ" else "Hours"}: ${spot.effectiveOperatingHours}",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onPrimaryContainer
+                                    )
+                                }
                             }
                         }
 
@@ -1296,7 +1204,7 @@ fun TourismScreen(
                                     }
                                     val sendIntent = Intent(Intent.ACTION_SEND).apply {
                                         type = "text/plain"
-                                        putExtra(Intent.EXTRA_SUBJECT, "Visit ${spot.name} in Balasore")
+                                        putExtra(Intent.EXTRA_SUBJECT, "Visit ${spot.name} in Baleshwar")
                                         putExtra(Intent.EXTRA_TEXT, shareText)
                                     }
                                     context.startActivity(Intent.createChooser(sendIntent, "Share ${spot.name}"))
@@ -1926,7 +1834,7 @@ fun TourismScreen(
                         text = if (isOdia) {
                             "ବାଲେଶ୍ୱରର ଏହି ପର୍ଯ୍ୟଟନ ସ୍ଥଳକୁ ସୋସିଆଲ୍ ମିଡିଆରେ ସେୟାର୍ କରନ୍ତୁ:"
                         } else {
-                            "Share this Balasore tourism hotspot on social media:"
+                            "Share this Baleshwar tourism hotspot on social media:"
                         },
                         fontSize = 12.5.sp,
                         color = BentoSlate700
@@ -2438,6 +2346,18 @@ fun WeatherScreen(
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
+        // Editorial Coastal Weather & Tide Atmosphere Header
+        item {
+            WeatherAtmosphereHeaderCard(
+                weather = weather,
+                isFahrenheit = isFahrenheit,
+                isOdia = isOdia,
+                onOpenTideAlerts = {
+                    onOpenFeatureSheet(UniqueFeatureSheetType.CHANDIPUR_TIDE_REMINDER_SETTINGS)
+                }
+            )
+        }
+
         // 0. Offline Weather & 3-Day Forecast Download + Refresh When Online Banner
         item {
             com.example.ui.components.BalasoreOfflineDownloadBannerCard(
@@ -2469,7 +2389,25 @@ fun WeatherScreen(
             )
         }
 
-        // 0B. 5-Day Temperature Forecast Summary Chart Widget
+        // 0B. Weather Details Card (Humidity Gauge, Wind Direction Compass & 7-Day Forecast Visual Grid)
+        item {
+            com.example.ui.components.WeatherDetailsCard(
+                weather = weather,
+                openWeatherCurrent = openWeatherCurrent,
+                sevenDayForecast = openWeatherSevenDayForecast,
+                fallbackForecastDays = forecastDays,
+                language = language,
+                isFahrenheit = isFahrenheit,
+                onToggleTempUnit = { onToggleUnit() },
+                onRefresh = {
+                    onRefreshWeather()
+                    onRefreshOpenWeather()
+                },
+                modifier = Modifier.testTag("weather_tab_weather_details_card")
+            )
+        }
+
+        // 0C. 5-Day Temperature Forecast Summary Chart Widget
         item {
             BalasoreFiveDayForecastWeatherWidget(
                 openWeatherForecast = openWeatherSevenDayForecast,
@@ -2532,7 +2470,7 @@ fun WeatherScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = if (isOdia) "ଚାନ୍ଦିପୁର ଜୁଆର ଓ ପାଣିପାଗ" else "Balasore Weather & Chandipur Tide",
+                            text = if (isOdia) "ଚାନ୍ଦିପୁର ଜୁଆର ଓ ପାଣିପାଗ" else "Baleshwar Weather & Chandipur Tide",
                             fontWeight = FontWeight.Bold,
                             fontSize = 18.sp
                         )
@@ -2648,6 +2586,21 @@ fun WeatherScreen(
             )
         }
 
+        // Telemetry-Driven Upcoming High & Low Tide Local Push Notification Scheduler
+        item {
+            ChandipurTideScheduleCard(
+                language = language,
+                maxVisibleEvents = 6
+            )
+        }
+
+        // Local SQLite Synchronized Upcoming Tide Alerts List View
+        item {
+            UpcomingTideAlertsListView(
+                language = language
+            )
+        }
+
         items(forecastDays, key = { it.id }) { day ->
             Card(
                 modifier = Modifier.fillMaxWidth(),
@@ -2718,7 +2671,7 @@ fun NewsDetailScreen(
     val activeSessionUser by authManager.activeSessionUser.collectAsStateWithLifecycle()
     val currentUser by authManager.currentUser.collectAsStateWithLifecycle()
     val activeUid = currentUser?.uid ?: activeSessionUser?.id ?: "local_reader"
-    val activeUserName = activeSessionUser?.fullName ?: currentUser?.displayName ?: "Balasore Reader"
+    val activeUserName = activeSessionUser?.fullName ?: currentUser?.displayName ?: "Baleshwar Reader"
 
     val articleReviews by reviewDao.getReviewsForTarget("NEWS", article.id)
         .collectAsStateWithLifecycle(initialValue = emptyList())
@@ -3016,7 +2969,7 @@ fun NewsDetailScreen(
                                 firestoreService.submitFeedback(
                                     FeedbackReport(
                                         userName = activeUserName,
-                                        locality = "Balasore",
+                                        locality = "Baleshwar",
                                         category = "News Article Rating",
                                         title = "News [${article.id}]: ${article.title.take(45)}",
                                         description = finalComment,
@@ -3135,7 +3088,7 @@ fun HotspotsMapView(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = if (language == AppLanguage.ODIA) "ବାଲେଶ୍ୱର ପର୍ଯ୍ୟଟନ ମାନଚିତ୍ର" else "Balasore Tourism Hotspots Map",
+                text = if (language == AppLanguage.ODIA) "ବାଲେଶ୍ୱର ପର୍ଯ୍ୟଟନ ମାନଚିତ୍ର" else "Baleshwar Tourism Hotspots Map",
                 fontWeight = FontWeight.Bold,
                 fontSize = 18.sp
             )
@@ -3167,45 +3120,10 @@ fun BalasoreBusStandScheduleScreen(
     onClose: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
-    Column(
+    com.example.ui.features.transit.BalasoreHubBusScheduleFullScreen(
+        language = language,
+        onClose = onClose,
         modifier = modifier
-            .fillMaxWidth()
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = if (language == AppLanguage.ODIA) "ବାଲେଶ୍ୱର ବସ୍ ଷ୍ଟାଣ୍ଡ ସମୟ ସାରଣୀ" else "Balasore OSRTC & Private Bus Stand Schedule",
-                fontWeight = FontWeight.Bold,
-                fontSize = 17.sp
-            )
-            IconButton(onClick = onClose) {
-                Icon(Icons.Default.Close, contentDescription = "Close")
-            }
-        }
-        BalasoreRepository.transitSchedules.forEach { item ->
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(12.dp)
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(12.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(item.routeName, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                        Text("${item.origin} ➔ ${item.destination}", fontSize = 12.sp, color = BentoSlate700)
-                    }
-                    Text(item.time, fontWeight = FontWeight.SemiBold, color = OceanBlue, fontSize = 12.sp)
-                }
-            }
-        }
-    }
+    )
 }
+

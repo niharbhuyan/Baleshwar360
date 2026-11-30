@@ -174,7 +174,7 @@ fun BalasoreLocationWeatherAlertCard(
                             )
                         )
                         Text(
-                            text = if (isOdia) "ବାଲେଶ୍ୱର ଜିଲ୍ଲା ଓ ଉପକୂଳ ନିରୀକ୍ଷଣ" else "Balasore Region • OpenWeatherMap Live",
+                            text = if (isOdia) "ବାଲେଶ୍ୱର ଜିଲ୍ଲା ଓ ଉପକୂଳ ନିରୀକ୍ଷଣ" else "Baleshwar Region • OpenWeatherMap Live",
                             style = MaterialTheme.typography.bodySmall.copy(
                                 color = Color(0xFF94A3B8),
                                 fontSize = 11.sp
@@ -264,7 +264,7 @@ fun BalasoreLocationWeatherAlertCard(
                             isNotificationEnabled = enabled
                             TideAndWeatherNotificationManager.setWeatherAlertsEnabled(context, enabled)
                             val message = if (enabled) {
-                                if (isOdia) "ବାଲେଶ୍ୱର ପାଣିପାଗ ସତର୍କତା ବିଜ୍ଞପ୍ତି ସକ୍ରିୟ ହେଲା" else "Balasore weather alert notifications enabled"
+                                if (isOdia) "ବାଲେଶ୍ୱର ପାଣିପାଗ ସତର୍କତା ବିଜ୍ଞପ୍ତି ସକ୍ରିୟ ହେଲା" else "Baleshwar weather alert notifications enabled"
                             } else {
                                 if (isOdia) "ବିଜ୍ଞପ୍ତି ନିଷ୍କ୍ରିୟ ହେଲା" else "Weather alert notifications disabled"
                             }
@@ -296,7 +296,7 @@ fun BalasoreLocationWeatherAlertCard(
                     onClick = { selectedZone = null },
                     label = {
                         Text(
-                            text = if (isOdia) "ସମସ୍ତ ଅଞ୍ଚଳ" else "All Balasore",
+                            text = if (isOdia) "ସମସ୍ତ ଅଞ୍ଚଳ" else "All Baleshwar",
                             fontSize = 11.sp,
                             fontWeight = if (selectedZone == null) FontWeight.Bold else FontWeight.Normal
                         )

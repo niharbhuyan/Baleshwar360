@@ -92,10 +92,10 @@ object DailyNewsDigestManager {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = NotificationChannel(
                 CHANNEL_ID,
-                "8:00 AM Balasore Daily News Digest (Gemini AI)",
+                "8:00 AM Baleshwar Daily News Digest (Gemini AI)",
                 NotificationManager.IMPORTANCE_HIGH
             ).apply {
-                description = "Daily 8:00 AM Gemini AI summary of top 3 trending Balasore stories from the past 24 hours"
+                description = "Daily 8:00 AM Gemini AI summary of top 3 trending Baleshwar stories from the past 24 hours"
             }
             nm.createNotificationChannel(channel)
         }
@@ -159,7 +159,7 @@ object DailyNewsDigestManager {
         val defaultStories = listOf(
             "Chandipur Coastal Promenade & Tidal Safety Sensors Upgraded",
             "DRDO ITR Chandipur Completes Indigenous Air-Defense Telemetry Trial",
-            "Balasore Station (BLS) Amrit Bharat & Remuna Medical OPD Expansion"
+            "Baleshwar Station (BLS) Amrit Bharat & Remuna Medical OPD Expansion"
         )
         val result = if (!savedEn.isNullOrBlank() && !savedOd.isNullOrBlank()) {
             DailyNewsDigestResult(
@@ -174,7 +174,7 @@ object DailyNewsDigestManager {
                 topStoriesTitles = defaultStories,
                 summaryEnglish = "• 1. Chandipur Coastal Safety: Smart tidal sensors and solar sirens deployed along the 5 km intertidal zone.\n" +
                     "• 2. DRDO ITR Milestone: Indigenous air-defense radar trial succeeds off Abdul Kalam Island & Chandipur.\n" +
-                    "• 3. Civic & Transit Upgrade: Balasore Junction (BLS) platform modernization and FM MCH specialist OPD expansion.",
+                    "• 3. Civic & Transit Upgrade: Baleshwar Junction (BLS) platform modernization and FM MCH specialist OPD expansion.",
                 summaryOdia = "• ୧. ଚାନ୍ଦିପୁର ବେଳାଭୂମି ସୁରକ୍ଷା: ୫ କି.ମି. ଜୁଆର ଅଞ୍ଚଳରେ ସ୍ମାର୍ଟ ସେନ୍ସର ଓ ସୌର ସାଇରନ୍ ସ୍ଥାପନ।\n" +
                     "• ୨. DRDO କ୍ଷେପଣାସ୍ତ୍ର ସଫଳତା: ଚାନ୍ଦିପୁର ଓ କଲାମ ଦ୍ୱୀପରୁ ସ୍ୱଦେଶୀ ରାଡାର ପରୀକ୍ଷଣ ସଫଳ।\n" +
                     "• ୩. ବାଲେଶ୍ୱର ରେଳ ଓ ସ୍ୱାସ୍ଥ୍ୟ ପ୍ରଗତି: ବାଲେଶ୍ୱର ଷ୍ଟେସନ ଆଧୁନିକୀକରଣ ଏବଂ ଏଫ୍.ଏମ୍. ମେଡିକାଲ କଲେଜ OPD ସମ୍ପ୍ରସାରଣ।"
@@ -251,7 +251,7 @@ object DailyNewsDigestManager {
                 model = GeminiChatModel.FLASH,
                 enableSearchGrounding = false,
                 enableMapsGrounding = false,
-                systemInstruction = "You are the Baleshwar 360 News Editor. Summarize the top 3 trending Balasore stories concisely in English and Odia."
+                systemInstruction = "You are the Baleshwar 360 News Editor. Summarize the top 3 trending Baleshwar stories concisely in English and Odia."
             )
         } catch (_: Throwable) {
             null
@@ -299,10 +299,10 @@ object DailyNewsDigestManager {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = NotificationChannel(
                 CHANNEL_ID,
-                "8:00 AM Balasore Daily News Digest (Gemini AI)",
+                "8:00 AM Baleshwar Daily News Digest (Gemini AI)",
                 NotificationManager.IMPORTANCE_HIGH
             ).apply {
-                description = "Daily 8:00 AM Gemini AI summary of top 3 trending Balasore stories from the past 24 hours"
+                description = "Daily 8:00 AM Gemini AI summary of top 3 trending Baleshwar stories from the past 24 hours"
             }
             nm.createNotificationChannel(channel)
         }
@@ -321,11 +321,11 @@ object DailyNewsDigestManager {
 
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_dialog_info)
-            .setContentTitle("☀️ 8:00 AM Balasore Daily News Digest (Top 3 Stories)")
-            .setContentText(digest.topStoriesTitles.firstOrNull() ?: "Your Gemini AI summary of Balasore's top 3 stories is ready.")
+            .setContentTitle("☀️ 8:00 AM Baleshwar Daily News Digest (Top 3 Stories)")
+            .setContentText(digest.topStoriesTitles.firstOrNull() ?: "Your Gemini AI summary of Baleshwar's top 3 stories is ready.")
             .setStyle(
                 NotificationCompat.BigTextStyle()
-                    .setBigContentTitle("☀️ 8:00 AM Balasore Daily News Digest • Gemini AI")
+                    .setBigContentTitle("☀️ 8:00 AM Baleshwar Daily News Digest • Gemini AI")
                     .bigText("${digest.summaryEnglish}\n\n🇮🇳 ଓଡ଼ିଆ ସାରାଂଶ:\n${digest.summaryOdia}")
             )
             .setPriority(NotificationCompat.PRIORITY_HIGH)

@@ -32,5 +32,8 @@ serviceAccountKey.json
 *.db-shm
 backend/data/
 *-debug.log
+node_modules/
+.expo/
+
 
 

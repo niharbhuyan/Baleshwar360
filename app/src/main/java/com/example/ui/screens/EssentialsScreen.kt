@@ -642,7 +642,7 @@ fun EssentialsScreen(
                 listOf(
                     NearestSosContact(
                         id = "police_112",
-                        nameEn = "Balasore Police Control Room (ERSS 112)",
+                        nameEn = "Baleshwar Police Control Room (ERSS 112)",
                         nameOdia = "ବାଲେଶ୍ୱର ପୋଲିସ କଣ୍ଟ୍ରୋଲ୍ ରୁମ୍ (୧୧୨)",
                         roleBadge = "24x7 ACTIVE • PATROL",
                         phone = "112",
@@ -662,7 +662,7 @@ fun EssentialsScreen(
                     ),
                     NearestSosContact(
                         id = "fire_odraf_101",
-                        nameEn = "Balasore Fire & ODRAF Disaster Rescue",
+                        nameEn = "Baleshwar Fire & ODRAF Disaster Rescue",
                         nameOdia = "ବାଲେଶ୍ୱର ଅଗ୍ନିଶମ ଓ ODRAF ଉଦ୍ଧାର ଦଳ",
                         roleBadge = "24x7 ACTIVE • RESCUE",
                         phone = "101",
@@ -1482,7 +1482,7 @@ fun EssentialsScreen(
                             text = if (language == AppLanguage.ODIA)
                                 "ବାଲେଶ୍ୱର ଜିଲ୍ଲା ବାତ୍ୟା ସୁରକ୍ଷା, ODRAF ବିପର୍ଯ୍ୟୟ SOP ଓ FM ମେଡିକାଲ ହେଲ୍ପଲାଇନ ପାମ୍ପଲେଟ୍ ସ୍କାନ୍ କରନ୍ତୁ"
                             else
-                                "Scan Balasore DDMA Cyclone & Flood SOP, ODRAF protocols & FM Medical Trauma emergency pamphlets",
+                                "Scan Baleshwar DDMA Cyclone & Flood SOP, ODRAF protocols & FM Medical Trauma emergency pamphlets",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -1724,7 +1724,7 @@ fun EssentialsScreen(
                     }
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(
-                        text = "Real-time doctor OPD schedules, private hospitals & nursing homes, 24x7 pharmacies, generic stores, and diagnostic pathology labs across Balasore.",
+                        text = "Real-time doctor OPD schedules, private hospitals & nursing homes, 24x7 pharmacies, generic stores, and diagnostic pathology labs across Baleshwar.",
                         style = MaterialTheme.typography.bodySmall.copy(
                             color = Color(0xFF0C4A6E),
                             fontSize = 11.sp
@@ -1873,6 +1873,13 @@ fun EssentialsScreen(
             }
         }
 
+        // Emergency Directory: Offline Activity Log & Clear Cached Data Settings
+        item {
+            com.example.ui.components.EmergencyOfflineTelemetryLogAndCacheCard(
+                language = language
+            )
+        }
+
         // Transit Section Title
         item {
             Spacer(modifier = Modifier.height(16.dp))
@@ -1952,7 +1959,7 @@ fun EssentialsScreen(
                 detailedOverview = if (isOdia) {
                     "ଦକ୍ଷିଣ-ପୂର୍ବ ରେଳପଥର ବାଲେଶ୍ୱର ଜଙ୍କସନ୍ (BLS), ଜଳେଶ୍ୱର, ସୋର ଓ ବସ୍ତା ଷ୍ଟେସନ ଦେଇ ଯାଉଥିବା ବନ୍ଦେ ଭାରତ, ଧଉଳି, କରମଣ୍ଡଳ ଓ ପୁରୁଷୋତ୍ତମ ଏକ୍ସପ୍ରେସର ଲାଇଭ୍ ପ୍ଲାଟଫର୍ମ ଏବଂ ବିଳମ୍ବ ସ୍ଥିତି।"
                 } else {
-                    "Monitor South Eastern Railway arrivals and departures at Balasore Junction (BLS), Jaleswar, Soro, and Basta including Vande Bharat, Dhauli, Coromandel, and MEMU locals."
+                    "Monitor South Eastern Railway arrivals and departures at Baleshwar Junction (BLS), Jaleswar, Soro, and Basta including Vande Bharat, Dhauli, Coromandel, and MEMU locals."
                 },
                 bulletHighlights = if (isOdia) {
                     listOf(

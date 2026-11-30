@@ -71,8 +71,12 @@ import com.google.android.gms.maps.model.Polyline
 import com.google.android.gms.maps.model.PolylineOptions
 import com.google.android.gms.maps.model.TileOverlayOptions
 import com.example.BuildConfig
+import com.example.data.local.CivicReportEntity
 import com.example.ui.components.BalasoreDistrictVectorMap
 import com.example.data.maps.BalasoreOfflineTileProvider
+import com.example.ui.features.map.CivicEyeMapFilterState
+import com.example.ui.features.map.CivicEyeStatusFilterBar
+import com.example.ui.features.map.rememberRoomCivicReportsState
 import java.util.Locale
 
 /**
@@ -113,13 +117,32 @@ fun TourismHotspotsSheet(
     var selectedBusRoute by remember { mutableStateOf<BusRouteOverlay?>(null) }
     var selectedTrain by remember { mutableStateOf<TrainStatusMarker?>(null) }
     var selectedStation by remember { mutableStateOf<RailwayStationNode?>(null) }
+    var selectedCivicReport by remember { mutableStateOf<CivicReportEntity?>(null) }
     var selectedHotspot by remember {
         mutableStateOf<TouristLocationItem?>(BALASORE_TOURIST_LOCATIONS.firstOrNull())
+    }
+
+    // Civic Eye Infrastructure Issues Layer (backed by Room with Pending / In-Progress / Resolved toggles)
+    val (allCivicReports, handleAdvanceCivicStatus) = rememberRoomCivicReportsState()
+    var civicFilterState by remember { mutableStateOf(CivicEyeMapFilterState()) }
+    val civicStatusCounts = remember(allCivicReports, civicFilterState.categoryFilter) {
+        civicFilterState.computeStatusCounts(allCivicReports)
+    }
+    val filteredCivicReports = remember(allCivicReports, civicFilterState) {
+        civicFilterState.filterReports(allCivicReports, ignoreLayerToggle = true)
+    }
+    val isCivicEyeVisibleOnMap = civicFilterState.layerEnabled || activeMode == "CIVIC_EYE"
+
+    LaunchedEffect(allCivicReports) {
+        selectedCivicReport?.let { current ->
+            selectedCivicReport = allCivicReports.find { it.id == current.id }
+        }
     }
 
     var showBusTimetableDialog by remember { mutableStateOf<BusRouteOverlay?>(null) }
 
     val hotspotMarkersMap = remember { mutableMapOf<String, Marker>() }
+    val civicReportMarkersMap = remember { mutableMapOf<String, Marker>() }
     val busStopMarkersMap = remember { mutableMapOf<String, Marker>() }
     val trainMarkersMap = remember { mutableMapOf<String, Marker>() }
     val stationMarkersMap = remember { mutableMapOf<String, Marker>() }
@@ -183,6 +206,7 @@ fun TourismHotspotsSheet(
     fun syncMapOverlays(map: GoogleMap) {
         map.clear()
         hotspotMarkersMap.clear()
+        civicReportMarkersMap.clear()
         busStopMarkersMap.clear()
         trainMarkersMap.clear()
         stationMarkersMap.clear()
@@ -192,6 +216,7 @@ fun TourismHotspotsSheet(
         val showHotspots = activeMode == "ALL_OVERLAYS" || activeMode == "HOTSPOTS"
         val showBusRoutes = activeMode == "ALL_OVERLAYS" || activeMode == "BUS_ROUTES"
         val showTrains = activeMode == "ALL_OVERLAYS" || activeMode == "TRAIN_STATUS"
+        val showCivicReports = isCivicEyeVisibleOnMap
 
         // 0. Base raster tile overlay for seamless rendering without server authorization dependence
         try {
@@ -276,6 +301,7 @@ fun TourismHotspotsSheet(
                 val markerHue = when (spot.categoryGroup) {
                     "TEMPLE" -> BitmapDescriptorFactory.HUE_ORANGE
                     "BEACH" -> BitmapDescriptorFactory.HUE_AZURE
+                    "PICNIC" -> BitmapDescriptorFactory.HUE_GREEN
                     "LANDMARK" -> BitmapDescriptorFactory.HUE_VIOLET
                     "NATURE" -> BitmapDescriptorFactory.HUE_GREEN
                     else -> BitmapDescriptorFactory.HUE_RED
@@ -291,9 +317,36 @@ fun TourismHotspotsSheet(
                 if (marker != null) hotspotMarkersMap[spot.id] = marker
             }
         }
+
+        // 4. Civic Eye Infrastructure Reports (Pending / In-Progress / Resolved)
+        if (showCivicReports) {
+            filteredCivicReports.forEach { report ->
+                val bucket = CivicEyeMapFilterState.bucketForStatus(report.status)
+                val statusLabel = if (language == AppLanguage.ODIA) bucket.labelOr else bucket.labelEn
+                val lat = report.latitude ?: 21.4934
+                val lng = report.longitude ?: 86.9135
+                val marker = map.addMarker(
+                    MarkerOptions()
+                        .position(LatLng(lat, lng))
+                        .title("${CivicEyeMapFilterState.categoryEmoji(report.category)} ${report.title}")
+                        .snippet("$statusLabel • ${report.category} (${report.wardLocation})")
+                        .icon(BitmapDescriptorFactory.defaultMarker(bucket.googleMapHue))
+                )
+                if (marker != null) civicReportMarkersMap[report.id] = marker
+            }
+        }
     }
 
-    LaunchedEffect(activeMode, selectedCategoryFilter, selectedBusRoute, selectedTrain, googleMapInstance) {
+    LaunchedEffect(
+        activeMode,
+        selectedCategoryFilter,
+        selectedBusRoute,
+        selectedTrain,
+        selectedCivicReport,
+        filteredCivicReports,
+        civicFilterState,
+        googleMapInstance
+    ) {
         googleMapInstance?.let { map ->
             syncMapOverlays(map)
         }
@@ -311,7 +364,7 @@ fun TourismHotspotsSheet(
                             Text(text = "🗺️", fontSize = 18.sp)
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
-                                text = if (language == AppLanguage.ODIA) "ବାଲେଶ୍ୱର ପର୍ଯ୍ୟଟନ ଓ ଯାତାୟାତ ମ୍ୟାପ୍" else "Balasore Transit & Explore Map",
+                                text = if (language == AppLanguage.ODIA) "ବାଲେଶ୍ୱର ପର୍ଯ୍ୟଟନ ଓ ଯାତାୟାତ ମ୍ୟାପ୍" else "Baleshwar Transit & Explore Map",
                                 style = MaterialTheme.typography.titleMedium.copy(
                                     fontWeight = FontWeight.ExtraBold,
                                     color = Color(0xFF0F172A)
@@ -421,18 +474,21 @@ fun TourismHotspotsSheet(
                         selectedHotspot = spot
                         selectedBusRoute = null
                         selectedTrain = null
+                        selectedCivicReport = null
                     },
                     selectedBusRoute = selectedBusRoute,
                     onSelectBusRoute = { route ->
                         selectedBusRoute = route
                         selectedTrain = null
                         selectedHotspot = null
+                        selectedCivicReport = null
                     },
                     selectedTrain = selectedTrain,
                     onSelectTrain = { train ->
                         selectedTrain = train
                         selectedBusRoute = null
                         selectedHotspot = null
+                        selectedCivicReport = null
                     },
                     selectedStation = selectedStation,
                     onSelectStation = { stn ->
@@ -440,9 +496,19 @@ fun TourismHotspotsSheet(
                         selectedTrain = BalasoreTransitDataSource.LIVE_TRAIN_STATUSES.firstOrNull { it.platform.isNotEmpty() }
                         selectedBusRoute = null
                         selectedHotspot = null
+                        selectedCivicReport = null
                     },
                     language = language,
-                    modifier = Modifier.fillMaxSize()
+                    modifier = Modifier.fillMaxSize(),
+                    civicReports = filteredCivicReports,
+                    showCivicEyeLayer = isCivicEyeVisibleOnMap,
+                    selectedCivicReport = selectedCivicReport,
+                    onSelectCivicReport = { report ->
+                        selectedCivicReport = report
+                        selectedBusRoute = null
+                        selectedTrain = null
+                        selectedHotspot = null
+                    }
                 )
             } else if (mapView != null) {
                 // 1. Google Maps View
@@ -480,6 +546,18 @@ fun TourismHotspotsSheet(
 
                                 // Marker click listener
                                 map.setOnMarkerClickListener { marker ->
+                                    val matchedCivic = filteredCivicReports.find {
+                                        civicReportMarkersMap[it.id]?.id == marker.id
+                                    }
+                                    if (matchedCivic != null) {
+                                        selectedCivicReport = matchedCivic
+                                        selectedTrain = null
+                                        selectedBusRoute = null
+                                        selectedHotspot = null
+                                        marker.showInfoWindow()
+                                        return@setOnMarkerClickListener true
+                                    }
+
                                     val matchedTrain = BalasoreTransitDataSource.LIVE_TRAIN_STATUSES.find {
                                         trainMarkersMap[it.id]?.id == marker.id
                                     }
@@ -487,6 +565,7 @@ fun TourismHotspotsSheet(
                                         selectedTrain = matchedTrain
                                         selectedBusRoute = null
                                         selectedHotspot = null
+                                        selectedCivicReport = null
                                         marker.showInfoWindow()
                                         return@setOnMarkerClickListener true
                                     }
@@ -570,62 +649,131 @@ fun TourismHotspotsSheet(
                 }
             }
 
-            // 2. Top Segmented Mode Bar (All, Bus Routes, Train Status, Hotspots)
+            // 2. Top Segmented Mode Bar (All, Civic Eye, Bus Routes, Train Status, Hotspots) + Civic Status Toggles
             Surface(
                 modifier = Modifier
                     .fillMaxWidth()
                     .align(Alignment.TopCenter)
                     .padding(8.dp),
                 shape = RoundedCornerShape(16.dp),
-                color = Color.White.copy(alpha = 0.95f),
+                color = Color.White.copy(alpha = 0.96f),
                 shadowElevation = 3.dp
             ) {
-                Row(
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState())
                         .padding(horizontal = 8.dp, vertical = 6.dp),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    val modes = listOf(
-                        Triple("ALL_OVERLAYS", "All Overlays", "🗺️"),
-                        Triple("BUS_ROUTES", "Bus Routes (4)", "🚌"),
-                        Triple("TRAIN_STATUS", "Train Status (5)", "🚆"),
-                        Triple("HOTSPOTS", "Places & Temples (20)", "🛕")
-                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        val modes = listOf(
+                            Triple("ALL_OVERLAYS", "All Overlays", "🗺️"),
+                            Triple("CIVIC_EYE", "Civic Eye (${filteredCivicReports.size})", "📸"),
+                            Triple("BUS_ROUTES", "Bus Routes (4)", "🚌"),
+                            Triple("TRAIN_STATUS", "Train Status (5)", "🚆"),
+                            Triple("HOTSPOTS", "Places & Temples (${BALASORE_TOURIST_LOCATIONS.size})", "🛕")
+                        )
 
-                    modes.forEach { (modeKey, label, emoji) ->
-                        val isSelected = activeMode == modeKey
+                        modes.forEach { (modeKey, label, emoji) ->
+                            val isSelected = activeMode == modeKey
+                            FilterChip(
+                                selected = isSelected,
+                                onClick = {
+                                    activeMode = modeKey
+                                    when (modeKey) {
+                                        "CIVIC_EYE" -> {
+                                            if (!civicFilterState.layerEnabled) {
+                                                civicFilterState = civicFilterState.copy(layerEnabled = true)
+                                            }
+                                            if (selectedCivicReport == null) {
+                                                selectedCivicReport = filteredCivicReports.firstOrNull()
+                                            }
+                                            selectedBusRoute = null
+                                            selectedTrain = null
+                                            selectedHotspot = null
+                                        }
+                                        "BUS_ROUTES" -> {
+                                            if (selectedBusRoute == null) {
+                                                selectedBusRoute = BalasoreTransitDataSource.BALASORE_BUS_ROUTES.first()
+                                            }
+                                            selectedCivicReport = null
+                                        }
+                                        "TRAIN_STATUS" -> {
+                                            if (selectedTrain == null) {
+                                                selectedTrain = BalasoreTransitDataSource.LIVE_TRAIN_STATUSES.first()
+                                            }
+                                            selectedCivicReport = null
+                                        }
+                                        "HOTSPOTS" -> {
+                                            if (selectedHotspot == null) {
+                                                selectedHotspot = BALASORE_TOURIST_LOCATIONS.firstOrNull()
+                                            }
+                                            selectedCivicReport = null
+                                        }
+                                    }
+                                },
+                                modifier = Modifier.testTag("tourism_sheet_mode_${modeKey.lowercase()}"),
+                                label = {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Text(text = emoji, fontSize = 11.sp)
+                                        Spacer(modifier = Modifier.width(3.dp))
+                                        Text(text = label, fontSize = 11.sp, fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium)
+                                    }
+                                },
+                                colors = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = when (modeKey) {
+                                        "CIVIC_EYE" -> Color(0xFFDC2626)
+                                        "BUS_ROUTES" -> Color(0xFF0284C7)
+                                        "TRAIN_STATUS" -> Color(0xFFDC2626)
+                                        "HOTSPOTS" -> Color(0xFFD97706)
+                                        else -> OceanBlue
+                                    },
+                                    selectedLabelColor = Color.White,
+                                    containerColor = BentoSlate100,
+                                    labelColor = BentoSlate800
+                                ),
+                                shape = RoundedCornerShape(10.dp)
+                            )
+                        }
+
+                        // Independent Civic Eye layer visibility toggle for All Overlays / Hotspots
                         FilterChip(
-                            selected = isSelected,
-                            onClick = {
-                                activeMode = modeKey
-                                if (modeKey == "BUS_ROUTES" && selectedBusRoute == null) {
-                                    selectedBusRoute = BalasoreTransitDataSource.BALASORE_BUS_ROUTES.first()
-                                } else if (modeKey == "TRAIN_STATUS" && selectedTrain == null) {
-                                    selectedTrain = BalasoreTransitDataSource.LIVE_TRAIN_STATUSES.first()
-                                }
-                            },
+                            selected = civicFilterState.layerEnabled,
+                            onClick = { civicFilterState = civicFilterState.toggleLayer() },
+                            modifier = Modifier.testTag("tourism_sheet_civic_layer_toggle"),
                             label = {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text(text = emoji, fontSize = 11.sp)
-                                    Spacer(modifier = Modifier.width(3.dp))
-                                    Text(text = label, fontSize = 11.sp, fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium)
-                                }
+                                Text(
+                                    text = if (civicFilterState.layerEnabled) "👁️ Issues ON" else "👁️ Issues OFF",
+                                    fontSize = 10.5.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
                             },
                             colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = when (modeKey) {
-                                    "BUS_ROUTES" -> Color(0xFF0284C7)
-                                    "TRAIN_STATUS" -> Color(0xFFDC2626)
-                                    "HOTSPOTS" -> Color(0xFFD97706)
-                                    else -> OceanBlue
-                                },
-                                selectedLabelColor = Color.White,
+                                selectedContainerColor = Color(0xFFFEF2F2),
+                                selectedLabelColor = Color(0xFF991B1B),
                                 containerColor = BentoSlate100,
-                                labelColor = BentoSlate800
+                                labelColor = BentoSlate700
                             ),
                             shape = RoundedCornerShape(10.dp)
+                        )
+                    }
+
+                    AnimatedVisibility(visible = isCivicEyeVisibleOnMap) {
+                        CivicEyeStatusFilterBar(
+                            filterState = civicFilterState,
+                            statusCounts = civicStatusCounts,
+                            language = language,
+                            onTogglePending = { civicFilterState = civicFilterState.togglePending() },
+                            onToggleInProgress = { civicFilterState = civicFilterState.toggleInProgress() },
+                            onToggleResolved = { civicFilterState = civicFilterState.toggleResolved() },
+                            tagPrefix = "tourism_sheet_civic_toggle",
+                            showHeaderPill = false
                         )
                     }
                 }
@@ -687,7 +835,105 @@ fun TourismHotspotsSheet(
 
                 Spacer(modifier = Modifier.height(6.dp))
 
-                if (selectedBusRoute != null) {
+                if (selectedCivicReport != null) {
+                    // === CIVIC EYE INFRASTRUCTURE REPORT DOSSIER ===
+                    val report = selectedCivicReport!!
+                    val bucket = CivicEyeMapFilterState.bucketForStatus(report.status)
+                    val statusText = if (language == AppLanguage.ODIA) bucket.labelOr else bucket.labelEn
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp)
+                            .testTag("tourism_sheet_civic_dossier")
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                                Text(text = CivicEyeMapFilterState.categoryEmoji(report.category), fontSize = 20.sp)
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Column {
+                                    Text(
+                                        text = report.title,
+                                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold, color = BentoSlate900),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Surface(shape = RoundedCornerShape(6.dp), color = bucket.containerTint) {
+                                            Text(
+                                                text = statusText,
+                                                fontSize = 10.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = bucket.color,
+                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                            )
+                                        }
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                        Text(
+                                            text = "📍 ${report.wardLocation}",
+                                            fontSize = 10.5.sp,
+                                            color = BentoSlate600,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                }
+                            }
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                if (report.status != "RESOLVED") {
+                                    OutlinedButton(
+                                        onClick = { handleAdvanceCivicStatus(report.id) },
+                                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                                        shape = RoundedCornerShape(8.dp),
+                                        modifier = Modifier.testTag("tourism_sheet_civic_advance_btn")
+                                    ) {
+                                        Text(
+                                            text = if (language == AppLanguage.ODIA) "ଅଗ୍ରଗତି" else "Advance",
+                                            fontSize = 10.5.sp,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    }
+                                }
+                                Surface(
+                                    shape = RoundedCornerShape(8.dp),
+                                    color = OceanBlue,
+                                    modifier = Modifier.clickable {
+                                        val lat = report.latitude ?: 21.4934
+                                        val lng = report.longitude ?: 86.9135
+                                        val navUri = Uri.parse("google.navigation:q=$lat,$lng&mode=d")
+                                        val navIntent = Intent(Intent.ACTION_VIEW, navUri).apply {
+                                            setPackage("com.google.android.apps.maps")
+                                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                        }
+                                        try {
+                                            context.startActivity(navIntent)
+                                        } catch (_: Exception) {
+                                            val fallbackUri = Uri.parse("https://maps.google.com/?q=$lat,$lng")
+                                            context.startActivity(Intent(Intent.ACTION_VIEW, fallbackUri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                                        }
+                                    }
+                                ) {
+                                    Text(
+                                        text = if (language == AppLanguage.ODIA) "🧭 ଦିଗ" else "🧭 Go",
+                                        color = Color.White,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp)
+                                    )
+                                }
+                            }
+                        }
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(text = report.description, fontSize = 11.sp, color = BentoSlate800, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        if (report.resolutionNotes.isNotBlank()) {
+                            Spacer(modifier = Modifier.height(3.dp))
+                            Text(text = "📋 ${report.resolutionNotes}", fontSize = 10.5.sp, color = BentoSlate700, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                } else if (selectedBusRoute != null) {
                     // === BUS ROUTE SCHEDULE DETAILS ===
                     val route = selectedBusRoute!!
                     Column(
@@ -789,7 +1035,7 @@ fun TourismHotspotsSheet(
 
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            text = "${train.origin} ➔ ${train.destination} • Balasore: ${train.scheduledTimeAtBalasore}",
+                            text = "${train.origin} ➔ ${train.destination} • Baleshwar: ${train.scheduledTimeAtBalasore}",
                             fontSize = 11.sp,
                             color = BentoSlate700
                         )
@@ -898,12 +1144,40 @@ fun TourismHotspotsSheet(
 
                 Spacer(modifier = Modifier.height(8.dp))
 
-                // Bottom Quick Selector Row (Bus Routes + Hotspots)
+                // Bottom Quick Selector Row (Civic Eye Reports + Bus Routes + Hotspots)
                 LazyRow(
                     modifier = Modifier.fillMaxWidth(),
                     contentPadding = PaddingValues(horizontal = 16.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
+                    if (isCivicEyeVisibleOnMap) {
+                        items(filteredCivicReports, key = { "civic_${it.id}" }) { report ->
+                            val isSelected = selectedCivicReport?.id == report.id
+                            val bucket = CivicEyeMapFilterState.bucketForStatus(report.status)
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = if (isSelected) bucket.color else bucket.containerTint,
+                                border = BorderStroke(1.dp, bucket.color.copy(alpha = 0.45f)),
+                                modifier = Modifier
+                                    .clickable {
+                                        selectedCivicReport = report
+                                        selectedBusRoute = null
+                                        selectedTrain = null
+                                        selectedHotspot = null
+                                    }
+                                    .testTag("tourism_sheet_civic_pill_${report.id}")
+                            ) {
+                                Text(
+                                    text = "${bucket.badgeEmoji} ${report.title.take(16)}",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (isSelected) Color.White else bucket.textOnTint,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                )
+                            }
+                        }
+                    }
+
                     items(BalasoreTransitDataSource.BALASORE_BUS_ROUTES) { route ->
                         val isSelected = selectedBusRoute?.id == route.id
                         Surface(
@@ -913,6 +1187,7 @@ fun TourismHotspotsSheet(
                                 selectedBusRoute = route
                                 selectedTrain = null
                                 selectedHotspot = null
+                                selectedCivicReport = null
                             }
                         ) {
                             Text(

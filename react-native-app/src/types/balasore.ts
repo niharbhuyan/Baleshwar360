@@ -1,0 +1,88 @@
+export type NewsCategory =
+  | 'All'
+  | 'Local News'
+  | 'Weather'
+  | 'Politics'
+  | 'Tourism'
+  | 'Community Updates';
+
+export interface NewsArticle {
+  id: string;
+  title: string;
+  summary: string;
+  source: string;
+  category: Exclude<NewsCategory, 'All'>;
+  publishedAt: string;
+  url?: string;
+  isBreaking?: boolean;
+}
+
+export type AlertSeverity = 'NORMAL' | 'ADVISORY' | 'WARNING' | 'CRITICAL';
+
+export interface SevereWeatherAlert {
+  id: string;
+  severity: AlertSeverity;
+  title: string;
+  message: string;
+  category: string;
+  issuedAt: string;
+  recommendedAction: string;
+}
+
+export type TideEventType = 'HIGH' | 'LOW';
+
+export interface UpcomingTideEvent {
+  id: string;
+  type: TideEventType;
+  label: string;
+  timestampMs: number;
+  dayLabel: string;
+  time12: string;
+  heightMeters: number;
+  recessionKm: number;
+  safeWalkNote: string;
+}
+
+export interface BalasoreWeatherSnapshot {
+  location: string;
+  temperatureC: number;
+  feelsLikeC: number;
+  condition: string;
+  humidityPercent: number;
+  windSpeedKmh: number;
+  windDirection: string;
+  rainfall1hMm: number;
+  nextHighTideTime: string;
+  nextHighTideAlertTime: string;
+  nextLowTideTime: string;
+  nextLowTideAlertTime: string;
+  upcomingTides: UpcomingTideEvent[];
+  alerts: SevereWeatherAlert[];
+  updatedAt: string;
+}
+
+export type HotspotCategory =
+  | 'All'
+  | 'Beach'
+  | 'Temple'
+  | 'Picnic'
+  | 'Festival'
+  | 'Wildlife'
+  | 'Heritage';
+
+export interface TouristHotspot {
+  id: string;
+  name: string;
+  odiaName: string;
+  category: Exclude<HotspotCategory, 'All'>;
+  shortDescription: string;
+  fullDescription: string;
+  distanceKm: number;
+  rating: number;
+  entryFee: string;
+  timings: string;
+  latitude: number;
+  longitude: number;
+  imageUrl: string;
+  accentColor: string;
+}

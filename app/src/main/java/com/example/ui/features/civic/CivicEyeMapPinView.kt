@@ -38,10 +38,12 @@ import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Remove
+import androidx.compose.material.icons.filled.Whatshot
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -81,6 +83,13 @@ import com.example.data.maps.clusterCivicReports
 import com.example.data.maps.createClusterMarkerDrawable
 import com.example.data.model.AppLanguage
 import com.example.data.municipal.BalasoreMunicipalWards
+import com.example.ui.features.map.CivicEyeFloatingViewportLegend
+import com.example.ui.features.map.CivicEyeHeatmapEngine
+import com.example.ui.features.map.CivicEyeOsmHeatmapOverlay
+import com.example.ui.features.map.CivicHeatBand
+import com.example.ui.features.map.CivicHeatmapLegendPill
+import com.example.ui.features.map.CivicMapViewportBounds
+import com.example.ui.features.map.CivicViewportLegendCalculator
 import com.example.util.BalasoreHapticHelper
 import org.osmdroid.config.Configuration
 import org.osmdroid.events.MapEventsReceiver
@@ -128,15 +137,18 @@ fun CivicEyeMapPinView(
     }
     val wardCoordsMap = remember { BalasoreMunicipalWards.getWardGeoCoordinatesMap() }
 
-    // Filter state
+    // Filter & Layer state
     var selectedCategoryFilter by remember { mutableStateOf("ALL") }
     var selectedStatusFilter by remember { mutableStateOf("ALL") }
     var selectedUrgencyFilter by remember { mutableStateOf("ALL") }
+    var showHeatmapLayer by remember { mutableStateOf(false) }
     var showFilterBottomSheet by remember { mutableStateOf(false) }
 
     // Map state
     var mapViewRef by remember { mutableStateOf<MapView?>(null) }
+    val heatmapOverlay = remember { CivicEyeOsmHeatmapOverlay() }
     var currentZoom by remember { mutableDoubleStateOf(13.2) }
+    var viewportBounds by remember { mutableStateOf<CivicMapViewportBounds?>(null) }
     var selectedReportId by remember { mutableStateOf<String?>(focusedReportId) }
     var hasAutoFittedInitialPins by remember { mutableStateOf(false) }
 
@@ -213,6 +225,28 @@ fun CivicEyeMapPinView(
         filteredReports.map { report ->
             CivicEyeOsmMarkerHelper.resolvePinItem(report, wardCoordsMap)
         }
+    }
+
+    val heatCells = remember(mappedPins) {
+        CivicEyeHeatmapEngine.computeDensityCells(
+            points = mappedPins.map { it.latitude to it.longitude }
+        )
+    }
+    val hotspotZoneCount = remember(heatCells) {
+        heatCells.count { it.band == CivicHeatBand.HOTSPOT || it.band == CivicHeatBand.HIGH }
+    }
+
+    val viewportStatusCounts = remember(mappedPins, viewportBounds) {
+        val coordsById = mappedPins.associate { it.report.id to (it.latitude to it.longitude) }
+        CivicViewportLegendCalculator.countVisibleReports(
+            reports = mappedPins.map { it.report },
+            viewport = viewportBounds,
+            coordinateResolver = { report ->
+                coordsById[report.id] ?: (
+                    CivicEyeOsmMarkerHelper.BALASORE_CENTER_LAT to CivicEyeOsmMarkerHelper.BALASORE_CENTER_LNG
+                )
+            }
+        )
     }
 
     val exactGpsCount = remember(mappedPins) { mappedPins.count { it.hasExactGps } }
@@ -334,22 +368,37 @@ fun CivicEyeMapPinView(
                     })
                     overlays.add(0, eventsOverlay)
 
-                    // Track zoom level so clusters smoothly expand/collapse
+                    // Track pan & zoom viewport bounds so clusters and the floating legend update live
                     addMapListener(object : MapListener {
-                        override fun onScroll(event: ScrollEvent?): Boolean = false
+                        override fun onScroll(event: ScrollEvent?): Boolean {
+                            viewportBounds = CivicMapViewportBounds.fromOsmBoundingBox(boundingBox)
+                            return false
+                        }
+
                         override fun onZoom(event: ZoomEvent?): Boolean {
                             val newZoom = event?.zoomLevel ?: zoomLevelDouble
                             if (kotlin.math.abs(newZoom - currentZoom) >= 0.6) {
                                 currentZoom = newZoom
                             }
+                            viewportBounds = CivicMapViewportBounds.fromOsmBoundingBox(boundingBox)
                             return false
                         }
                     })
+
+                    post {
+                        viewportBounds = CivicMapViewportBounds.fromOsmBoundingBox(boundingBox)
+                    }
 
                     onResume()
                 }
             },
             update = { map ->
+                heatmapOverlay.heatCells = heatCells
+                heatmapOverlay.isHeatmapEnabled = showHeatmapLayer
+                if (!map.overlays.contains(heatmapOverlay)) {
+                    val insertIdx = map.overlays.indexOfFirst { it is Marker }.takeIf { it >= 0 } ?: map.overlays.size
+                    map.overlays.add(insertIdx, heatmapOverlay)
+                }
                 syncCivicOsmMarkers(
                     mapView = map,
                     pins = mappedPins,
@@ -557,6 +606,40 @@ fun CivicEyeMapPinView(
                             modifier = Modifier.testTag("civic_map_severity_${sevKey.lowercase()}")
                         )
                     }
+
+                    // Optional Density Heatmap Layer Toggle
+                    FilterChip(
+                        selected = showHeatmapLayer,
+                        onClick = {
+                            BalasoreHapticHelper.vibrateButtonClick(context)
+                            showHeatmapLayer = !showHeatmapLayer
+                        },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = Icons.Default.Whatshot,
+                                contentDescription = "Toggle report density heatmap layer",
+                                tint = if (showHeatmapLayer) Color.White else Color(0xFFDC2626),
+                                modifier = Modifier.size(15.dp)
+                            )
+                        },
+                        label = {
+                            Text(
+                                text = if (isOdia) {
+                                    if (showHeatmapLayer) "ହିଟମ୍ୟାପ୍: ଚାଲୁ" else "ହିଟମ୍ୟାପ୍"
+                                } else {
+                                    if (showHeatmapLayer) "Heatmap: ON" else "Heatmap"
+                                },
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        },
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = Color(0xFFDC2626),
+                            selectedLabelColor = Color.White,
+                            selectedLeadingIconColor = Color(0xFFFDE68A)
+                        ),
+                        modifier = Modifier.testTag("civic_map_heatmap_toggle")
+                    )
                 }
             }
         }
@@ -751,16 +834,36 @@ fun CivicEyeMapPinView(
             }
         }
 
-        // 5. COMPACT COLOR LEGEND WHEN NO CALLOUT IS OPEN
+        // 5. FLOATING COLLAPSIBLE VIEWPORT LEGEND (AND OPTIONAL HEATMAP LEGEND) WHEN NO CALLOUT IS OPEN
         AnimatedVisibility(
             visible = selectedPin == null && mappedPins.isNotEmpty(),
             enter = fadeIn(),
             exit = fadeOut(),
             modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .padding(bottom = 14.dp, start = 12.dp, end = 12.dp)
+                .align(Alignment.BottomStart)
+                .padding(bottom = 14.dp, start = 12.dp, end = 72.dp)
         ) {
-            CivicEyeOsmLegendPill(modifier = Modifier.testTag("civic_map_legend_pill"))
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                CivicEyeFloatingViewportLegend(
+                    counts = viewportStatusCounts,
+                    language = language,
+                    onSelectStatus = { tappedStatus ->
+                        BalasoreHapticHelper.vibrateButtonClick(context)
+                        selectedStatusFilter = if (selectedStatusFilter.equals(tappedStatus, ignoreCase = true)) {
+                            "ALL"
+                        } else {
+                            tappedStatus
+                        }
+                    }
+                )
+                if (showHeatmapLayer) {
+                    CivicHeatmapLegendPill(
+                        hotspotCount = hotspotZoneCount,
+                        totalReports = mappedPins.size,
+                        language = language
+                    )
+                }
+            }
         }
 
         // 6. INTERACTIVE INCIDENT CALLOUT CARD WHEN A MARKER IS SELECTED

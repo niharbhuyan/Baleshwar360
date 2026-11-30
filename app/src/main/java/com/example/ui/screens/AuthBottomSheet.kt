@@ -170,7 +170,7 @@ fun AuthBottomSheet(
                         text = when (authMode) {
                             AuthMode.PROFILE -> "User Profile"
                             AuthMode.LOGIN -> "Welcome Back"
-                            AuthMode.SIGNUP -> "Create Balasore Account"
+                            AuthMode.SIGNUP -> "Create Baleshwar 360 Account"
                             AuthMode.FORGOT_PASSWORD -> "Reset Password"
                             AuthMode.EDIT_PROFILE -> "Edit Profile Details"
                         },
@@ -379,7 +379,7 @@ private fun ProfileView(
             color = BentoSlate900
         )
         Text(
-            text = "${user.locality} • Balasore",
+            text = "${user.locality} • Baleshwar",
             style = MaterialTheme.typography.bodyMedium,
             color = BentoPrimaryBlue
         )
@@ -567,7 +567,7 @@ private fun LoginForm(
 
     Column(modifier = Modifier.fillMaxWidth()) {
         Text(
-            text = "Sign in to post reviews, save favorite coastal spots, and connect with Balasore.",
+            text = "Sign in to post reviews, save favorite coastal spots, and connect with Baleshwar.",
             style = MaterialTheme.typography.bodyMedium,
             color = BentoSlate700
         )
@@ -677,14 +677,14 @@ private fun SignUpForm(
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var phone by remember { mutableStateOf("") }
-    var locality by remember { mutableStateOf("Balasore Town") }
+    var locality by remember { mutableStateOf("Baleshwar Town") }
     var securityAnswer by remember { mutableStateOf("") }
 
-    val localities = listOf("Balasore Town", "Chandipur", "Remuna", "Nilagiri", "Jaleswar", "Soro", "Bhograi")
+    val localities = listOf("Baleshwar Town", "Chandipur", "Remuna", "Nilagiri", "Jaleswar", "Soro", "Bhograi")
 
     Column(modifier = Modifier.fillMaxWidth()) {
         Text(
-            text = "Join the Balasore citizen and visitor network to contribute community reports, ratings, and feedback.",
+            text = "Join the Baleshwar citizen and visitor network to contribute community reports, ratings, and feedback.",
             style = MaterialTheme.typography.bodyMedium,
             color = BentoSlate700
         )
@@ -789,7 +789,7 @@ private fun SignUpForm(
         OutlinedTextField(
             value = securityAnswer,
             onValueChange = { securityAnswer = it },
-            label = { Text("Security Q: What is your favorite Balasore spot?") },
+            label = { Text("Security Q: What is your favorite Baleshwar spot?") },
             placeholder = { Text("e.g. Chandipur / Remuna") },
             singleLine = true,
             leadingIcon = { Icon(Icons.Default.Security, contentDescription = null, tint = BentoSlate500) },
@@ -861,7 +861,7 @@ private fun ForgotPasswordForm(
         OutlinedTextField(
             value = securityAnswer,
             onValueChange = { securityAnswer = it },
-            label = { Text("Security Answer (Favorite Place in Balasore)") },
+            label = { Text("Security Answer (Favorite Place in Baleshwar)") },
             placeholder = { Text("e.g. Chandipur / Remuna") },
             singleLine = true,
             leadingIcon = { Icon(Icons.Default.Security, contentDescription = null, tint = BentoSlate500) },
@@ -953,7 +953,7 @@ private fun EditProfileForm(
         OutlinedTextField(
             value = locality,
             onValueChange = { locality = it },
-            label = { Text("Locality / Block in Balasore") },
+            label = { Text("Locality / Block in Baleshwar") },
             singleLine = true,
             shape = RoundedCornerShape(12.dp),
             colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = BentoPrimaryBlue, unfocusedBorderColor = BentoBorder),

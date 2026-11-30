@@ -226,7 +226,7 @@ fun OpenWeatherMapDashboardCardComponent(
 
                     Column {
                         Text(
-                            text = if (isOdia) "ବାଲେଶ୍ୱର ପାଣିପାଗ ଡ୍ୟାସବୋର୍ଡ" else "Balasore Live Weather",
+                            text = if (isOdia) "ବାଲେଶ୍ୱର ପାଣିପାଗ ଡ୍ୟାସବୋର୍ଡ" else "Baleshwar Live Weather",
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
                             color = BentoSlate900
@@ -247,7 +247,7 @@ fun OpenWeatherMapDashboardCardComponent(
                                 text = if (isApiKeyPresent) {
                                     if (isOdia) "OpenWeatherMap API ସକ୍ରିୟ (${autoRefreshCountdown}s)" else "OpenWeatherMap Live API (${autoRefreshCountdown}s)"
                                 } else {
-                                    if (isOdia) "ବାଲେଶ୍ୱର ଉପକୂଳ ଷ୍ଟ୍ରିମ୍ (${autoRefreshCountdown}s)" else "Balasore Coastal Telemetry (${autoRefreshCountdown}s)"
+                                    if (isOdia) "ବାଲେଶ୍ୱର ଉପକୂଳ ଷ୍ଟ୍ରିମ୍ (${autoRefreshCountdown}s)" else "Baleshwar Coastal Telemetry (${autoRefreshCountdown}s)"
                                 },
                                 fontSize = 11.sp,
                                 color = BentoSlate500,
@@ -368,7 +368,7 @@ fun OpenWeatherMapDashboardCardComponent(
                                         fontWeight = FontWeight.Medium
                                     )
                                     Text(
-                                        text = if (isOdia) "ବାଲେଶ୍ୱର ସଦର (୨୧.୪୯° N)" else "Balasore Sadar (21.49°N)",
+                                        text = if (isOdia) "ବାଲେଶ୍ୱର ସଦର (୨୧.୪୯° N)" else "Baleshwar Sadar (21.49°N)",
                                         fontSize = 11.sp,
                                         color = Color.White.copy(alpha = 0.7f)
                                     )

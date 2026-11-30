@@ -68,8 +68,9 @@ fun handleFirestoreError(exception: Throwable, operationType: OperationType, pat
         put("authInfo", authInfoJson)
     }
 
-    val jsonString = errorInfoJson.toString()
-    Log.e("FirestoreError", "Firestore Error: $jsonString")
+    val jsonString = runCatching { errorInfoJson.toString() }.getOrNull()
+        ?: "{\"error\":\"${rootError.message ?: rootError.javaClass.simpleName}\",\"operationType\":\"${operationType.value}\",\"path\":\"$path\"}"
+    runCatching { Log.e("FirestoreError", "Firestore Error: $jsonString") }
     return jsonString
 }
 
@@ -332,29 +333,30 @@ class FirestoreService(
         val path = "users/$userId/preferences/weather"
         try {
             val localPrefs = context.getSharedPreferences("balasore_user_notif_prefs", Context.MODE_PRIVATE)
-            localPrefs.edit()
-                .putBoolean("${userId}_notifyCyclone", prefs.notifyCyclone)
-                .putBoolean("${userId}_notifyHighTide", prefs.notifyHighTide)
-                .putBoolean("${userId}_notifySevereHeat", prefs.notifySevereHeat)
-                .putBoolean("${userId}_notifyRainfall", prefs.notifyRainfall)
-                .putBoolean("${userId}_notifyLocalEvents", prefs.notifyLocalEvents)
-                .putBoolean("${userId}_notifyTempleFestivals", prefs.notifyTempleFestivals)
-                .putBoolean("${userId}_notifyBreakingNews", prefs.notifyBreakingNews)
-                .putBoolean("${userId}_notifyTourismHotspots", prefs.notifyTourismHotspots)
-                .putBoolean("${userId}_notifyDefenseAdvisories", prefs.notifyDefenseAdvisories)
-                .putBoolean("${userId}_notifyFloodAlerts", prefs.notifyFloodAlerts)
-                .putBoolean("${userId}_notifyKuldihaSafari", prefs.notifyKuldihaSafari)
-                .putBoolean("${userId}_notifyPanchalingeswar", prefs.notifyPanchalingeswar)
-                .putBoolean("${userId}_notifySafeTideWindow", prefs.notifySafeTideWindow)
-                .putInt("${userId}_highTideAlertHoursBefore", prefs.highTideAlertHoursBefore)
-                .putInt("${userId}_minTempThreshold", prefs.minTempThreshold)
-                .putInt("${userId}_maxTempThreshold", prefs.maxTempThreshold)
-                .putStringSet("${userId}_preferredNewsCategories", prefs.preferredNewsCategories.toSet())
-                .putString("${userId}_minWeatherAlertSeverity", prefs.minWeatherAlertSeverity)
-                .putString("${userId}_notificationFrequency", prefs.notificationFrequency)
-                .putString("${userId}_preferredNotificationWindow", prefs.preferredNotificationWindow)
-                .putLong("${userId}_updatedAt", System.currentTimeMillis())
-                .apply()
+            localPrefs?.edit()?.apply {
+                putBoolean("${userId}_notifyCyclone", prefs.notifyCyclone)
+                putBoolean("${userId}_notifyHighTide", prefs.notifyHighTide)
+                putBoolean("${userId}_notifySevereHeat", prefs.notifySevereHeat)
+                putBoolean("${userId}_notifyRainfall", prefs.notifyRainfall)
+                putBoolean("${userId}_notifyLocalEvents", prefs.notifyLocalEvents)
+                putBoolean("${userId}_notifyTempleFestivals", prefs.notifyTempleFestivals)
+                putBoolean("${userId}_notifyBreakingNews", prefs.notifyBreakingNews)
+                putBoolean("${userId}_notifyTourismHotspots", prefs.notifyTourismHotspots)
+                putBoolean("${userId}_notifyDefenseAdvisories", prefs.notifyDefenseAdvisories)
+                putBoolean("${userId}_notifyFloodAlerts", prefs.notifyFloodAlerts)
+                putBoolean("${userId}_notifyKuldihaSafari", prefs.notifyKuldihaSafari)
+                putBoolean("${userId}_notifyPanchalingeswar", prefs.notifyPanchalingeswar)
+                putBoolean("${userId}_notifySafeTideWindow", prefs.notifySafeTideWindow)
+                putInt("${userId}_highTideAlertHoursBefore", prefs.highTideAlertHoursBefore)
+                putInt("${userId}_minTempThreshold", prefs.minTempThreshold)
+                putInt("${userId}_maxTempThreshold", prefs.maxTempThreshold)
+                runCatching { putStringSet("${userId}_preferredNewsCategories", prefs.preferredNewsCategories.toSet()) }
+                runCatching { putString("${userId}_minWeatherAlertSeverity", prefs.minWeatherAlertSeverity) }
+                runCatching { putString("${userId}_notificationFrequency", prefs.notificationFrequency) }
+                runCatching { putString("${userId}_preferredNotificationWindow", prefs.preferredNotificationWindow) }
+                putLong("${userId}_updatedAt", System.currentTimeMillis())
+                apply()
+            }
 
             val db = getAuthenticatedFirestoreForUser(userId)
             if (db != null) {
@@ -520,9 +522,9 @@ class FirestoreService(
                 userId = userId,
                 title = prefs.getString("news_title_${userId}_$nid", null)
                     ?: com.example.data.repository.BalasoreRepository.newsArticles.find { it.id == nid }?.title
-                    ?: "Saved Balasore Report #$nid",
+                    ?: "Saved Baleshwar Report #$nid",
                 category = prefs.getString("news_cat_${userId}_$nid", "Local News") ?: "Local News",
-                source = prefs.getString("news_src_${userId}_$nid", "Balasore 360") ?: "Balasore 360",
+                source = prefs.getString("news_src_${userId}_$nid", "Baleshwar 360") ?: "Baleshwar 360",
                 publishedAt = prefs.getString("news_pub_${userId}_$nid", "Saved") ?: "Saved"
             )
         }

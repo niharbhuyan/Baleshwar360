@@ -4,124 +4,415 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Baleshwar 360 — Live Balasore News, Weather &amp; Tourism Dashboard</title>
+  <script src="https://unpkg.com/react@18.2.0/umd/react.production.min.js" defer></script>
+  <script src="https://unpkg.com/react-dom@18.2.0/umd/react-dom.production.min.js" defer></script>
+  <script src="https://unpkg.com/prop-types@15.8.1/prop-types.min.js" defer></script>
+  <script src="https://unpkg.com/recharts@2.12.7/umd/Recharts.js" defer></script>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" defer></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Outfit:wght@500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/features.css" />
+  <script src="/i18n.js" defer></script>
+  <script src="/features.js" defer></script>
   <style>
     :root {
-      --bg: #f4f7fb;
+      --bg: #f5f8fa;
       --surface: #ffffff;
-      --text: #0f172a;
-      --muted: #475569;
-      --border: #e2e8f0;
-      --primary: #0284c7;
-      --primary-soft: #e0f2fe;
-      --accent: #0d9488;
-      --warn: #d97706;
-      --danger: #dc2626;
+      --surface-soft: #f8fbfc;
+      --text: #0d1b24;
+      --muted: #526777;
+      --border: #dce6ec;
+      --primary: #006b8f;
+      --primary-deep: #004b66;
+      --primary-soft: #e3f4f8;
+      --secondary: #d95d39;
+      --accent: #0e8a6d;
+      --warn: #c77716;
+      --danger: #c62828;
+      --radius-lg: 20px;
+      --radius-md: 14px;
+      --shadow-sm: 0 2px 10px rgba(7, 19, 27, 0.04);
+      --shadow-md: 0 10px 28px rgba(7, 19, 27, 0.08);
     }
     * { box-sizing: border-box; }
     body {
       margin: 0;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      background: var(--bg);
+      font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background:
+        radial-gradient(circle at 12% 0%, rgba(14, 165, 198, 0.08), transparent 42%),
+        radial-gradient(circle at 92% 10%, rgba(217, 93, 57, 0.06), transparent 36%),
+        var(--bg);
       color: var(--text);
-      line-height: 1.5;
+      line-height: 1.55;
+      -webkit-font-smoothing: antialiased;
+    }
+    h1, h2, h3, h4 {
+      font-family: "Outfit", "Plus Jakarta Sans", sans-serif;
+      letter-spacing: -0.015em;
     }
     header {
-      background: linear-gradient(135deg, #0369a1 0%, #0284c7 60%, #0d9488 100%);
+      background: linear-gradient(125deg, #042433 0%, #005472 52%, #0c7c68 100%);
       color: #fff;
-      padding: 24px 20px;
+      padding: 20px 20px;
       position: sticky;
       top: 0;
-      z-index: 10;
-      box-shadow: 0 2px 10px rgba(15, 23, 42, 0.12);
+      z-index: 20;
+      box-shadow: 0 8px 26px rgba(4, 24, 36, 0.22);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+      backdrop-filter: blur(12px);
     }
     .header-inner {
-      max-width: 1040px;
+      max-width: 1080px;
       margin: 0 auto;
       display: flex;
       justify-content: space-between;
       align-items: center;
-      gap: 12px;
+      gap: 14px;
       flex-wrap: wrap;
     }
-    .header-inner h1 { margin: 0; font-size: 1.35rem; }
-    .header-inner p { margin: 2px 0 0; font-size: 0.85rem; opacity: 0.9; }
+    .header-inner h1 { margin: 0; font-size: 1.48rem; font-weight: 800; letter-spacing: -0.02em; }
+    .header-inner p { margin: 3px 0 0; font-size: 0.84rem; color: rgba(226, 244, 249, 0.9); }
     button.refresh-btn {
-      background: rgba(255,255,255,0.18);
-      border: 1px solid rgba(255,255,255,0.35);
+      background: rgba(255, 255, 255, 0.16);
+      border: 1px solid rgba(255, 255, 255, 0.34);
       color: #fff;
-      border-radius: 10px;
-      padding: 10px 16px;
-      font-weight: 600;
+      border-radius: 999px;
+      padding: 9px 18px;
+      font-weight: 700;
+      font-family: inherit;
+      font-size: 0.84rem;
       cursor: pointer;
+      backdrop-filter: blur(8px);
+      transition: transform 0.16s ease, background 0.18s ease, box-shadow 0.18s ease;
     }
-    button.refresh-btn:hover { background: rgba(255,255,255,0.28); }
+    button.refresh-btn:hover {
+      background: rgba(255, 255, 255, 0.26);
+      transform: translateY(-1px);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.18);
+    }
     main {
-      max-width: 1040px;
-      margin: 20px auto 48px;
-      padding: 0 16px;
+      max-width: 1080px;
+      margin: 24px auto 56px;
+      padding: 0 18px;
       display: grid;
-      gap: 20px;
+      gap: 22px;
     }
     .card {
       background: var(--surface);
       border: 1px solid var(--border);
-      border-radius: 16px;
-      padding: 18px 20px;
-      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
+      border-radius: var(--radius-lg);
+      padding: 22px 24px;
+      box-shadow: var(--shadow-sm);
+      transition: transform 0.2s ease, box-shadow 0.22s ease, border-color 0.2s ease;
+    }
+    .card:hover {
+      box-shadow: var(--shadow-md);
+      border-color: #c8dae4;
     }
     .section-title {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      gap: 10px;
-      margin: 0 0 12px;
+      gap: 12px;
+      margin: 0 0 14px;
+      flex-wrap: wrap;
     }
-    .section-title h2 { margin: 0; font-size: 1.1rem; }
+    .section-title h2 { margin: 0; font-size: 1.2rem; font-weight: 700; color: var(--text); }
     .badge {
-      font-size: 0.75rem;
+      font-size: 0.74rem;
       font-weight: 700;
-      padding: 4px 10px;
+      padding: 5px 12px;
       border-radius: 999px;
       background: var(--primary-soft);
-      color: var(--primary);
+      color: var(--primary-deep);
+      border: 1px solid rgba(0, 107, 143, 0.14);
     }
-    .badge.warn { background: #fef3c7; color: #b45309; }
-    .badge.danger { background: #fee2e2; color: var(--danger); }
+    .badge.warn { background: #fef5e7; color: #9c5b0b; border-color: rgba(199, 119, 22, 0.22); }
+    .badge.danger { background: #fdecec; color: var(--danger); border-color: rgba(198, 40, 40, 0.22); }
     .weather-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-      gap: 12px;
-      margin-top: 10px;
+      grid-template-columns: repeat(auto-fit, minmax(158px, 1fr));
+      gap: 14px;
+      margin-top: 12px;
     }
     .metric {
-      background: #f8fafc;
+      background: linear-gradient(180deg, #ffffff 0%, var(--surface-soft) 100%);
       border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 12px;
+      border-radius: var(--radius-md);
+      padding: 14px 16px;
+      transition: transform 0.16s ease, border-color 0.16s ease;
     }
-    .metric-label { font-size: 0.75rem; color: var(--muted); }
-    .metric-value { font-size: 1.4rem; font-weight: 800; margin-top: 4px; }
+    .metric:hover {
+      transform: translateY(-2px);
+      border-color: rgba(0, 107, 143, 0.35);
+    }
+    .metric-label { font-size: 0.74rem; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+    .metric-value {
+      font-family: "JetBrains Mono", "Outfit", monospace;
+      font-size: 1.45rem;
+      font-weight: 700;
+      margin-top: 5px;
+      color: var(--text);
+    }
     .alert-box {
-      margin-top: 14px;
-      padding: 12px 14px;
-      border-radius: 12px;
+      margin-top: 16px;
+      padding: 14px 16px;
+      border-radius: var(--radius-md);
       border-left: 4px solid var(--accent);
-      background: #f0fdfa;
+      background: linear-gradient(90deg, #e8f8f4 0%, #f5fcfb 100%);
       font-size: 0.9rem;
     }
-    .alert-box.severe { border-left-color: var(--danger); background: #fef2f2; }
-    .scroll-list {
-      max-height: 420px;
-      overflow-y: auto;
+    .alert-box.severe {
+      border-left-color: var(--danger);
+      background: linear-gradient(90deg, #fdecec 0%, #fff7f7 100%);
+    }
+    /* Chandipur 48-Hour Tidal Timeline (Recharts) */
+    .tide-summary-grid {
       display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+    .tide-stat-card {
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 14px;
+      background: #f8fafc;
+      border-left: 4px solid var(--primary);
+    }
+    .tide-stat-card.high { border-left-color: #0369a1; background: #f0f9ff; }
+    .tide-stat-card.low { border-left-color: #d97706; background: #fffbeb; }
+    .tide-stat-card.walk { border-left-color: var(--accent); background: #f0fdfa; }
+    .tide-stat-label {
+      font-size: 0.72rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--muted);
+    }
+    .tide-stat-value {
+      font-size: 1.15rem;
+      font-weight: 800;
+      margin-top: 4px;
+      color: var(--text);
+    }
+    .tide-stat-sub {
+      font-size: 0.78rem;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+    .tide-controls {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
       gap: 10px;
-      padding-right: 4px;
+      flex-wrap: wrap;
+      margin-bottom: 12px;
+    }
+    .tide-controls .chips { margin-bottom: 0; }
+    .tide-toggle-btn {
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--muted);
+      padding: 7px 12px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.15s ease;
+    }
+    .tide-toggle-btn.active {
+      background: #ccfbf1;
+      border-color: var(--accent);
+      color: #0f766e;
+    }
+    .tide-chart-shell {
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      background: linear-gradient(180deg, #f8fcff 0%, #ffffff 100%);
+      padding: 12px 10px 8px 4px;
+    }
+    .tide-chart-mount {
+      width: 100%;
+      height: 310px;
+    }
+    .tide-legend-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-top: 8px;
+      padding: 0 8px 2px;
+      font-size: 0.76rem;
+      color: var(--muted);
+    }
+    .tide-legend-items {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+    .tide-legend-dot {
+      display: inline-block;
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      margin-right: 5px;
+      vertical-align: middle;
+    }
+    .tide-schedule-title {
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: var(--muted);
+      margin: 14px 0 8px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    .tide-extrema-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+      gap: 10px;
+    }
+    .tide-event-card {
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 12px;
+      background: #fff;
+      text-align: left;
+      cursor: pointer;
+      transition: border-color 0.15s ease, transform 0.15s ease, box-shadow 0.15s ease;
+      font-family: inherit;
+    }
+    .tide-event-card:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 4px 10px rgba(15, 23, 42, 0.06);
+    }
+    .tide-event-card.high { border-top: 3px solid #0369a1; }
+    .tide-event-card.low { border-top: 3px solid #d97706; }
+    .tide-event-card.selected {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 2px rgba(2, 132, 199, 0.22);
+      background: #f0f9ff;
+    }
+    .tide-event-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 4px;
+    }
+    .tide-event-pill {
+      font-size: 0.7rem;
+      font-weight: 800;
+      padding: 2px 7px;
+      border-radius: 999px;
+    }
+    .tide-event-pill.high { background: #e0f2fe; color: #0369a1; }
+    .tide-event-pill.low { background: #fef3c7; color: #b45309; }
+    .tide-event-height { font-size: 0.85rem; font-weight: 800; color: var(--text); }
+    .tide-event-time { font-size: 0.88rem; font-weight: 700; color: var(--text); }
+    .tide-event-sub { font-size: 0.74rem; color: var(--muted); margin-top: 2px; }
+    .tide-tooltip {
+      background: rgba(15, 23, 42, 0.95);
+      color: #f8fafc;
+      border: 1px solid #334155;
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 0.78rem;
+      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.28);
+      min-width: 195px;
+    }
+    .tide-tooltip-title { font-weight: 800; font-size: 0.82rem; margin-bottom: 5px; color: #38bdf8; }
+    .tide-tooltip-row { display: flex; justify-content: space-between; gap: 12px; margin-top: 2px; }
+    .tide-tooltip-note { margin-top: 6px; padding-top: 5px; border-top: 1px solid #334155; color: #cbd5e1; font-size: 0.73rem; }
+    .scroll-list {
+      max-height: 460px;
+      overflow-y: auto;
+      overflow-x: hidden;
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+      grid-auto-rows: max-content;
+      gap: 12px;
+      padding: 2px 4px 6px 2px;
+      position: relative;
     }
     .news-item {
       border: 1px solid var(--border);
       border-radius: 12px;
       padding: 12px 14px;
       background: #fcfdff;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+    .news-item:hover {
+      border-color: #bae6fd;
+      box-shadow: 0 2px 8px rgba(2, 132, 199, 0.08);
+    }
+    .news-item.is-reordering {
+      will-change: transform, opacity;
+      transition:
+        transform 320ms cubic-bezier(0.22, 1, 0.36, 1),
+        opacity 240ms ease,
+        border-color 0.15s ease,
+        box-shadow 0.15s ease;
+    }
+    .news-item.is-entering {
+      opacity: 0;
+      transform: translate3d(0, 12px, 0) scale(0.96);
+      will-change: transform, opacity;
+    }
+    .news-item.is-entering.is-entered {
+      opacity: 1;
+      transform: translate3d(0, 0, 0) scale(1);
+      transition:
+        transform 300ms cubic-bezier(0.22, 1, 0.36, 1),
+        opacity 260ms ease,
+        border-color 0.15s ease,
+        box-shadow 0.15s ease;
+    }
+    .news-item.is-exiting {
+      position: absolute;
+      margin: 0;
+      pointer-events: none;
+      z-index: 0;
+      will-change: transform, opacity;
+      transition:
+        transform 220ms cubic-bezier(0.4, 0, 1, 1),
+        opacity 200ms ease;
+    }
+    .news-item.is-exiting.is-exited {
+      opacity: 0;
+      transform: scale(0.92);
+    }
+    @keyframes newsEmptyFadeIn {
+      from {
+        opacity: 0;
+        transform: translateY(6px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .news-item.is-reordering,
+      .news-item.is-entering,
+      .news-item.is-entering.is-entered,
+      .news-item.is-exiting,
+      .news-item.is-exiting.is-exited,
+      .news-empty {
+        transition: none !important;
+        animation: none !important;
+        transform: none !important;
+      }
     }
     .news-item a {
       color: var(--text);
@@ -130,13 +421,71 @@
     }
     .news-item a:hover { color: var(--primary); text-decoration: underline; }
     .news-meta {
-      margin-top: 6px;
+      margin-top: 8px;
       font-size: 0.78rem;
       color: var(--muted);
       display: flex;
-      gap: 10px;
+      align-items: center;
+      gap: 8px;
       flex-wrap: wrap;
     }
+    .news-cat-pill {
+      display: inline-flex;
+      align-items: center;
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: var(--primary-soft);
+      color: var(--primary);
+    }
+    .news-cat-pill.cat-weather { background: #e0f2fe; color: #0369a1; }
+    .news-cat-pill.cat-politics { background: #fef3c7; color: #b45309; }
+    .news-cat-pill.cat-sports { background: #dcfce7; color: #15803d; }
+    .news-cat-pill.cat-tourism { background: #f3e8ff; color: #7e22ce; }
+    .news-cat-pill.cat-community { background: #ccfbf1; color: #0f766e; }
+    .news-cat-pill.cat-local { background: #f1f5f9; color: #334155; }
+    .news-filter-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 10px;
+    }
+    .news-filter-status {
+      font-size: 0.78rem;
+      color: var(--muted);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .news-reset-btn {
+      border: 1px solid var(--border);
+      background: #f8fafc;
+      color: var(--primary);
+      border-radius: 999px;
+      padding: 4px 10px;
+      font-size: 0.75rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .news-reset-btn:hover {
+      background: var(--primary-soft);
+      border-color: var(--primary);
+    }
+    .news-empty {
+      grid-column: 1 / -1;
+      border: 1px dashed var(--border);
+      border-radius: 12px;
+      padding: 20px 16px;
+      text-align: center;
+      color: var(--muted);
+      background: #f8fafc;
+      font-size: 0.88rem;
+      animation: newsEmptyFadeIn 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+    .news-empty p { margin: 0 0 10px; }
     .chips {
       display: flex;
       gap: 8px;
@@ -152,78 +501,1473 @@
       font-size: 0.82rem;
       font-weight: 600;
       cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+    }
+    .chip:hover {
+      border-color: var(--primary);
+      color: var(--primary);
+    }
+    .chip:focus-visible {
+      outline: 2px solid var(--primary);
+      outline-offset: 2px;
     }
     .chip.active {
       background: var(--primary);
       border-color: var(--primary);
       color: #fff;
     }
+    .chip-count {
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 1px 6px;
+      border-radius: 999px;
+      background: #f1f5f9;
+      color: var(--muted);
+    }
+    .chip.active .chip-count {
+      background: rgba(255, 255, 255, 0.22);
+      color: #fff;
+    }
+    /* Balasore Tourist Locations — Searchable Map Interface */
+    .tourism-header-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .primary-action-btn {
+      border: 1px solid var(--primary);
+      background: var(--primary);
+      color: #fff;
+      border-radius: 999px;
+      padding: 7px 14px;
+      font-size: 0.8rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background 0.15s ease, transform 0.12s ease;
+    }
+    .primary-action-btn:hover { background: #0369a1; }
+    .secondary-action-btn {
+      border: 1px solid var(--border);
+      background: #f8fafc;
+      color: var(--text);
+      border-radius: 10px;
+      padding: 9px 12px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .secondary-action-btn:hover { border-color: var(--primary); color: var(--primary); }
+    .tourism-search-bar {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+    .search-input-wrap {
+      flex: 1 1 240px;
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+    .search-input {
+      width: 100%;
+      padding: 10px 36px 10px 14px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      font-size: 0.88rem;
+      font-family: inherit;
+      color: var(--text);
+      background: #f8fafc;
+      transition: border-color 0.15s ease, background 0.15s ease;
+    }
+    .search-input:focus {
+      outline: none;
+      border-color: var(--primary);
+      background: #fff;
+      box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.12);
+    }
+    .search-clear-btn {
+      position: absolute;
+      right: 8px;
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-size: 1rem;
+      font-weight: 700;
+      cursor: pointer;
+      padding: 4px 6px;
+      line-height: 1;
+    }
+    .search-clear-btn:hover { color: var(--text); }
+    .add-location-panel {
+      border: 1px solid #bae6fd;
+      background: #f0f9ff;
+      border-radius: 14px;
+      padding: 14px 16px;
+      margin-bottom: 14px;
+    }
+    .add-location-panel h3 {
+      margin: 0 0 4px;
+      font-size: 0.95rem;
+      color: #0369a1;
+    }
+    .add-location-hint {
+      margin: 0 0 12px;
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+    .location-form-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 10px;
+    }
+    .form-field {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .form-field.full-width { grid-column: 1 / -1; }
+    .form-field label {
+      font-size: 0.74rem;
+      font-weight: 700;
+      color: #334155;
+    }
+    .form-field input,
+    .form-field select,
+    .form-field textarea {
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 0.84rem;
+      font-family: inherit;
+      background: #fff;
+      color: var(--text);
+    }
+    .form-field textarea { resize: vertical; min-height: 58px; }
+    .form-actions {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-top: 12px;
+    }
+    .form-status {
+      font-size: 0.8rem;
+      font-weight: 600;
+    }
+    .form-status.error { color: var(--danger); }
+    .form-status.success { color: #0f766e; }
+    .tourism-explorer-layout {
+      display: grid;
+      grid-template-columns: minmax(300px, 1.25fr) minmax(280px, 1fr);
+      gap: 14px;
+      align-items: start;
+    }
+    @media (max-width: 820px) {
+      .tourism-explorer-layout {
+        grid-template-columns: 1fr;
+      }
+    }
+    .tourism-map-shell {
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      overflow: hidden;
+      background: #f8fafc;
+    }
+    .tourism-map-canvas {
+      width: 100%;
+      height: 410px;
+      background: #e0f2fe;
+      position: relative;
+      z-index: 1;
+    }
+    .tourism-map-footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      padding: 8px 12px;
+      background: #fff;
+      border-top: 1px solid var(--border);
+      font-size: 0.74rem;
+      color: var(--muted);
+    }
+    .map-legend-items {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+    .map-legend-dot {
+      display: inline-block;
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      margin-right: 4px;
+      vertical-align: middle;
+    }
     .locations-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-      gap: 12px;
+      grid-template-columns: 1fr;
+      gap: 10px;
+      max-height: 452px;
+      overflow-y: auto;
+      padding-right: 2px;
     }
     .loc-card {
       border: 1px solid var(--border);
       border-radius: 12px;
       padding: 12px 14px;
       background: #fff;
+      cursor: pointer;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease, transform 0.12s ease;
     }
-    .loc-card h3 { margin: 6px 0 4px; font-size: 0.95rem; }
+    .loc-card:hover {
+      border-color: #7dd3fc;
+      box-shadow: 0 3px 10px rgba(2, 132, 199, 0.08);
+    }
+    .loc-card.selected {
+      border-color: var(--primary);
+      background: #f0f9ff;
+      box-shadow: 0 0 0 2px rgba(2, 132, 199, 0.2);
+    }
+    .loc-card-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+    .loc-rating {
+      font-size: 0.76rem;
+      font-weight: 800;
+      color: #b45309;
+      background: #fef3c7;
+      padding: 2px 8px;
+      border-radius: 999px;
+    }
+    .loc-card h3 { margin: 6px 0 2px; font-size: 0.95rem; }
+    .loc-odia { font-size: 0.78rem; color: #0369a1; font-weight: 600; margin-bottom: 5px; }
     .loc-card p { margin: 0 0 8px; font-size: 0.82rem; color: var(--muted); }
-    .coords { font-size: 0.75rem; color: var(--primary); font-weight: 600; }
+    .coords { font-size: 0.74rem; color: var(--primary); font-weight: 700; }
+    .loc-meta-row {
+      margin-top: 5px;
+      font-size: 0.74rem;
+      color: var(--muted);
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .loc-tags {
+      display: flex;
+      gap: 5px;
+      flex-wrap: wrap;
+      margin-top: 7px;
+    }
+    .loc-tag {
+      font-size: 0.68rem;
+      font-weight: 600;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: #f1f5f9;
+      color: #475569;
+    }
   </style>
 </head>
 <body>
   <header>
     <div class="header-inner">
       <div>
-        <h1>Baleshwar 360 — Live District Dashboard</h1>
-        <p>Real-Time Balasore Weather, District News Wire &amp; Tourist Locations</p>
+        <h1 data-i18n="appTitle">Baleshwar 360 — Live District Dashboard</h1>
+        <p data-i18n="appSubtitle">Real-Time Balasore Weather, Chandipur Tides, News, Civic Eye &amp; Smart Explorer</p>
       </div>
-      <button class="refresh-btn" id="refreshBtn" type="button">Refresh Live Feed</button>
+      <div class="header-controls">
+        <div class="lang-toggle" id="langToggleGroup" role="group" aria-label="Language switch English or Odia">
+          <button type="button" class="active" data-lang-choice="en" aria-pressed="true">EN</button>
+          <button type="button" data-lang-choice="or" aria-pressed="false">ଓଡ଼ିଆ</button>
+        </div>
+        <button class="refresh-btn" id="refreshBtn" type="button" data-i18n="refreshBtn">Refresh Live Feed</button>
+      </div>
     </div>
   </header>
 
+  <nav class="quick-nav" aria-label="Dashboard sections">
+    <div class="quick-nav-inner">
+      <a href="#weatherSection" data-i18n="navWeather">Weather &amp; Tides</a>
+      <a href="#newsSection" data-i18n="navNews">News</a>
+      <a href="#tourismExplorerSection" data-i18n="navMap">Tourism Map</a>
+      <a href="#nearbyRadarSection" data-i18n="navRadar">Nearby Radar</a>
+      <a href="#itineraryBuilderSection" data-i18n="navItinerary">Day-Trip</a>
+      <a href="#civicEyeSection" data-i18n="navCivic">Civic Eye</a>
+      <a href="#transitEmergencySection" data-i18n="navTransit">Transit &amp; SOS</a>
+      <a href="#eventsCalendarSection" data-i18n="navEvents">Events &amp; Haats</a>
+    </div>
+  </nav>
+
   <main>
-    <section class="card" aria-label="Balasore Real-Time Weather">
+    <section class="card" id="weatherSection" aria-label="Balasore Real-Time Weather">
       <div class="section-title">
-        <h2>Balasore Live Weather</h2>
+        <h2 data-i18n="weatherTitle">Balasore Live Weather</h2>
         <span class="badge" id="weatherProvider">Loading…</span>
       </div>
       <div class="weather-grid" id="weatherMetrics"></div>
-      <div class="alert-box" id="weatherAlert">Checking IMD / Open-Meteo coastal weather alerts…</div>
+      <div class="alert-box" id="weatherAlert">Checking IMD / OpenWeatherMap coastal weather alerts…</div>
+      <div class="weather-push-bar" id="weatherPushAlertBar" aria-live="polite">
+        <div class="weather-push-info">
+          <strong data-i18n="weatherPushTitle">Automated Severe Weather &amp; Heavy Rainfall Push Alerts</strong>
+          <span id="weatherPushStatusText">Monitors OpenWeatherMap for storms &amp; heavy rain (&ge;15 mm/h)</span>
+        </div>
+        <div class="weather-push-actions">
+          <button type="button" class="primary-action-btn" id="enableWeatherPushBtn" aria-pressed="false" data-i18n="enableWeatherPush">Enable Push Alerts</button>
+          <button type="button" class="secondary-action-btn" id="checkWeatherAlertNowBtn" data-i18n="checkAlertsNow">Check Now</button>
+        </div>
+      </div>
     </section>
 
-    <section class="card" aria-label="Balasore Real-Time News Feed">
+    <section class="card weather-details-card" id="weatherDetailsCard" aria-label="Weather Details — Humidity, Wind Direction and 7-Day Forecast">
       <div class="section-title">
-        <h2>Balasore Real-Time News</h2>
+        <h2 data-i18n="weatherDetailsTitle">Weather Details</h2>
+        <div class="wd-header-right">
+          <span class="badge" id="weatherDetailsBadge">7-Day Live Forecast</span>
+          <div class="wd-unit-toggle" id="weatherDetailsUnitToggle" role="group" aria-label="Temperature unit switch">
+            <button type="button" class="active" data-temp-unit="C" aria-pressed="true">°C</button>
+            <button type="button" data-temp-unit="F" aria-pressed="false">°F</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="wd-telemetry-row">
+        <div class="wd-panel" id="weatherHumidityPanel" aria-label="Humidity details"></div>
+        <div class="wd-panel" id="weatherWindCompass" aria-label="Wind direction compass"></div>
+      </div>
+
+      <div class="wd-forecast-header">
+        <h3 data-i18n="sevenDayForecastTitle">7-Day Forecast</h3>
+        <span style="font-size:0.76rem;color:var(--muted);" id="weatherForecastRangeMeta">Balasore, Odisha • Click any day for details</span>
+      </div>
+      <div class="wd-forecast-grid" id="weatherSevenDayGrid" aria-live="polite"></div>
+      <div class="wd-selected-banner" id="weatherSelectedDayBanner" hidden></div>
+    </section>
+
+    <section class="card" id="chandipurTidesSection" aria-label="Chandipur 48-Hour Tidal Timeline">
+      <div class="section-title">
+        <h2 data-i18n="tidesTitle">Chandipur Vanishing Sea — 48-Hour Tidal Timeline</h2>
+        <span class="badge" id="tideEngineBadge">Recharts • 48h IST</span>
+      </div>
+      <div class="walk-planner-banner" id="walkPlannerBanner" aria-live="polite"></div>
+      <div class="tide-summary-grid" id="tideSummaryGrid"></div>
+      <div class="tide-controls">
+        <div class="chips" id="tideHorizonChips" role="tablist" aria-label="Select tidal timeline window">
+          <button type="button" class="chip active" role="tab" aria-selected="true" data-tide-window="48H">Next 48 Hours</button>
+          <button type="button" class="chip" role="tab" aria-selected="false" data-tide-window="DAY_1">First 24 Hours</button>
+          <button type="button" class="chip" role="tab" aria-selected="false" data-tide-window="DAY_2">Hours 24–48</button>
+        </div>
+        <button type="button" class="tide-toggle-btn active" id="toggleRecessionBtn" aria-pressed="true">
+          <span>Show Sea Recession (km)</span>
+        </button>
+      </div>
+      <div class="tide-chart-shell">
+        <div class="tide-chart-mount" id="chandipurTideChartMount" aria-label="Recharts graphical timeline of Chandipur high and low tides for the next 48 hours"></div>
+        <div class="tide-legend-row">
+          <div class="tide-legend-items">
+            <span><i class="tide-legend-dot" style="background:#0369a1;"></i>High Tide Peak</span>
+            <span><i class="tide-legend-dot" style="background:#d97706;"></i>Low Tide (Seabed Walk)</span>
+            <span><i class="tide-legend-dot" style="background:#0d9488;"></i>Sea Recession (km)</span>
+            <span><i class="tide-legend-dot" style="background:#f59e0b;"></i>Sunrise / Sunset</span>
+          </div>
+          <span id="tideModelMeta">Bay of Bengal Harmonic Model (IST)</span>
+        </div>
+      </div>
+      <div class="tide-schedule-title">High &amp; Low Tide Schedule (Next 48 Hours — Click to Highlight)</div>
+      <div class="tide-extrema-grid" id="tideExtremaGrid" aria-live="polite"></div>
+    </section>
+
+    <section class="card" id="newsSection" aria-label="Balasore Real-Time News Feed">
+      <div class="section-title">
+        <h2 data-i18n="newsTitle">Balasore Real-Time News</h2>
         <span class="badge" id="newsProvider">Loading…</span>
       </div>
-      <div class="scroll-list" id="newsFeed"></div>
+      <div class="chips" id="newsCategoryChips" role="tablist" aria-label="Filter news by category">
+        <button type="button" class="chip active" role="tab" aria-selected="true" data-news-cat="ALL">All <span class="chip-count" data-count-for="ALL">0</span></button>
+        <button type="button" class="chip" role="tab" aria-selected="false" data-news-cat="LOCAL">Local News <span class="chip-count" data-count-for="LOCAL">0</span></button>
+        <button type="button" class="chip" role="tab" aria-selected="false" data-news-cat="POLITICS">Politics <span class="chip-count" data-count-for="POLITICS">0</span></button>
+        <button type="button" class="chip" role="tab" aria-selected="false" data-news-cat="COMMUNITY">Community Updates <span class="chip-count" data-count-for="COMMUNITY">0</span></button>
+        <button type="button" class="chip" role="tab" aria-selected="false" data-news-cat="WEATHER">Weather <span class="chip-count" data-count-for="WEATHER">0</span></button>
+        <button type="button" class="chip" role="tab" aria-selected="false" data-news-cat="SPORTS">Sports <span class="chip-count" data-count-for="SPORTS">0</span></button>
+        <button type="button" class="chip" role="tab" aria-selected="false" data-news-cat="TOURISM">Tourism <span class="chip-count" data-count-for="TOURISM">0</span></button>
+      </div>
+      <div class="news-filter-bar">
+        <div class="news-filter-status" id="newsFilterStatus">Loading Balasore headlines…</div>
+        <button type="button" class="news-reset-btn" id="resetNewsFilterBtn" hidden>Show All</button>
+      </div>
+      <div class="scroll-list news-grid" id="newsFeed" aria-live="polite"></div>
     </section>
 
-    <section class="card" aria-label="Balasore Tourist Locations">
+    <section class="card" id="tourismExplorerSection" aria-label="Balasore Tourist Locations Searchable Map">
       <div class="section-title">
-        <h2>Balasore Tourist Locations</h2>
-        <span class="badge" id="locationCount">All</span>
+        <h2 data-i18n="tourismTitle">Balasore Tourist Locations — Searchable Map</h2>
+        <div class="tourism-header-actions">
+          <span class="badge" id="locationCount">All</span>
+          <button type="button" class="primary-action-btn" id="toggleAddLocationBtn" aria-expanded="false">+ Add Location</button>
+        </div>
       </div>
-      <div class="chips" id="categoryChips">
-        <button class="chip active" data-cat="ALL">All</button>
-        <button class="chip" data-cat="BEACH">Beaches</button>
-        <button class="chip" data-cat="TEMPLE">Temples</button>
-        <button class="chip" data-cat="NATURE">Nature</button>
-        <button class="chip" data-cat="HERITAGE">Heritage</button>
+
+      <div class="tourism-search-bar">
+        <div class="search-input-wrap">
+          <input
+            type="search"
+            id="locationSearchInput"
+            class="search-input"
+            placeholder="Search Chandipur, Remuna, temple, elephants, beach, Nilagiri…"
+            aria-label="Search Balasore tourist locations"
+            autocomplete="off"
+          />
+          <button type="button" id="clearLocationSearchBtn" class="search-clear-btn" aria-label="Clear location search" hidden>&times;</button>
+        </div>
+        <div class="distance-filter-group" id="locationDistanceFilter" role="group" aria-label="Filter distance from Balasore town center">
+          <span class="distance-filter-label" data-i18n="distanceFilterLabel">From Balasore:</span>
+          <button type="button" class="distance-pill active" data-max-km="ALL" aria-pressed="true" data-i18n="distanceAny">Any</button>
+          <button type="button" class="distance-pill" data-max-km="5" aria-pressed="false">≤ 5 km</button>
+          <button type="button" class="distance-pill" data-max-km="10" aria-pressed="false">≤ 10 km</button>
+          <button type="button" class="distance-pill" data-max-km="25" aria-pressed="false">≤ 25 km</button>
+        </div>
+        <button type="button" id="fitMapBoundsBtn" class="secondary-action-btn">Fit All Pins</button>
       </div>
-      <div class="locations-grid" id="locationsGrid"></div>
+
+      <div class="chips" id="categoryChips" role="tablist" aria-label="Filter tourist locations by category">
+        <button type="button" class="chip active" role="tab" aria-selected="true" data-cat="ALL">All <span class="chip-count" data-loc-count="ALL">0</span></button>
+        <button type="button" class="chip" role="tab" aria-selected="false" data-cat="BEACH">Beaches <span class="chip-count" data-loc-count="BEACH">0</span></button>
+        <button type="button" class="chip" role="tab" aria-selected="false" data-cat="TEMPLE">Temples <span class="chip-count" data-loc-count="TEMPLE">0</span></button>
+        <button type="button" class="chip" role="tab" aria-selected="false" data-cat="NATURE">Nature <span class="chip-count" data-loc-count="NATURE">0</span></button>
+        <button type="button" class="chip" role="tab" aria-selected="false" data-cat="HERITAGE">Heritage <span class="chip-count" data-loc-count="HERITAGE">0</span></button>
+        <button type="button" class="chip" role="tab" aria-selected="false" data-cat="CULTURE">Culture <span class="chip-count" data-loc-count="CULTURE">0</span></button>
+        <button type="button" class="chip" role="tab" aria-selected="false" data-cat="ECO_TOURISM">Eco-Tourism <span class="chip-count" data-loc-count="ECO_TOURISM">0</span></button>
+      </div>
+
+      <div class="add-location-panel" id="addLocationPanel" hidden>
+        <h3>Add a Balasore Tourist Location</h3>
+        <p class="add-location-hint">Fill in details below or click anywhere on the map to auto-fill latitude and longitude coordinates.</p>
+        <form id="addLocationForm" novalidate>
+          <div class="location-form-grid">
+            <div class="form-field">
+              <label for="locNameInput">Location Name *</label>
+              <input id="locNameInput" name="name" type="text" required maxlength="160" placeholder="e.g. Balaramgadi Fishing Harbour" />
+            </div>
+            <div class="form-field">
+              <label for="locOdiaInput">Odia Name (Optional)</label>
+              <input id="locOdiaInput" name="odiaName" type="text" maxlength="200" placeholder="ବଳରାମଗଡ଼ି" />
+            </div>
+            <div class="form-field">
+              <label for="locCategoryInput">Category *</label>
+              <select id="locCategoryInput" name="category" required>
+                <option value="BEACH">Beach</option>
+                <option value="TEMPLE">Temple</option>
+                <option value="NATURE">Nature</option>
+                <option value="HERITAGE">Heritage</option>
+                <option value="CULTURE">Culture</option>
+                <option value="ECO_TOURISM">Eco-Tourism</option>
+              </select>
+            </div>
+            <div class="form-field">
+              <label for="locSubcategoryInput">Subcategory</label>
+              <input id="locSubcategoryInput" name="subcategory" type="text" maxlength="80" placeholder="e.g. Estuary & Harbour" />
+            </div>
+            <div class="form-field">
+              <label for="locLatInput">Latitude *</label>
+              <input id="locLatInput" name="latitude" type="number" step="0.0001" min="-90" max="90" required placeholder="21.4721" />
+            </div>
+            <div class="form-field">
+              <label for="locLonInput">Longitude *</label>
+              <input id="locLonInput" name="longitude" type="number" step="0.0001" min="-180" max="180" required placeholder="87.0528" />
+            </div>
+            <div class="form-field full-width">
+              <label for="locDescInput">Description *</label>
+              <textarea id="locDescInput" name="shortDescription" required maxlength="500" placeholder="Describe what makes this Balasore location special for visitors…"></textarea>
+            </div>
+            <div class="form-field">
+              <label for="locAddressInput">Address</label>
+              <input id="locAddressInput" name="address" type="text" maxlength="240" placeholder="Balasore, Odisha" />
+            </div>
+            <div class="form-field">
+              <label for="locTimingsInput">Timings</label>
+              <input id="locTimingsInput" name="timings" type="text" maxlength="80" placeholder="06:00 AM - 07:00 PM" />
+            </div>
+            <div class="form-field">
+              <label for="locFeeInput">Entry Fee</label>
+              <input id="locFeeInput" name="entryFee" type="text" maxlength="64" placeholder="Free" />
+            </div>
+            <div class="form-field">
+              <label for="locTagsInput">Search Tags (comma-separated)</label>
+              <input id="locTagsInput" name="tags" type="text" maxlength="300" placeholder="estuary,boats,sunset,seafood" />
+            </div>
+          </div>
+          <div class="form-actions">
+            <span class="form-status" id="addLocationStatus" aria-live="polite"></span>
+            <div style="display:flex;gap:8px;">
+              <button type="button" class="secondary-action-btn" id="cancelAddLocationBtn">Cancel</button>
+              <button type="submit" class="primary-action-btn" id="submitLocationBtn">Save Location</button>
+            </div>
+          </div>
+        </form>
+      </div>
+
+      <div class="tourism-explorer-layout">
+        <div class="tourism-map-shell">
+          <div class="tourism-map-layer-bar" id="civicMapLayerBar" aria-label="Civic Eye map pin layer controls">
+            <button
+              type="button"
+              id="toggleCivicLayerBtn"
+              class="civic-layer-toggle-btn active"
+              aria-pressed="true"
+            >
+              <span class="civic-layer-dot" aria-hidden="true"></span>
+              <span data-i18n="civicLayerLabel">Civic Eye Layer</span>
+              <span class="civic-layer-count" id="civicLayerCountBadge">0</span>
+            </button>
+            <div class="civic-status-filters" id="civicMapStatusFilters" role="group" aria-label="Filter Civic Eye pins by status">
+              <button type="button" class="civic-status-filter-pill active" data-civic-map-status="ALL" aria-pressed="true">
+                All <span data-civic-status-count="ALL">0</span>
+              </button>
+              <button type="button" class="civic-status-filter-pill status-pending" data-civic-map-status="PENDING" aria-pressed="false">
+                <svg class="civic-inline-icon" viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><polygon points="8,1 15,8 8,15 1,8" fill="#d97706" /><rect x="7.1" y="4.3" width="1.8" height="4.6" rx="0.8" fill="#fff" /><circle cx="8" cy="11.2" r="1" fill="#fff" /></svg>
+                <span data-i18n="civicPending">Pending</span> <span data-civic-status-count="PENDING">0</span>
+              </button>
+              <button type="button" class="civic-status-filter-pill status-progress" data-civic-map-status="IN_PROGRESS" aria-pressed="false">
+                <svg class="civic-inline-icon" viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><polygon points="8,1 14.2,4.5 14.2,11.5 8,15 1.8,11.5 1.8,4.5" fill="#0284c7" /><circle cx="8" cy="8" r="2.7" fill="none" stroke="#fff" stroke-width="1.6" stroke-dasharray="3.2 1.8" /><circle cx="8" cy="8" r="1" fill="#fff" /></svg>
+                <span data-i18n="civicInProgress">In Progress</span> <span data-civic-status-count="IN_PROGRESS">0</span>
+              </button>
+              <button type="button" class="civic-status-filter-pill status-resolved" data-civic-map-status="RESOLVED" aria-pressed="false">
+                <svg class="civic-inline-icon" viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path d="M8 1.2L13.8 3.6V7.7C13.8 11.1 11.4 13.8 8 15C4.6 13.8 2.2 11.1 2.2 7.7V3.6L8 1.2Z" fill="#15803d" /><path d="M5.1 8.2L7.1 10.2L11.1 6.1" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg>
+                <span data-i18n="civicResolved">Resolved</span> <span data-civic-status-count="RESOLVED">0</span>
+              </button>
+            </div>
+            <button
+              type="button"
+              id="toggleHeritageGeofenceBtn"
+              class="civic-layer-toggle-btn"
+              aria-pressed="false"
+              title="Trigger a push notification when approaching any Heritage site within 500 meters"
+            >
+              <span class="civic-layer-dot" style="background:#4f46e5;" aria-hidden="true"></span>
+              <span>Heritage 500m Alert</span>
+              <span class="civic-layer-count" id="heritageGeofenceCountBadge">0</span>
+            </button>
+          </div>
+          <div id="tourismMap" class="tourism-map-canvas" aria-label="Interactive searchable map of Balasore tourist locations and Civic Eye reports"></div>
+          <div id="heritageGeofenceBanner" class="svg-civic-callout" hidden aria-live="polite"></div>
+          <div id="svgCivicCallout" class="svg-civic-callout" hidden aria-live="polite"></div>
+          <div class="tourism-map-footer">
+            <div class="map-legend-items">
+              <span><i class="map-legend-dot" style="background:#0284c7;"></i>Beach</span>
+              <span><i class="map-legend-dot" style="background:#d97706;"></i>Temple</span>
+              <span><i class="map-legend-dot" style="background:#15803d;"></i>Nature</span>
+              <span><i class="map-legend-dot" style="background:#7c3aed;"></i>Heritage</span>
+              <span><i class="map-legend-dot" style="background:#db2777;"></i>Culture</span>
+              <span><i class="map-legend-dot" style="background:#0d9488;"></i>Eco</span>
+              <span class="civic-legend-sep" aria-hidden="true">|</span>
+              <span class="civic-legend-item" title="Pending Civic Eye Issue">
+                <svg class="civic-inline-icon" viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><polygon points="8,1 15,8 8,15 1,8" fill="#d97706" /><rect x="7.1" y="4.3" width="1.8" height="4.6" rx="0.8" fill="#fff" /><circle cx="8" cy="11.2" r="1" fill="#fff" /></svg>
+                Civic: Pending
+              </span>
+              <span class="civic-legend-item" title="In-Progress Civic Eye Issue">
+                <svg class="civic-inline-icon" viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><polygon points="8,1 14.2,4.5 14.2,11.5 8,15 1.8,11.5 1.8,4.5" fill="#0284c7" /><circle cx="8" cy="8" r="2.7" fill="none" stroke="#fff" stroke-width="1.6" stroke-dasharray="3.2 1.8" /><circle cx="8" cy="8" r="1" fill="#fff" /></svg>
+                In Progress
+              </span>
+              <span class="civic-legend-item" title="Resolved Civic Eye Issue">
+                <svg class="civic-inline-icon" viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path d="M8 1.2L13.8 3.6V7.7C13.8 11.1 11.4 13.8 8 15C4.6 13.8 2.2 11.1 2.2 7.7V3.6L8 1.2Z" fill="#15803d" /><path d="M5.1 8.2L7.1 10.2L11.1 6.1" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg>
+                Resolved
+              </span>
+            </div>
+            <span id="tourismMapEngineMeta">Interactive Map • Balasore</span>
+          </div>
+        </div>
+        <div class="locations-grid" id="locationsGrid" aria-live="polite"></div>
+      </div>
+    </section>
+
+    <!-- 7. Nearby Attractions & "What's Around Me" Radar -->
+    <section class="card" id="nearbyRadarSection" aria-label="Nearby Attractions Radar">
+      <div class="section-title">
+        <h2 data-i18n="radarTitle">What's Around Me — Balasore Nearby Radar</h2>
+        <span class="badge" id="radarStatusBadge">Scanning…</span>
+      </div>
+      <div class="radar-toolbar">
+        <div class="radar-presets" id="radarPresetChips">
+          <button type="button" class="primary-action-btn" id="useGpsRadarBtn" data-i18n="useMyGps">Use My GPS</button>
+          <button type="button" class="chip active" data-radar-lat="21.4934" data-radar-lon="86.9135" data-radar-label="Balasore Town">Balasore Town</button>
+          <button type="button" class="chip" data-radar-lat="21.4442" data-radar-lon="87.0147" data-radar-label="Chandipur Beach">Chandipur</button>
+          <button type="button" class="chip" data-radar-lat="21.5292" data-radar-lon="86.8711" data-radar-label="Remuna">Remuna</button>
+          <button type="button" class="chip" data-radar-lat="21.4622" data-radar-lon="86.7715" data-radar-label="Nilagiri">Nilagiri</button>
+          <button type="button" class="chip" data-radar-lat="21.6085" data-radar-lon="87.4659" data-radar-label="Talasari / Bhograi">Bhograi</button>
+        </div>
+        <label class="radar-slider-wrap" for="radarRadiusSlider">
+          <span>Radius:</span>
+          <input id="radarRadiusSlider" type="range" min="10" max="100" step="5" value="35" />
+          <span id="radarRadiusValue">35 km</span>
+        </label>
+      </div>
+      <div class="radar-grid" id="nearbyRadarGrid" aria-live="polite"></div>
+    </section>
+
+    <!-- 3. Smart Balasore Day-Trip Itinerary Builder -->
+    <section class="card" id="itineraryBuilderSection" aria-label="Smart Balasore Day-Trip Itinerary Builder">
+      <div class="section-title">
+        <h2 data-i18n="itineraryTitle">Smart Balasore Day-Trip Itinerary Builder</h2>
+        <span class="badge">Live Tide-Synced</span>
+      </div>
+      <div class="chips" id="itineraryPresetChips" role="tablist" aria-label="Select Balasore day-trip preset">
+        <button type="button" class="chip active" role="tab" aria-selected="true" data-preset="coastal_heritage">Remuna + Chandipur Low Tide</button>
+        <button type="button" class="chip" role="tab" aria-selected="false" data-preset="hills_wildlife">Nilagiri + Panchalingeswar + Kuldiha</button>
+        <button type="button" class="chip" role="tab" aria-selected="false" data-preset="northern_coast">Bhusandeswar + Talasari Estuary</button>
+        <button type="button" class="chip" role="tab" aria-selected="false" data-preset="full_day_balasore">Full-Day Baleshwar 360 Loop</button>
+      </div>
+      <div class="itinerary-summary-bar" id="itinerarySummaryBar"></div>
+      <div class="itinerary-timeline" id="itineraryStopsList" aria-live="polite"></div>
+    </section>
+
+    <!-- 4. Civic Eye Community Photo Reports & Resolution Tracker -->
+    <section class="card" id="civicEyeSection" aria-label="Civic Eye Community Photo Reports">
+      <div class="section-title">
+        <h2 data-i18n="civicTitle">Civic Eye — Community Photo Reports &amp; Resolution Tracker</h2>
+        <div class="tourism-header-actions">
+          <span class="badge" id="civicCountBadge">Loading…</span>
+          <button type="button" class="primary-action-btn" id="toggleAddCivicBtn" aria-expanded="false" data-i18n="reportIssueBtn">+ Report Issue</button>
+        </div>
+      </div>
+
+      <div class="add-location-panel" id="addCivicPanel" hidden>
+        <h3>Submit a Balasore Civic Eye Report</h3>
+        <p class="add-location-hint">Attach a photo and ward details to report potholes, sanitation, lighting, drainage, or water issues.</p>
+        <form id="addCivicForm" novalidate>
+          <div class="location-form-grid">
+            <div class="form-field">
+              <label for="civicTitleInput">Issue Title *</label>
+              <input id="civicTitleInput" name="title" type="text" required maxlength="160" placeholder="e.g. Broken streetlight near Proof Road" />
+            </div>
+            <div class="form-field">
+              <label for="civicCatInput">Category *</label>
+              <select id="civicCatInput" name="category" required>
+                <option value="POTHOLES">Potholes</option>
+                <option value="SANITATION">Sanitation</option>
+                <option value="LIGHTING">Lighting</option>
+                <option value="DRAINAGE">Drainage</option>
+                <option value="WATER_SUPPLY">Water Supply</option>
+              </select>
+            </div>
+            <div class="form-field">
+              <label for="civicWardInput">Ward / Locality</label>
+              <input id="civicWardInput" name="ward" type="text" maxlength="80" placeholder="Ward 14 - Station Square" />
+            </div>
+            <div class="form-field">
+              <label for="civicAddrInput">Landmark / Address</label>
+              <input id="civicAddrInput" name="address" type="text" maxlength="240" placeholder="Balasore, Odisha" />
+            </div>
+            <div class="form-field">
+              <label for="civicReporterInput">Your Name</label>
+              <input id="civicReporterInput" name="reporterName" type="text" maxlength="80" placeholder="Balasore Citizen" />
+            </div>
+            <div class="form-field">
+              <label for="civicPhotoInput">Attach Photos (Up to 4, Optional)</label>
+              <input id="civicPhotoInput" name="photo" type="file" accept="image/*" multiple />
+            </div>
+            <div class="form-field full-width">
+              <label for="civicDescInput">Description *</label>
+              <textarea id="civicDescInput" name="description" required maxlength="800" placeholder="Describe the civic issue so municipal teams can locate and resolve it quickly…"></textarea>
+            </div>
+          </div>
+          <div id="civicPhotoPreviewStrip" class="civic-photo-preview-strip" hidden></div>
+          <img id="civicPhotoPreview" class="civic-photo-thumb" style="margin-top:10px;max-width:260px;" alt="Selected civic issue photo preview" hidden />
+          <div class="form-actions">
+            <span class="form-status" id="addCivicStatus" aria-live="polite"></span>
+            <button type="submit" class="primary-action-btn">Submit Civic Report</button>
+          </div>
+        </form>
+      </div>
+
+      <div class="civic-filters-row">
+        <div class="chips" id="civicCategoryChips" style="margin-bottom:0;">
+          <button type="button" class="chip active" data-civic-cat="ALL">All</button>
+          <button type="button" class="chip" data-civic-cat="POTHOLES">Potholes</button>
+          <button type="button" class="chip" data-civic-cat="SANITATION">Sanitation</button>
+          <button type="button" class="chip" data-civic-cat="LIGHTING">Lighting</button>
+          <button type="button" class="chip" data-civic-cat="DRAINAGE">Drainage</button>
+          <button type="button" class="chip" data-civic-cat="WATER_SUPPLY">Water</button>
+        </div>
+        <select id="civicStatusFilter" class="status-select" aria-label="Filter civic reports by status">
+          <option value="ALL">All Statuses</option>
+          <option value="REPORTED">Reported</option>
+          <option value="IN_PROGRESS">In Progress</option>
+          <option value="RESOLVED">Resolved</option>
+        </select>
+      </div>
+      <div class="civic-grid" id="civicReportsGrid" aria-live="polite"></div>
+    </section>
+
+    <!-- 5. Balasore Transit & Offline-Ready Emergency Directory -->
+    <section class="card" id="transitEmergencySection" aria-label="Balasore Transit and Emergency Directory">
+      <div class="section-title">
+        <h2 data-i18n="transitTitle">Balasore Transit (BLS Trains &amp; Local Buses) &amp; Emergency Directory</h2>
+        <span class="badge" data-i18n="offlineReadyBadge">Offline Cached Ready</span>
+      </div>
+      <div class="dual-panel-grid">
+        <div class="sub-panel">
+          <div class="bus-finder-head">
+            <h3>Searchable Balasore District Bus Schedules</h3>
+            <span class="badge" id="busScheduleCountBadge">Loading…</span>
+          </div>
+          <div class="bus-schedule-finder" id="busScheduleFinder">
+            <div class="bus-hub-row">
+              <label class="bus-hub-field">
+                <span>From Hub</span>
+                <select id="busOriginSelect" aria-label="Origin Balasore transit hub">
+                  <option value="">Any Balasore Hub</option>
+                </select>
+              </label>
+              <button type="button" id="busSwapHubsBtn" class="bus-swap-btn" aria-label="Swap origin and destination hubs" title="Swap hubs">⇄</button>
+              <label class="bus-hub-field">
+                <span>To Hub</span>
+                <select id="busDestSelect" aria-label="Destination Balasore transit hub">
+                  <option value="">Any Balasore Hub</option>
+                </select>
+              </label>
+            </div>
+            <div class="bus-filter-controls">
+              <input type="search" id="busScheduleSearchInput" class="bus-search-input" placeholder="Search route #, stop, hub, or operator…" aria-label="Search Balasore bus schedules" />
+              <select id="busTypeSelect" class="status-select" aria-label="Filter by bus service type">
+                <option value="ALL">All Bus Types</option>
+                <option value="MO_BUS">CRUT Mo Bus</option>
+                <option value="OSRTC">OSRTC</option>
+                <option value="PRIVATE">District Express</option>
+              </select>
+            </div>
+            <div class="chips" id="busTimeWindowChips" style="margin-bottom:6px;">
+              <button type="button" class="chip active" data-bus-window="ALL">All Day</button>
+              <button type="button" class="chip" data-bus-window="MORNING">Morning</button>
+              <button type="button" class="chip" data-bus-window="AFTERNOON">Afternoon</button>
+              <button type="button" class="chip" data-bus-window="EVENING">Evening</button>
+            </div>
+            <div class="bus-popular-row" id="busPopularCorridors"></div>
+          </div>
+          <div class="transit-list" id="blsBusesList" aria-live="polite"></div>
+          <h3 style="margin-top:16px;">Balasore Railway Station (BLS) — Key Express Trains</h3>
+          <div class="transit-list" id="blsTrainsList"></div>
+        </div>
+        <div class="sub-panel">
+          <h3>Emergency Helplines (One-Tap Call • Offline Cached)</h3>
+          <div class="emergency-list" id="emergencyHelplinesList"></div>
+          <h3 style="margin-top:14px;">District Cyclone Shelters</h3>
+          <div class="emergency-list" id="cycloneSheltersList"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 6. Local Events, Festivals & Weekly Haat Calendar -->
+    <section class="card" id="eventsCalendarSection" aria-label="Balasore Festivals and Haat Calendar">
+      <div class="section-title">
+        <h2 data-i18n="eventsTitle">Balasore Festivals, Melas &amp; Weekly Haat Calendar</h2>
+        <span class="badge">Calendar (.ics)</span>
+      </div>
+      <div class="chips" id="eventTypeChips">
+        <button type="button" class="chip active" data-event-type="ALL">All Events</button>
+        <button type="button" class="chip" data-event-type="FESTIVAL">Festivals &amp; Melas</button>
+        <button type="button" class="chip" data-event-type="HAAT">Weekly Haats</button>
+      </div>
+      <div class="events-grid" id="eventsCalendarGrid" aria-live="polite"></div>
     </section>
   </main>
 
   <script>
+    const NEWS_CATEGORIES = [
+      { key: 'ALL', label: 'All' },
+      { key: 'LOCAL', label: 'Local News' },
+      { key: 'POLITICS', label: 'Politics' },
+      { key: 'COMMUNITY', label: 'Community Updates' },
+      { key: 'WEATHER', label: 'Weather' },
+      { key: 'SPORTS', label: 'Sports' },
+      { key: 'TOURISM', label: 'Tourism' },
+    ];
+
+    let allNewsArticles = [];
+    let selectedNewsCategory = 'ALL';
+    let currentNewsProvider = 'RSS';
+
     function escapeText(value) {
       const div = document.createElement('div');
       div.textContent = value == null ? '' : String(value);
       return div.innerHTML;
+    }
+
+    function safeExternalUrl(rawUrl) {
+      try {
+        const parsed = new URL(String(rawUrl || ''), window.location.origin);
+        if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+          return parsed.href;
+        }
+      } catch (_) {}
+      return '#';
+    }
+
+    function normalizeArticleCategoryKey(art) {
+      const explicit = String((art && art.category) || '').trim().toUpperCase();
+      if (explicit === 'WEATHER') return 'WEATHER';
+      if (explicit === 'POLITICS') return 'POLITICS';
+      if (explicit === 'COMMUNITY' || explicit === 'COMMUNITY UPDATES') return 'COMMUNITY';
+      if (explicit === 'SPORTS') return 'SPORTS';
+      if (explicit === 'TOURISM') return 'TOURISM';
+      if (explicit === 'LOCAL' || explicit === 'LOCAL NEWS') {
+        const text = `${art.title || ''} ${art.summary || ''}`;
+        if (/\b(cyclone|rain|rainfall|weather|tide|flood|heatwave|monsoon|imd|forecast|storm)\b/i.test(text)) return 'WEATHER';
+        if (/\b(cricket|football|hockey|athletics|stadium|tournament|championship|sports?|medal|marathon|match)\b/i.test(text)) return 'SPORTS';
+        if (/\b(election|mla|mp|minister|assembly|parliament|bjd|bjp|congress|politics|political|cabinet|voting|campaign)\b/i.test(text)) return 'POLITICS';
+        if (/\b(community|blood\s+donation|health\s+camp|ngo|volunteer|shg|school|college|university|cleanliness|public\s+notice|awareness\s+camp)\b/i.test(text)) return 'COMMUNITY';
+        if (/\b(chandipur|temple|tourism|tourist|kuldiha|talasari|panchalingeswar|heritage|beach|festival|mahotsav)\b/i.test(text)) return 'TOURISM';
+        return 'LOCAL';
+      }
+      return 'LOCAL';
+    }
+
+    function categoryDisplayLabel(catKey) {
+      const found = NEWS_CATEGORIES.find((c) => c.key === catKey);
+      return found ? found.label : 'Local News';
+    }
+
+    function updateNewsCategoryCounts() {
+      const counts = { ALL: allNewsArticles.length, LOCAL: 0, POLITICS: 0, COMMUNITY: 0, WEATHER: 0, SPORTS: 0, TOURISM: 0 };
+      allNewsArticles.forEach((art) => {
+        const key = normalizeArticleCategoryKey(art);
+        if (Object.prototype.hasOwnProperty.call(counts, key)) {
+          counts[key] += 1;
+        } else {
+          counts.LOCAL += 1;
+        }
+      });
+      NEWS_CATEGORIES.forEach(({ key }) => {
+        const badge = document.querySelector(`#newsCategoryChips [data-count-for="${key}"]`);
+        if (badge) badge.textContent = String(counts[key] || 0);
+      });
+    }
+
+    function syncNewsCategoryChipState() {
+      document.querySelectorAll('#newsCategoryChips .chip[data-news-cat]').forEach((chip) => {
+        const isActive = chip.dataset.newsCat === selectedNewsCategory;
+        chip.classList.toggle('active', isActive);
+        chip.setAttribute('aria-selected', isActive ? 'true' : 'false');
+      });
+    }
+
+    function getArticleStableId(art, fallbackIndex) {
+      if (art && art.id) return String(art.id);
+      const titlePart = String((art && art.title) || '').trim().toLowerCase().slice(0, 48);
+      const urlPart = String((art && art.url) || '').trim().slice(0, 48);
+      return `${titlePart}|${urlPart}|${fallbackIndex}`;
+    }
+
+    function prefersReducedMotion() {
+      return typeof window !== 'undefined' &&
+        typeof window.matchMedia === 'function' &&
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    }
+
+    function createNewsCardElement(art, articleId) {
+      const catKey = normalizeArticleCategoryKey(art);
+      const catLabel = categoryDisplayLabel(catKey);
+      const href = safeExternalUrl(art.url);
+      const el = document.createElement('article');
+      el.className = 'news-item';
+      el.dataset.articleId = articleId;
+      el.dataset.category = catKey;
+      el.innerHTML = `
+        <a href="${escapeText(href)}" target="_blank" rel="noopener noreferrer">${escapeText(art.title)}</a>
+        <div class="news-meta">
+          <span class="news-cat-pill cat-${escapeText(catKey.toLowerCase())}">${escapeText(catLabel)}</span>
+          <span>• ${escapeText(art.source || 'Balasore Wire')}</span>
+          <span>• ${escapeText(art.publishedAt || '')}</span>
+        </div>
+      `;
+      return el;
+    }
+
+    let newsGridAnimGeneration = 0;
+
+    function cleanupNewsCardAnimationClasses(el) {
+      el.classList.remove('is-reordering', 'is-entering', 'is-entered');
+      el.style.transition = '';
+      el.style.transitionDelay = '';
+      el.style.transform = '';
+    }
+
+    function renderNewsFeed(animate = true) {
+      const filtered = selectedNewsCategory === 'ALL'
+        ? allNewsArticles
+        : allNewsArticles.filter((art) => normalizeArticleCategoryKey(art) === selectedNewsCategory);
+
+      const providerBadge = document.getElementById('newsProvider');
+      providerBadge.textContent = selectedNewsCategory === 'ALL'
+        ? `${currentNewsProvider} (${allNewsArticles.length})`
+        : `${currentNewsProvider} (${filtered.length}/${allNewsArticles.length})`;
+
+      const statusEl = document.getElementById('newsFilterStatus');
+      const resetBtn = document.getElementById('resetNewsFilterBtn');
+      const activeLabel = categoryDisplayLabel(selectedNewsCategory);
+      if (selectedNewsCategory === 'ALL') {
+        statusEl.textContent = `Showing all ${allNewsArticles.length} Balasore stories`;
+        resetBtn.hidden = true;
+      } else {
+        statusEl.textContent = `Showing ${filtered.length} of ${allNewsArticles.length} stories in ${activeLabel}`;
+        resetBtn.hidden = false;
+      }
+
+      const feedEl = document.getElementById('newsFeed');
+      const generation = ++newsGridAnimGeneration;
+      const shouldAnimate = animate && !prefersReducedMotion();
+
+      // Remove any stale exiting ghosts or empty placeholders from previous transitions
+      feedEl.querySelectorAll('.news-item.is-exiting, .news-empty').forEach((node) => node.remove());
+
+      const existingNodesById = new Map();
+      const firstRects = new Map();
+      const feedRect = feedEl.getBoundingClientRect();
+
+      feedEl.querySelectorAll('.news-item[data-article-id]').forEach((node) => {
+        const id = node.dataset.articleId;
+        cleanupNewsCardAnimationClasses(node);
+        existingNodesById.set(id, node);
+        if (shouldAnimate) {
+          firstRects.set(id, node.getBoundingClientRect());
+        }
+      });
+
+      if (filtered.length === 0) {
+        if (shouldAnimate) {
+          existingNodesById.forEach((node, id) => {
+            const rect = firstRects.get(id);
+            if (!rect) {
+              node.remove();
+              return;
+            }
+            node.style.top = `${rect.top - feedRect.top + feedEl.scrollTop}px`;
+            node.style.left = `${rect.left - feedRect.left + feedEl.scrollLeft}px`;
+            node.style.width = `${rect.width}px`;
+            node.style.height = `${rect.height}px`;
+            node.classList.add('is-exiting');
+            requestAnimationFrame(() => {
+              if (generation !== newsGridAnimGeneration) return;
+              node.classList.add('is-exited');
+            });
+            setTimeout(() => node.remove(), 240);
+          });
+        } else {
+          existingNodesById.forEach((node) => node.remove());
+        }
+
+        const emptyEl = document.createElement('div');
+        emptyEl.className = 'news-empty';
+        emptyEl.innerHTML = selectedNewsCategory === 'ALL'
+          ? '<p>No articles available right now.</p>'
+          : `<p>No ${escapeText(activeLabel)} stories found in the current feed.</p><button type="button" class="news-reset-btn" data-reset-news="true">View All Stories</button>`;
+        feedEl.appendChild(emptyEl);
+        return;
+      }
+
+      const nextIds = new Set();
+      const orderedEntries = filtered.map((art, idx) => {
+        const id = getArticleStableId(art, idx);
+        nextIds.add(id);
+        return { id, art };
+      });
+
+      // Detach exiting cards cleanly and animate them out in place
+      const exitingNodes = [];
+      existingNodesById.forEach((node, id) => {
+        if (!nextIds.has(id)) {
+          if (shouldAnimate) {
+            const rect = firstRects.get(id);
+            if (rect) {
+              node.style.top = `${rect.top - feedRect.top + feedEl.scrollTop}px`;
+              node.style.left = `${rect.left - feedRect.left + feedEl.scrollLeft}px`;
+              node.style.width = `${rect.width}px`;
+              node.style.height = `${rect.height}px`;
+              node.classList.add('is-exiting');
+              exitingNodes.push(node);
+            } else {
+              node.remove();
+            }
+          } else {
+            node.remove();
+          }
+        }
+      });
+
+      // Place surviving & newly entering cards into their new CSS Grid positions (LAST)
+      const persistingNodes = [];
+      const enteringNodes = [];
+      orderedEntries.forEach(({ id, art }) => {
+        const existing = existingNodesById.get(id);
+        if (existing) {
+          feedEl.appendChild(existing);
+          persistingNodes.push({ id, node: existing });
+        } else {
+          const fresh = createNewsCardElement(art, id);
+          if (shouldAnimate) {
+            fresh.classList.add('is-entering');
+          }
+          feedEl.appendChild(fresh);
+          enteringNodes.push(fresh);
+        }
+      });
+
+      if (!shouldAnimate) {
+        return;
+      }
+
+      // INVERT: calculate delta from previous grid cell to new grid cell
+      const movingNodes = [];
+      persistingNodes.forEach(({ id, node }) => {
+        const first = firstRects.get(id);
+        if (!first) return;
+        const last = node.getBoundingClientRect();
+        const dx = first.left - last.left;
+        const dy = first.top - last.top;
+        if (Math.abs(dx) > 0.5 || Math.abs(dy) > 0.5) {
+          node.style.transition = 'none';
+          node.style.transform = `translate3d(${dx}px, ${dy}px, 0)`;
+          movingNodes.push(node);
+        }
+      });
+
+      // Single reflow to commit inverted transforms before starting CSS transitions
+      if (movingNodes.length > 0 || enteringNodes.length > 0 || exitingNodes.length > 0) {
+        void feedEl.offsetHeight;
+      }
+
+      // PLAY: smoothly glide reordered grid items, stagger entering cards, fade exiting cards
+      requestAnimationFrame(() => {
+        if (generation !== newsGridAnimGeneration) return;
+
+        exitingNodes.forEach((node) => {
+          node.classList.add('is-exited');
+          const removeGhost = () => node.remove();
+          node.addEventListener('transitionend', removeGhost, { once: true });
+          setTimeout(removeGhost, 260);
+        });
+
+        movingNodes.forEach((node) => {
+          node.style.transition = '';
+          node.classList.add('is-reordering');
+          node.style.transform = 'translate3d(0, 0, 0)';
+          const finishMove = () => {
+            if (generation !== newsGridAnimGeneration) return;
+            cleanupNewsCardAnimationClasses(node);
+          };
+          node.addEventListener('transitionend', finishMove, { once: true });
+          setTimeout(finishMove, 380);
+        });
+
+        enteringNodes.forEach((node, idx) => {
+          const delayMs = Math.min(idx * 28, 180);
+          node.style.transitionDelay = `${delayMs}ms`;
+          node.classList.add('is-entered');
+          const finishEnter = () => {
+            if (generation !== newsGridAnimGeneration) return;
+            cleanupNewsCardAnimationClasses(node);
+          };
+          node.addEventListener('transitionend', finishEnter, { once: true });
+          setTimeout(finishEnter, 360 + delayMs);
+        });
+      });
+    }
+
+    function selectNewsCategory(categoryKey) {
+      const nextCat = NEWS_CATEGORIES.some((c) => c.key === categoryKey) ? categoryKey : 'ALL';
+      if (nextCat === selectedNewsCategory) return;
+      selectedNewsCategory = nextCat;
+      syncNewsCategoryChipState();
+      renderNewsFeed(true);
+    }
+
+    let currentTidesPayload = null;
+    let selectedTideWindow = '48H';
+    let showSeaRecessionLine = true;
+    let selectedTideExtremaId = null;
+    let tideChartReactRoot = null;
+
+    function getFilteredTideData(payload) {
+      const allTimeline = Array.isArray(payload && payload.timeline) ? payload.timeline : [];
+      const allExtrema = Array.isArray(payload && payload.extrema) ? payload.extrema : [];
+      if (selectedTideWindow === 'DAY_1') {
+        return {
+          timeline: allTimeline.filter((p) => p.hourOffset <= 24),
+          extrema: allExtrema.filter((e) => e.hourOffset <= 24),
+          ticks: [0, 4, 8, 12, 16, 20, 24],
+          domain: [0, 24],
+        };
+      }
+      if (selectedTideWindow === 'DAY_2') {
+        return {
+          timeline: allTimeline.filter((p) => p.hourOffset >= 24),
+          extrema: allExtrema.filter((e) => e.hourOffset >= 24),
+          ticks: [24, 28, 32, 36, 40, 44, 48],
+          domain: [24, 48],
+        };
+      }
+      return {
+        timeline: allTimeline,
+        extrema: allExtrema,
+        ticks: [0, 6, 12, 18, 24, 30, 36, 42, 48],
+        domain: [0, 48],
+      };
+    }
+
+    function formatHourOffsetTick(hourOffset, timeline) {
+      const match = timeline.find((p) => Math.abs(p.hourOffset - hourOffset) < 0.05);
+      if (hourOffset === 0) return 'Now';
+      if (match) {
+        if (hourOffset === 24 || hourOffset === 48) {
+          return `${match.dateShort} ${match.time24}`;
+        }
+        return match.time24;
+      }
+      return `+${hourOffset}h`;
+    }
+
+    function renderTideSummaryCards(payload) {
+      const grid = document.getElementById('tideSummaryGrid');
+      if (!grid || !payload) return;
+      const cur = payload.current || {};
+      const nextHigh = payload.nextHighTide;
+      const nextLow = payload.nextLowTide;
+      const cards = [
+        {
+          cls: 'high',
+          label: 'Next High Tide',
+          value: nextHigh ? `${nextHigh.time12} (${nextHigh.heightMeters.toFixed(2)}m)` : '--',
+          sub: nextHigh ? `${nextHigh.dayLabel} (${nextHigh.dateShort}) • Stay on promenade` : 'Calculating…',
+        },
+        {
+          cls: 'low',
+          label: 'Next Low Tide (Vanishing Sea)',
+          value: nextLow ? `${nextLow.time12} (${nextLow.heightMeters.toFixed(2)}m)` : '--',
+          sub: nextLow ? `${nextLow.dayLabel} (${nextLow.dateShort}) • ~${nextLow.recessionKm.toFixed(1)} km seabed` : 'Calculating…',
+        },
+        {
+          cls: 'walk',
+          label: 'Current Chandipur Status',
+          value: cur.heightMeters != null ? `${cur.heightMeters.toFixed(2)}m • ${cur.recessionKm.toFixed(1)} km` : '--',
+          sub: cur.safeWalkStatus || 'Live Bay of Bengal harmonic estimate',
+        },
+      ];
+      grid.innerHTML = cards.map((c) => `
+        <div class="tide-stat-card ${escapeText(c.cls)}">
+          <div class="tide-stat-label">${escapeText(c.label)}</div>
+          <div class="tide-stat-value">${escapeText(c.value)}</div>
+          <div class="tide-stat-sub">${escapeText(c.sub)}</div>
+        </div>
+      `).join('');
+    }
+
+    function renderTideExtremaSchedule(extrema) {
+      const container = document.getElementById('tideExtremaGrid');
+      if (!container) return;
+      if (!extrema.length) {
+        container.innerHTML = '<div class="news-empty"><p>No tide events in this window.</p></div>';
+        return;
+      }
+      container.innerHTML = extrema.map((ev) => {
+        const isHigh = ev.type === 'HIGH';
+        const isSelected = selectedTideExtremaId === ev.id;
+        return `
+          <button type="button" class="tide-event-card ${isHigh ? 'high' : 'low'}${isSelected ? ' selected' : ''}" data-tide-event-id="${escapeText(ev.id)}" aria-pressed="${isSelected ? 'true' : 'false'}">
+            <div class="tide-event-head">
+              <span class="tide-event-pill ${isHigh ? 'high' : 'low'}">${isHigh ? '▲ HIGH TIDE' : '▼ LOW TIDE'}</span>
+              <span class="tide-event-height">${ev.heightMeters.toFixed(2)}m</span>
+            </div>
+            <div class="tide-event-time">${escapeText(ev.time12)}</div>
+            <div class="tide-event-sub">${escapeText(ev.dayLabel)} (${escapeText(ev.dateShort)}) • ${ev.recessionKm.toFixed(1)} km out</div>
+          </button>
+        `;
+      }).join('');
+    }
+
+    function renderTideSvgFallback(mountEl, timeline, extrema, domain) {
+      const width = 760;
+      const height = 290;
+      const padL = 44;
+      const padR = 26;
+      const padT = 26;
+      const padB = 34;
+      const plotW = width - padL - padR;
+      const plotH = height - padT - padB;
+      const minX = domain[0];
+      const maxX = Math.max(minX + 1, domain[1]);
+      const xFor = (hr) => padL + ((hr - minX) / (maxX - minX)) * plotW;
+      const yFor = (m) => padT + (1 - Math.max(0, Math.min(5.2, m)) / 5.2) * plotH;
+
+      const pts = timeline.map((p) => `${xFor(p.hourOffset).toFixed(1)},${yFor(p.heightMeters).toFixed(1)}`).join(' ');
+      const areaPts = `${xFor(timeline[0].hourOffset).toFixed(1)},${(padT + plotH).toFixed(1)} ${pts} ${xFor(timeline[timeline.length - 1].hourOffset).toFixed(1)},${(padT + plotH).toFixed(1)}`;
+      const markers = extrema.map((ev) => {
+        const cx = xFor(ev.hourOffset).toFixed(1);
+        const cy = yFor(ev.heightMeters).toFixed(1);
+        const fill = ev.type === 'HIGH' ? '#0369a1' : '#d97706';
+        const labelY = ev.type === 'HIGH' ? Math.max(14, Number(cy) - 10) : Math.min(height - 38, Number(cy) + 16);
+        return `
+          <line x1="${cx}" y1="${padT}" x2="${cx}" y2="${padT + plotH}" stroke="${fill}" stroke-opacity="0.22" stroke-dasharray="3 3" />
+          <circle cx="${cx}" cy="${cy}" r="5" fill="${fill}" stroke="#ffffff" stroke-width="2" />
+          <text x="${cx}" y="${labelY}" text-anchor="middle" font-size="10" font-weight="700" fill="${fill}">${escapeText(ev.type === 'HIGH' ? 'H' : 'L')} ${escapeText(ev.time24)}</text>
+        `;
+      }).join('');
+
+      mountEl.innerHTML = `
+        <svg viewBox="0 0 ${width} ${height}" width="100%" height="100%" role="img" aria-label="Chandipur 48-hour tidal height timeline">
+          <defs>
+            <linearGradient id="tideFallbackGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#0284c7" stop-opacity="0.38" />
+              <stop offset="100%" stop-color="#0284c7" stop-opacity="0.04" />
+            </linearGradient>
+          </defs>
+          <polygon points="${areaPts}" fill="url(#tideFallbackGrad)" />
+          <polyline points="${pts}" fill="none" stroke="#0284c7" stroke-width="2.5" />
+          ${markers}
+        </svg>
+      `;
+    }
+
+    function renderChandipurTideTimeline() {
+      if (!currentTidesPayload) return;
+      if (window.BaleshwarWalkPlanner && typeof window.BaleshwarWalkPlanner.updateFromTides === 'function') {
+        window.BaleshwarWalkPlanner.updateFromTides(currentTidesPayload);
+      }
+      renderTideSummaryCards(currentTidesPayload);
+
+      const { timeline, extrema, ticks, domain } = getFilteredTideData(currentTidesPayload);
+      renderTideExtremaSchedule(extrema);
+
+      const modelMeta = document.getElementById('tideModelMeta');
+      if (modelMeta && currentTidesPayload.model) {
+        modelMeta.textContent = `${currentTidesPayload.model} • ${currentTidesPayload.timezone || 'IST'}`;
+      }
+
+      const mountEl = document.getElementById('chandipurTideChartMount');
+      const engineBadge = document.getElementById('tideEngineBadge');
+      if (!mountEl || !timeline.length) return;
+
+      const R = window.React;
+      const RDOM = window.ReactDOM;
+      const RC = window.Recharts;
+
+      if (R && RDOM && RC && RC.ResponsiveContainer && RC.ComposedChart && RC.Area) {
+        if (engineBadge) {
+          engineBadge.textContent = `Recharts • ${selectedTideWindow === '48H' ? '48h' : '24h'} IST`;
+        }
+        const h = R.createElement;
+
+        const CustomTideTooltip = function(props) {
+          if (!props || !props.active || !props.payload || !props.payload.length) return null;
+          const pt = props.payload[0].payload;
+          if (!pt) return null;
+          const phaseLabel =
+            pt.extremaType === 'HIGH'
+              ? '▲ High Tide Peak'
+              : pt.extremaType === 'LOW'
+              ? '▼ Low Tide Peak'
+              : pt.phase === 'RISING'
+              ? '↗ Tide Rising'
+              : pt.phase === 'RECEDING'
+              ? '↘ Tide Receding'
+              : pt.phase;
+          return h(
+            'div',
+            { className: 'tide-tooltip' },
+            h('div', { className: 'tide-tooltip-title' }, `${pt.dayLabel} (${pt.dateShort}) • ${pt.time12} IST`),
+            h('div', { className: 'tide-tooltip-row' }, h('span', null, 'Phase'), h('strong', null, phaseLabel)),
+            h('div', { className: 'tide-tooltip-row' }, h('span', null, 'Tide Height'), h('strong', null, `${pt.heightMeters.toFixed(2)} m`)),
+            h('div', { className: 'tide-tooltip-row' }, h('span', null, 'Sea Recession'), h('strong', null, `${pt.recessionKm.toFixed(2)} km`)),
+            h('div', { className: 'tide-tooltip-note' }, pt.safeWalkStatus)
+          );
+        };
+
+        const chartChildren = [
+          h(
+            'defs',
+            { key: 'defs' },
+            h(
+              'linearGradient',
+              { id: 'chandipurTideGradient', x1: '0', y1: '0', x2: '0', y2: '1' },
+              h('stop', { offset: '5%', stopColor: '#0284c7', stopOpacity: 0.42 }),
+              h('stop', { offset: '95%', stopColor: '#38bdf8', stopOpacity: 0.04 })
+            )
+          ),
+          h(RC.CartesianGrid, { key: 'grid', strokeDasharray: '3 3', stroke: '#e2e8f0', vertical: false }),
+          h(RC.XAxis, {
+            key: 'xaxis',
+            dataKey: 'hourOffset',
+            type: 'number',
+            domain,
+            ticks,
+            tickFormatter: (val) => formatHourOffsetTick(val, timeline),
+            tick: { fontSize: 11, fill: '#475569' },
+            axisLine: { stroke: '#cbd5e1' },
+            tickLine: { stroke: '#cbd5e1' },
+          }),
+          h(RC.YAxis, {
+            key: 'yaxis-height',
+            yAxisId: 'height',
+            domain: [0, 5.2],
+            tickFormatter: (v) => `${v}m`,
+            tick: { fontSize: 11, fill: '#0369a1' },
+            axisLine: false,
+            tickLine: false,
+            width: 38,
+          }),
+          showSeaRecessionLine
+            ? h(RC.YAxis, {
+                key: 'yaxis-rec',
+                yAxisId: 'recession',
+                orientation: 'right',
+                domain: [0, 5.2],
+                tickFormatter: (v) => `${v}km`,
+                tick: { fontSize: 11, fill: '#0d9488' },
+                axisLine: false,
+                tickLine: false,
+                width: 42,
+              })
+            : null,
+          h(RC.Tooltip, {
+            key: 'tooltip',
+            content: h(CustomTideTooltip),
+            cursor: { stroke: '#0284c7', strokeWidth: 1.2, strokeDasharray: '4 4' },
+          }),
+          selectedTideWindow === '48H'
+            ? h(RC.ReferenceLine, {
+                key: 'day-split',
+                x: 24,
+                yAxisId: 'height',
+                stroke: '#94a3b8',
+                strokeDasharray: '5 4',
+                label: { value: '+24h', position: 'insideTopRight', fill: '#64748b', fontSize: 10, fontWeight: 700 },
+              })
+            : null,
+          h(RC.Area, {
+            key: 'tide-area',
+            yAxisId: 'height',
+            type: 'monotone',
+            dataKey: 'heightMeters',
+            name: 'Tide Height (m)',
+            stroke: '#0284c7',
+            strokeWidth: 2.8,
+            fill: 'url(#chandipurTideGradient)',
+            activeDot: { r: 6, fill: '#0284c7', stroke: '#ffffff', strokeWidth: 2 },
+            isAnimationActive: !prefersReducedMotion(),
+            animationDuration: 450,
+          }),
+          showSeaRecessionLine
+            ? h(RC.Line, {
+                key: 'recession-line',
+                yAxisId: 'recession',
+                type: 'monotone',
+                dataKey: 'recessionKm',
+                name: 'Sea Recession (km)',
+                stroke: '#0d9488',
+                strokeWidth: 2,
+                strokeDasharray: '5 4',
+                dot: false,
+                activeDot: { r: 5, fill: '#0d9488', stroke: '#ffffff', strokeWidth: 2 },
+                isAnimationActive: !prefersReducedMotion(),
+                animationDuration: 450,
+              })
+            : null,
+        ];
+
+        const solarList = Array.isArray(currentTidesPayload.solarEvents) ? currentTidesPayload.solarEvents : [];
+        solarList
+          .filter((ev) => ev.hourOffset >= domain[0] && ev.hourOffset <= domain[1])
+          .forEach((ev, idx) => {
+            const isRise = ev.type === 'SUNRISE';
+            chartChildren.push(
+              h(RC.ReferenceLine, {
+                key: `solar-${ev.type}-${idx}`,
+                x: ev.hourOffset,
+                yAxisId: 'height',
+                stroke: isRise ? '#f59e0b' : '#ea580c',
+                strokeOpacity: 0.55,
+                strokeDasharray: '2 4',
+                label: {
+                  value: `${isRise ? '☀' : '🌇'} ${ev.time12.split(' ')[0]}`,
+                  position: 'insideBottomRight',
+                  fill: isRise ? '#b45309' : '#c2410c',
+                  fontSize: 9,
+                  fontWeight: 700,
+                },
+              })
+            );
+          });
+
+        extrema.forEach((ev) => {
+          const isHigh = ev.type === 'HIGH';
+          const isSelected = selectedTideExtremaId === ev.id;
+          const color = isHigh ? '#0369a1' : '#d97706';
+          chartChildren.push(
+            h(RC.ReferenceLine, {
+              key: `refline-${ev.id}`,
+              x: ev.hourOffset,
+              yAxisId: 'height',
+              stroke: color,
+              strokeOpacity: isSelected ? 0.7 : 0.24,
+              strokeWidth: isSelected ? 2 : 1,
+              strokeDasharray: '3 3',
+            })
+          );
+          chartChildren.push(
+            h(RC.ReferenceDot, {
+              key: `refdot-${ev.id}`,
+              x: ev.hourOffset,
+              y: ev.heightMeters,
+              yAxisId: 'height',
+              r: isSelected ? 7.5 : 5.5,
+              fill: color,
+              stroke: '#ffffff',
+              strokeWidth: 2,
+              label: {
+                value: `${isHigh ? 'H' : 'L'} ${ev.time24}`,
+                position: isHigh ? 'top' : 'bottom',
+                fill: color,
+                fontSize: 10,
+                fontWeight: 700,
+                offset: 6,
+              },
+            })
+          );
+        });
+
+        const chartTree = h(
+          RC.ResponsiveContainer,
+          { width: '100%', height: '100%' },
+          h(
+            RC.ComposedChart,
+            { data: timeline, margin: { top: 22, right: showSeaRecessionLine ? 8 : 16, left: 0, bottom: 18 } },
+            ...chartChildren.filter(Boolean)
+          )
+        );
+
+        if (typeof RDOM.createRoot === 'function') {
+          if (!tideChartReactRoot) {
+            mountEl.textContent = '';
+            tideChartReactRoot = RDOM.createRoot(mountEl);
+          }
+          tideChartReactRoot.render(chartTree);
+        } else if (typeof RDOM.render === 'function') {
+          RDOM.render(chartTree, mountEl);
+        }
+      } else {
+        if (engineBadge) engineBadge.textContent = 'SVG Fallback • 48h IST';
+        renderTideSvgFallback(mountEl, timeline, extrema, domain);
+      }
     }
 
     async function loadDashboard() {
@@ -247,46 +1991,1405 @@
       alertBox.className = alertInfo.isSevere ? 'alert-box severe' : 'alert-box';
       alertBox.textContent = `${alertInfo.title || 'Weather Status'}: ${alertInfo.advisory || ''}`;
 
+      if (window.BaleshwarWeatherDetails && typeof window.BaleshwarWeatherDetails.updateFromWeather === 'function') {
+        window.BaleshwarWeatherDetails.updateFromWeather(w);
+      }
+
+      if (data.tides) {
+        currentTidesPayload = data.tides;
+        renderChandipurTideTimeline();
+      } else {
+        try {
+          const tideRes = await fetch('/api/tides/chandipur?hours=48');
+          if (tideRes.ok) {
+            currentTidesPayload = await tideRes.json();
+            renderChandipurTideTimeline();
+          }
+        } catch (_) {}
+      }
+
       const n = data.news || {};
-      document.getElementById('newsProvider').textContent = `${n.provider || 'RSS'} (${n.count || 0})`;
-      const feedEl = document.getElementById('newsFeed');
-      feedEl.innerHTML = (n.articles || []).map((art) => `
-        <article class="news-item">
-          <a href="${escapeText(art.url || '#')}" target="_blank" rel="noopener noreferrer">${escapeText(art.title)}</a>
-          <div class="news-meta">
-            <span>${escapeText(art.category || 'Local News')}</span>
-            <span>• ${escapeText(art.source || 'Balasore Wire')}</span>
-            <span>• ${escapeText(art.publishedAt || '')}</span>
-          </div>
-        </article>
-      `).join('') || '<p>No articles available right now.</p>';
+      currentNewsProvider = n.provider || 'RSS';
+      allNewsArticles = Array.isArray(n.articles) ? n.articles : [];
+      updateNewsCategoryCounts();
+      syncNewsCategoryChipState();
+      renderNewsFeed();
     }
 
-    async function loadLocations(category = 'ALL') {
-      const res = await fetch(`/api/tourism/locations?category=${encodeURIComponent(category)}`);
-      const data = await res.json();
-      document.getElementById('locationCount').textContent = `${data.count || 0} Places`;
-      document.getElementById('locationsGrid').innerHTML = (data.locations || []).map((loc) => `
-        <div class="loc-card">
-          <span class="badge">${escapeText(loc.category)}</span>
-          <h3>${escapeText(loc.name)}</h3>
-          <p>${escapeText(loc.shortDescription)}</p>
-          <div class="coords">${Number(loc.latitude).toFixed(4)}° N, ${Number(loc.longitude).toFixed(4)}° E • ★ ${escapeText(loc.rating)}</div>
+    const TOURISM_CATEGORY_META = {
+      BEACH: { label: 'Beach', color: '#0284c7', softBg: '#e0f2fe', textColor: '#0369a1' },
+      TEMPLE: { label: 'Temple', color: '#d97706', softBg: '#fef3c7', textColor: '#b45309' },
+      NATURE: { label: 'Nature', color: '#15803d', softBg: '#dcfce7', textColor: '#15803d' },
+      HERITAGE: { label: 'Heritage', color: '#7c3aed', softBg: '#f3e8ff', textColor: '#6d28d9' },
+      CULTURE: { label: 'Culture', color: '#db2777', softBg: '#fce7f3', textColor: '#be185d' },
+      ECO_TOURISM: { label: 'Eco-Tourism', color: '#0d9488', softBg: '#ccfbf1', textColor: '#0f766e' },
+    };
+
+    const BALASORE_TOWN_CENTER = { lat: 21.4934, lon: 86.9135 };
+    let selectedLocationCategory = 'ALL';
+    let selectedMaxDistanceKm = 'ALL';
+    let currentLocationQuery = '';
+    let currentLocations = [];
+    let selectedLocationId = null;
+    let locationSearchTimer = null;
+    let leafletMap = null;
+    let leafletMarkerLayer = null;
+    let leafletCivicLayer = null;
+    let leafletRadiusCircle = null;
+    let leafletCenterMarker = null;
+    let leafletMarkersById = new Map();
+    let leafletCivicMarkersById = new Map();
+
+    // Google Maps JavaScript SDK primary Tourism Map state
+    let googleMapsReady = false;
+    let googleMapsLoadAttempted = false;
+    let googleMap = null;
+    let googleInfoWindow = null;
+    let googleRadiusCircle = null;
+    let googleCenterMarker = null;
+    let googleMarkersById = new Map();
+    let googleCivicMarkersById = new Map();
+    let googleHeritageCircles = [];
+    let leafletHeritageCircles = [];
+
+    // Heritage 500-meter Geofencing state
+    const HERITAGE_GEOFENCE_RADIUS_METERS = 500;
+    const HERITAGE_EXIT_HYSTERESIS_METERS = 650;
+    let heritageGeofenceEnabled = false;
+    let heritageWatchId = null;
+    let triggeredHeritageIds = new Set();
+    let notifiedHeritageCooldown = new Map();
+
+    // Civic Eye Pin Layer state on Tourism Map
+    let showCivicEyeLayer = true;
+    let selectedCivicMapStatus = 'ALL';
+    let currentCivicReports = [];
+    let selectedCivicPinId = null;
+
+    const CIVIC_PIN_META = {
+      PENDING: {
+        key: 'PENDING',
+        label: 'Pending',
+        color: '#d97706',
+        ringColor: '#fef3c7',
+        softBg: '#fef3c7',
+        textColor: '#b45309',
+      },
+      IN_PROGRESS: {
+        key: 'IN_PROGRESS',
+        label: 'In Progress',
+        color: '#0284c7',
+        ringColor: '#e0f2fe',
+        softBg: '#e0f2fe',
+        textColor: '#0369a1',
+      },
+      RESOLVED: {
+        key: 'RESOLVED',
+        label: 'Resolved',
+        color: '#15803d',
+        ringColor: '#dcfce7',
+        softBg: '#dcfce7',
+        textColor: '#15803d',
+      },
+    };
+
+    function normalizeCivicPinStatus(rawStatus) {
+      const s = String(rawStatus || '').trim().toUpperCase();
+      if (s === 'RESOLVED' || s === 'FIXED' || s === 'CLOSED' || s === 'COMPLETED') return 'RESOLVED';
+      if (s === 'IN_PROGRESS' || s === 'ASSIGNED' || s === 'WORKING') return 'IN_PROGRESS';
+      return 'PENDING';
+    }
+
+    function getCivicPinMeta(rawStatus) {
+      return CIVIC_PIN_META[normalizeCivicPinStatus(rawStatus)] || CIVIC_PIN_META.PENDING;
+    }
+
+    function computeDistanceFromBalasoreKm(lat, lon) {
+      const toRad = (d) => (d * Math.PI) / 180;
+      const dLat = toRad(Number(lat) - BALASORE_TOWN_CENTER.lat);
+      const dLon = toRad(Number(lon) - BALASORE_TOWN_CENTER.lon);
+      const a =
+        Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+        Math.cos(toRad(BALASORE_TOWN_CENTER.lat)) *
+          Math.cos(toRad(Number(lat))) *
+          Math.sin(dLon / 2) *
+          Math.sin(dLon / 2);
+      return 6371 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    }
+
+    function getVisibleCivicPins() {
+      if (!showCivicEyeLayer) return [];
+      const q = String(currentLocationQuery || '').trim().toLowerCase();
+      return currentCivicReports.filter((rep) => {
+        if (!Number.isFinite(Number(rep.latitude)) || !Number.isFinite(Number(rep.longitude))) return false;
+        const normStatus = normalizeCivicPinStatus(rep.status);
+        if (selectedCivicMapStatus !== 'ALL' && normStatus !== selectedCivicMapStatus) return false;
+        if (selectedMaxDistanceKm !== 'ALL') {
+          const dist = computeDistanceFromBalasoreKm(rep.latitude, rep.longitude);
+          if (dist > Number(selectedMaxDistanceKm)) return false;
+        }
+        if (q) {
+          const hay = `${rep.title || ''} ${rep.category || ''} ${rep.ward || ''} ${rep.address || ''} ${rep.description || ''}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+    }
+
+    function buildCivicPinSvgHtml(status, isSelected = false) {
+      const norm = normalizeCivicPinStatus(status);
+      const size = isSelected ? 34 : 28;
+      const strokeW = isSelected ? 2.4 : 1.8;
+      if (norm === 'RESOLVED') {
+        return `
+          <svg viewBox="0 0 32 36" width="${size}" height="${Math.round(size * 1.12)}" aria-hidden="true">
+            <path d="M16 2 L28 6.8 V15.4 C28 22.8 22.8 28.4 16 33.5 C9.2 28.4 4 22.8 4 15.4 V6.8 Z"
+              fill="#15803d" stroke="#ffffff" stroke-width="${strokeW}" stroke-linejoin="round" />
+            <path d="M10.4 16.5 L14.4 20.6 L22.2 12.2" fill="none" stroke="#ffffff" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+        `;
+      }
+      if (norm === 'IN_PROGRESS') {
+        return `
+          <svg viewBox="0 0 32 36" width="${size}" height="${Math.round(size * 1.12)}" aria-hidden="true">
+            <path d="M16 2 L28 9 V22 L16 33.5 L4 22 V9 Z"
+              fill="#0284c7" stroke="#ffffff" stroke-width="${strokeW}" stroke-linejoin="round" />
+            <circle cx="16" cy="15.5" r="5.5" fill="none" stroke="#ffffff" stroke-width="2.4" stroke-dasharray="4.5 2.4" />
+            <circle cx="16" cy="15.5" r="2.1" fill="#ffffff" />
+          </svg>
+        `;
+      }
+      // PENDING / REPORTED: distinct amber alert diamond with exclamation glyph
+      return `
+        <svg viewBox="0 0 32 36" width="${size}" height="${Math.round(size * 1.12)}" aria-hidden="true">
+          <path d="M16 2 L29 15 L16 33.5 L3 15 Z"
+            fill="#d97706" stroke="#ffffff" stroke-width="${strokeW}" stroke-linejoin="round" />
+          <rect x="14.5" y="9" width="3" height="8.5" rx="1.4" fill="#ffffff" />
+          <circle cx="16" cy="21" r="1.8" fill="#ffffff" />
+        </svg>
+      `;
+    }
+
+    function buildCivicLeafletPopupHtml(rep) {
+      const meta = getCivicPinMeta(rep.status);
+      const mapsUrl = safeExternalUrl(
+        `https://www.openstreetmap.org/?mlat=${encodeURIComponent(rep.latitude)}&mlon=${encodeURIComponent(rep.longitude)}#map=15/${encodeURIComponent(rep.latitude)}/${encodeURIComponent(rep.longitude)}`
+      );
+      return `
+        <div style="min-width:215px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;">
+          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+            <span style="display:inline-block;font-size:11px;font-weight:800;padding:2px 8px;border-radius:999px;background:${escapeText(meta.softBg)};color:${escapeText(meta.textColor)};">Civic Eye • ${escapeText(meta.label)}</span>
+            <span style="display:inline-block;font-size:10px;font-weight:700;padding:2px 7px;border-radius:999px;background:#f1f5f9;color:#334155;">${escapeText(rep.category || 'CIVIC')}</span>
+          </div>
+          <div style="font-weight:800;font-size:13.5px;margin-top:6px;color:#0f172a;">${escapeText(rep.title)}</div>
+          <p style="font-size:12px;color:#475569;margin:5px 0;">${escapeText(rep.description || '')}</p>
+          <div style="font-size:11px;color:#334155;"><strong>Ward:</strong> ${escapeText(rep.ward || 'Balasore')} • <strong>▲ ${Number(rep.upvotes || 0)}</strong> upvotes</div>
+          <div style="font-size:11px;color:#334155;"><strong>Location:</strong> ${escapeText(rep.address || 'Balasore, Odisha')} (${Number(rep.latitude).toFixed(4)}° N, ${Number(rep.longitude).toFixed(4)}° E)</div>
+          <div style="margin-top:7px;display:flex;justify-content:space-between;align-items:center;gap:8px;">
+            <a href="#civicEyeSection" style="color:#0369a1;font-weight:700;font-size:11px;text-decoration:none;">View in Civic Eye ↓</a>
+            <a href="${escapeText(mapsUrl)}" target="_blank" rel="noopener noreferrer" style="color:#0284c7;font-weight:700;font-size:11px;text-decoration:none;">OpenStreetMap ↗</a>
+          </div>
         </div>
-      `).join('');
+      `;
+    }
+
+    function updateCivicLayerControls() {
+      const counts = { ALL: 0, PENDING: 0, IN_PROGRESS: 0, RESOLVED: 0 };
+      currentCivicReports.forEach((rep) => {
+        if (!Number.isFinite(Number(rep.latitude)) || !Number.isFinite(Number(rep.longitude))) return;
+        counts.ALL += 1;
+        const k = normalizeCivicPinStatus(rep.status);
+        counts[k] = (counts[k] || 0) + 1;
+      });
+
+      const badge = document.getElementById('civicLayerCountBadge');
+      if (badge) badge.textContent = String(counts.ALL);
+
+      document.querySelectorAll('#civicMapStatusFilters [data-civic-status-count]').forEach((el) => {
+        const key = el.dataset.civicStatusCount;
+        if (Object.prototype.hasOwnProperty.call(counts, key)) {
+          el.textContent = String(counts[key]);
+        }
+      });
+
+      const toggleBtn = document.getElementById('toggleCivicLayerBtn');
+      if (toggleBtn) {
+        toggleBtn.classList.toggle('active', showCivicEyeLayer);
+        toggleBtn.setAttribute('aria-pressed', showCivicEyeLayer ? 'true' : 'false');
+      }
+
+      const filtersWrap = document.getElementById('civicMapStatusFilters');
+      if (filtersWrap) {
+        filtersWrap.classList.toggle('layer-disabled', !showCivicEyeLayer);
+        filtersWrap.querySelectorAll('button[data-civic-map-status]').forEach((btn) => {
+          const active = btn.dataset.civicMapStatus === selectedCivicMapStatus;
+          btn.classList.toggle('active', active);
+          btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+          btn.disabled = !showCivicEyeLayer;
+        });
+      }
+    }
+
+    function renderSvgCivicCallout(rep) {
+      const el = document.getElementById('svgCivicCallout');
+      if (!el) return;
+      if (!rep || !showCivicEyeLayer) {
+        el.hidden = true;
+        el.textContent = '';
+        return;
+      }
+      const meta = getCivicPinMeta(rep.status);
+      el.hidden = false;
+      el.innerHTML = `
+        <div class="svg-civic-callout-inner">
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <span class="civic-status-pill ${escapeText(rep.status || 'REPORTED')}">${escapeText(meta.label)}</span>
+            <strong>${escapeText(rep.title)}</strong>
+            <span style="font-size:0.74rem;color:#64748b;">${escapeText(rep.ward || '')} • ▲ ${Number(rep.upvotes || 0)}</span>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;">
+            <a href="#civicEyeSection" style="font-size:0.76rem;font-weight:700;color:#0284c7;text-decoration:none;">Open Civic Eye ↓</a>
+            <button type="button" class="secondary-action-btn" id="closeSvgCivicCalloutBtn" style="padding:3px 8px;font-size:0.72rem;">&times;</button>
+          </div>
+        </div>
+      `;
+      const closeBtn = document.getElementById('closeSvgCivicCalloutBtn');
+      if (closeBtn) {
+        closeBtn.addEventListener('click', () => {
+          selectedCivicPinId = null;
+          el.hidden = true;
+        });
+      }
+    }
+
+    function focusCivicReportOnMap(reportId) {
+      const rep = currentCivicReports.find((r) => r.id === reportId);
+      if (!rep) return;
+      showCivicEyeLayer = true;
+      selectedCivicMapStatus = 'ALL';
+      selectedCivicPinId = rep.id;
+      updateCivicLayerControls();
+      renderTourismMap(currentLocations, false);
+
+      const mapSection = document.getElementById('tourismExplorerSection');
+      if (mapSection && typeof mapSection.scrollIntoView === 'function') {
+        mapSection.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'start' });
+      }
+
+      if (googleMapsReady && googleMap && googleCivicMarkersById.has(rep.id)) {
+        const gMarker = googleCivicMarkersById.get(rep.id);
+        googleMap.panTo({ lat: Number(rep.latitude), lng: Number(rep.longitude) });
+        googleMap.setZoom(Math.max(googleMap.getZoom() || 11, 14));
+        if (googleInfoWindow) {
+          googleInfoWindow.setContent(buildCivicLeafletPopupHtml(rep));
+          googleInfoWindow.open({ anchor: gMarker, map: googleMap });
+        }
+      } else if (leafletMap && leafletCivicMarkersById.has(rep.id)) {
+        const marker = leafletCivicMarkersById.get(rep.id);
+        leafletMap.setView([rep.latitude, rep.longitude], Math.max(leafletMap.getZoom(), 14), {
+          animate: !prefersReducedMotion(),
+        });
+        marker.openPopup();
+      } else {
+        renderSvgCivicCallout(rep);
+      }
+    }
+
+    async function loadCivicPinsForMap() {
+      try {
+        const res = await fetch('/api/civic/reports?category=ALL&status=ALL&limit=100');
+        if (!res.ok) return;
+        const data = await res.json();
+        if (Array.isArray(data.reports)) {
+          currentCivicReports = data.reports;
+          updateCivicLayerControls();
+          renderTourismMap(currentLocations, false);
+        }
+      } catch (_) {}
+    }
+
+    function getTourismCategoryMeta(cat) {
+      return TOURISM_CATEGORY_META[String(cat || '').toUpperCase()] || {
+        label: String(cat || 'Spot'),
+        color: '#0284c7',
+        softBg: '#e0f2fe',
+        textColor: '#0369a1',
+      };
+    }
+
+    function updateLocationCategoryCounts(counts) {
+      if (!counts || typeof counts !== 'object') return;
+      document.querySelectorAll('#categoryChips [data-loc-count]').forEach((el) => {
+        const key = el.dataset.locCount;
+        if (Object.prototype.hasOwnProperty.call(counts, key)) {
+          el.textContent = String(counts[key]);
+        }
+      });
+    }
+
+    function syncLocationSelectionHighlight() {
+      document.querySelectorAll('#locationsGrid .loc-card[data-loc-id]').forEach((card) => {
+        const active = card.dataset.locId === selectedLocationId;
+        card.classList.toggle('selected', active);
+        card.setAttribute('aria-pressed', active ? 'true' : 'false');
+      });
+    }
+
+    function focusLocationOnMap(locId, scrollCard = false) {
+      selectedLocationId = locId;
+      syncLocationSelectionHighlight();
+
+      const loc = currentLocations.find((item) => item.id === locId);
+      if (!loc) return;
+
+      if (googleMapsReady && googleMap && googleMarkersById.has(locId)) {
+        const gMarker = googleMarkersById.get(locId);
+        googleMap.panTo({ lat: Number(loc.latitude), lng: Number(loc.longitude) });
+        googleMap.setZoom(Math.max(googleMap.getZoom() || 10, 13));
+        if (googleInfoWindow) {
+          googleInfoWindow.setContent(buildLeafletPopupHtml(loc));
+          googleInfoWindow.open({ anchor: gMarker, map: googleMap });
+        }
+      } else if (leafletMap && leafletMarkersById.has(locId)) {
+        const marker = leafletMarkersById.get(locId);
+        leafletMap.setView([loc.latitude, loc.longitude], Math.max(leafletMap.getZoom(), 12), {
+          animate: !prefersReducedMotion(),
+        });
+        marker.openPopup();
+      } else {
+        renderTourismSvgFallbackMap(currentLocations);
+      }
+
+      if (scrollCard) {
+        const card = document.querySelector(`#locationsGrid .loc-card[data-loc-id="${CSS.escape(locId)}"]`);
+        if (card && typeof card.scrollIntoView === 'function') {
+          card.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'nearest' });
+        }
+      }
+    }
+
+    function handleMapCoordinatePick(lat, lon) {
+      const panel = document.getElementById('addLocationPanel');
+      if (!panel || panel.hidden) return;
+      const latInput = document.getElementById('locLatInput');
+      const lonInput = document.getElementById('locLonInput');
+      const statusEl = document.getElementById('addLocationStatus');
+      if (latInput) latInput.value = Number(lat).toFixed(4);
+      if (lonInput) lonInput.value = Number(lon).toFixed(4);
+      if (statusEl) {
+        statusEl.className = 'form-status success';
+        statusEl.textContent = `Coordinates picked from map: ${Number(lat).toFixed(4)}° N, ${Number(lon).toFixed(4)}° E`;
+      }
+    }
+
+    function buildTourismPinDataUri(colorHex, isSelected = false) {
+      const scale = isSelected ? 1.15 : 1;
+      const w = Math.round(30 * scale);
+      const h = Math.round(38 * scale);
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 40" width="${w}" height="${h}"><path d="M16 2 C8.8 2 3 7.8 3 15 C3 24.4 16 38 16 38 C16 38 29 24.4 29 15 C29 7.8 23.2 2 16 2 Z" fill="${colorHex}" stroke="#ffffff" stroke-width="${isSelected ? 2.6 : 2}"/><circle cx="16" cy="14.5" r="5.5" fill="#ffffff"/></svg>`;
+      return `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(svg)}`;
+    }
+
+    function buildCivicPinDataUri(status, isSelected = false) {
+      const rawSvg = buildCivicPinSvgHtml(status, isSelected).trim().replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" ');
+      return `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(rawSvg)}`;
+    }
+
+    function buildLeafletPopupHtml(loc) {
+      const meta = getTourismCategoryMeta(loc.category);
+      const gmapsUrl = safeExternalUrl(
+        `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${loc.latitude},${loc.longitude}`)}`
+      );
+      const description = loc.shortDescription || loc.description || 'Popular tourist destination in Balasore, Odisha.';
+      const timings = loc.timings || 'Open Daily (06:00 AM - 06:00 PM)';
+      const entryFee = loc.entryFee || 'Free Entry';
+      return `
+        <div class="tourism-marker-infowindow" style="min-width:225px;max-width:290px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;">
+          <span style="display:inline-block;font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;background:${escapeText(meta.softBg)};color:${escapeText(meta.textColor)};">${escapeText(meta.label)}</span>
+          <div style="font-weight:800;font-size:14.5px;margin-top:5px;color:#0f172a;">${escapeText(loc.name)}</div>
+          ${loc.odiaName ? `<div style="font-size:12px;color:#0369a1;font-weight:600;margin-top:2px;">${escapeText(loc.odiaName)}</div>` : ''}
+          <p style="font-size:12px;line-height:1.45;color:#475569;margin:6px 0 8px;">${escapeText(description)}</p>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:7px;">
+            <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:5px 7px;">
+              <div style="font-size:10px;font-weight:700;color:#64748b;text-transform:uppercase;">Entry Fee</div>
+              <div style="font-size:11.5px;font-weight:800;color:#0f766e;">${escapeText(entryFee)}</div>
+            </div>
+            <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:5px 7px;">
+              <div style="font-size:10px;font-weight:700;color:#64748b;text-transform:uppercase;">Timings</div>
+              <div style="font-size:11.5px;font-weight:700;color:#0f172a;">${escapeText(timings)}</div>
+            </div>
+          </div>
+          <div style="font-size:11px;color:#64748b;"><strong>Coords:</strong> ${Number(loc.latitude).toFixed(4)}° N, ${Number(loc.longitude).toFixed(4)}° E</div>
+          <div style="margin-top:6px;"><a href="${escapeText(gmapsUrl)}" target="_blank" rel="noopener noreferrer" style="color:#0284c7;font-weight:700;font-size:11.5px;text-decoration:none;">Open in Google Maps ↗</a></div>
+        </div>
+      `;
+    }
+
+    async function loadGoogleMapsSdkIfConfigured() {
+      if (googleMapsLoadAttempted) return;
+      googleMapsLoadAttempted = true;
+      try {
+        const res = await fetch('/api/config/maps');
+        if (!res.ok) return;
+        const cfg = await res.json();
+        if (!cfg || !cfg.googleMapsEnabled || !cfg.apiKey) return;
+        if (window.google && window.google.maps && typeof window.google.maps.Map === 'function') {
+          googleMapsReady = true;
+          renderTourismMap(currentLocations, true);
+          return;
+        }
+        window.__onBaleshwarGoogleMapsReady = () => {
+          googleMapsReady = Boolean(window.google && window.google.maps && typeof window.google.maps.Map === 'function');
+          if (googleMapsReady && leafletMap) {
+            try {
+              leafletMap.remove();
+            } catch (_) {}
+            leafletMap = null;
+          }
+          renderTourismMap(currentLocations, true);
+        };
+        const script = document.createElement('script');
+        script.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(cfg.apiKey)}&callback=__onBaleshwarGoogleMapsReady`;
+        script.async = true;
+        script.defer = true;
+        script.onerror = () => {
+          googleMapsReady = false;
+        };
+        document.head.appendChild(script);
+      } catch (_) {}
+    }
+
+    function renderGoogleTourismMap(locations, fitBounds = true) {
+      const mapEl = document.getElementById('tourismMap');
+      const metaEl = document.getElementById('tourismMapEngineMeta');
+      if (!mapEl || !window.google || !window.google.maps) return;
+
+      const civicPins = getVisibleCivicPins();
+      if (metaEl) {
+        metaEl.textContent = showCivicEyeLayer
+          ? `Google Maps SDK (${locations.length} Tourism, ${civicPins.length} Civic Eye)`
+          : `Google Maps SDK • Balasore (${locations.length} Locations)`;
+      }
+
+      if (!googleMap) {
+        mapEl.textContent = '';
+        googleMap = new window.google.maps.Map(mapEl, {
+          center: { lat: BALASORE_TOWN_CENTER.lat, lng: BALASORE_TOWN_CENTER.lon },
+          zoom: 11,
+          mapTypeControl: true,
+          streetViewControl: false,
+          fullscreenControl: true,
+        });
+        googleInfoWindow = new window.google.maps.InfoWindow();
+        googleMap.addListener('click', (ev) => {
+          if (ev && ev.latLng) {
+            handleMapCoordinatePick(ev.latLng.lat(), ev.latLng.lng());
+          }
+        });
+      }
+
+      googleMarkersById.forEach((m) => m.setMap(null));
+      googleMarkersById.clear();
+      googleCivicMarkersById.forEach((m) => m.setMap(null));
+      googleCivicMarkersById.clear();
+      googleHeritageCircles.forEach((c) => c.setMap(null));
+      googleHeritageCircles = [];
+      if (googleRadiusCircle) {
+        googleRadiusCircle.setMap(null);
+        googleRadiusCircle = null;
+      }
+      if (googleCenterMarker) {
+        googleCenterMarker.setMap(null);
+        googleCenterMarker = null;
+      }
+
+      if (selectedMaxDistanceKm !== 'ALL') {
+        googleRadiusCircle = new window.google.maps.Circle({
+          map: googleMap,
+          center: { lat: BALASORE_TOWN_CENTER.lat, lng: BALASORE_TOWN_CENTER.lon },
+          radius: Number(selectedMaxDistanceKm) * 1000,
+          strokeColor: '#0284c7',
+          strokeOpacity: 0.9,
+          strokeWeight: 2,
+          fillColor: '#38bdf8',
+          fillOpacity: 0.12,
+        });
+        googleCenterMarker = new window.google.maps.Marker({
+          map: googleMap,
+          position: { lat: BALASORE_TOWN_CENTER.lat, lng: BALASORE_TOWN_CENTER.lon },
+          title: 'Balasore Town Center',
+          icon: {
+            path: window.google.maps.SymbolPath.CIRCLE,
+            scale: 6,
+            fillColor: '#0f172a',
+            fillOpacity: 1,
+            strokeColor: '#ffffff',
+            strokeWeight: 2,
+          },
+        });
+      }
+
+      const bounds = new window.google.maps.LatLngBounds();
+      let pointCount = 0;
+
+      locations.forEach((loc) => {
+        const meta = getTourismCategoryMeta(loc.category);
+        const isSel = loc.id === selectedLocationId;
+        const pos = { lat: Number(loc.latitude), lng: Number(loc.longitude) };
+        const marker = new window.google.maps.Marker({
+          map: googleMap,
+          position: pos,
+          title: `${loc.name} (${loc.entryFee || 'Free Entry'} • ${loc.timings || 'Open Daily'})`,
+          icon: {
+            url: buildTourismPinDataUri(meta.color, isSel),
+            scaledSize: new window.google.maps.Size(isSel ? 34 : 30, isSel ? 43 : 38),
+          },
+          zIndex: isSel ? 200 : 100,
+        });
+        marker.addListener('click', () => {
+          selectedLocationId = loc.id;
+          syncLocationSelectionHighlight();
+          googleInfoWindow.setContent(buildLeafletPopupHtml(loc));
+          googleInfoWindow.open({ anchor: marker, map: googleMap });
+          const card = document.querySelector(`#locationsGrid .loc-card[data-loc-id="${CSS.escape(loc.id)}"]`);
+          if (card && typeof card.scrollIntoView === 'function') {
+            card.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'nearest' });
+          }
+        });
+        googleMarkersById.set(loc.id, marker);
+        if (heritageGeofenceEnabled && isHeritageLocationRecord(loc)) {
+          const isInside = triggeredHeritageIds.has(loc.id);
+          const hCircle = new window.google.maps.Circle({
+            map: googleMap,
+            center: pos,
+            radius: HERITAGE_GEOFENCE_RADIUS_METERS,
+            strokeColor: isInside ? '#059669' : '#4f46e5',
+            strokeOpacity: 0.9,
+            strokeWeight: isInside ? 2.8 : 2,
+            fillColor: isInside ? '#10b981' : '#6366f1',
+            fillOpacity: isInside ? 0.24 : 0.14,
+          });
+          googleHeritageCircles.push(hCircle);
+        }
+        bounds.extend(pos);
+        pointCount += 1;
+      });
+
+      if (showCivicEyeLayer) {
+        civicPins.forEach((rep) => {
+          const isSel = rep.id === selectedCivicPinId;
+          const pos = { lat: Number(rep.latitude), lng: Number(rep.longitude) };
+          const cMarker = new window.google.maps.Marker({
+            map: googleMap,
+            position: pos,
+            title: `[Civic Eye] ${rep.title}`,
+            icon: {
+              url: buildCivicPinDataUri(rep.status, isSel),
+              scaledSize: new window.google.maps.Size(isSel ? 34 : 28, isSel ? 38 : 32),
+            },
+            zIndex: isSel ? 180 : 80,
+          });
+          cMarker.addListener('click', () => {
+            selectedCivicPinId = rep.id;
+            googleInfoWindow.setContent(buildCivicLeafletPopupHtml(rep));
+            googleInfoWindow.open({ anchor: cMarker, map: googleMap });
+          });
+          googleCivicMarkersById.set(rep.id, cMarker);
+          bounds.extend(pos);
+          pointCount += 1;
+        });
+      }
+
+      if (fitBounds) {
+        if (googleRadiusCircle) {
+          googleMap.fitBounds(googleRadiusCircle.getBounds());
+        } else if (pointCount === 1) {
+          googleMap.setCenter(bounds.getCenter());
+          googleMap.setZoom(13);
+        } else if (pointCount > 1) {
+          googleMap.fitBounds(bounds, 36);
+        }
+      }
+    }
+
+    function renderTourismSvgFallbackMap(locations) {
+      const mapEl = document.getElementById('tourismMap');
+      const metaEl = document.getElementById('tourismMapEngineMeta');
+      if (!mapEl) return;
+      const civicPins = getVisibleCivicPins();
+      if (metaEl) {
+        metaEl.textContent = showCivicEyeLayer
+          ? `Coordinate Map • Balasore (${locations.length} Tourism, ${civicPins.length} Civic Eye)`
+          : 'Coordinate Map • Balasore District (SVG)';
+      }
+
+      const width = 640;
+      const height = 410;
+      const pad = 42;
+      let minLat = 21.32;
+      let maxLat = 21.74;
+      let minLon = 86.52;
+      let maxLon = 87.56;
+      locations.forEach((loc) => {
+        if (loc.latitude < minLat) minLat = loc.latitude - 0.04;
+        if (loc.latitude > maxLat) maxLat = loc.latitude + 0.04;
+        if (loc.longitude < minLon) minLon = loc.longitude - 0.05;
+        if (loc.longitude > maxLon) maxLon = loc.longitude + 0.05;
+      });
+      civicPins.forEach((rep) => {
+        if (rep.latitude < minLat) minLat = rep.latitude - 0.03;
+        if (rep.latitude > maxLat) maxLat = rep.latitude + 0.03;
+        if (rep.longitude < minLon) minLon = rep.longitude - 0.04;
+        if (rep.longitude > maxLon) maxLon = rep.longitude + 0.04;
+      });
+      const xFor = (lon) => pad + ((lon - minLon) / Math.max(0.05, maxLon - minLon)) * (width - pad * 2);
+      const yFor = (lat) => height - pad - ((lat - minLat) / Math.max(0.05, maxLat - minLat)) * (height - pad * 2);
+
+      const pinsSvg = locations.map((loc) => {
+        const cx = xFor(loc.longitude).toFixed(1);
+        const cy = yFor(loc.latitude).toFixed(1);
+        const meta = getTourismCategoryMeta(loc.category);
+        const isSelected = loc.id === selectedLocationId;
+        const r = isSelected ? 10 : 7;
+        return `
+          <g class="svg-map-pin" data-pin-id="${escapeText(loc.id)}" style="cursor:pointer;">
+            ${isSelected ? `<circle cx="${cx}" cy="${cy}" r="16" fill="${meta.color}" fill-opacity="0.22" />` : ''}
+            <circle cx="${cx}" cy="${cy}" r="${r}" fill="${meta.color}" stroke="#ffffff" stroke-width="2.5" />
+            <text x="${cx}" y="${(Number(cy) - 12).toFixed(1)}" text-anchor="middle" font-size="11" font-weight="700" fill="#0f172a">${escapeText(loc.name.split('(')[0].trim().slice(0, 22))}</text>
+          </g>
+        `;
+      }).join('');
+
+      const civicPinsSvg = civicPins.map((rep) => {
+        const cx = xFor(rep.longitude);
+        const cy = yFor(rep.latitude);
+        const norm = normalizeCivicPinStatus(rep.status);
+        const isSel = rep.id === selectedCivicPinId;
+        const scale = isSel ? 1.2 : 1;
+        let shapeSvg = '';
+        if (norm === 'RESOLVED') {
+          shapeSvg = `
+            <path d="M0,-12 L10,-7.5 V0.5 C10,6.5 5.5,11 0,14 C-5.5,11 -10,6.5 -10,0.5 V-7.5 Z" fill="#15803d" stroke="#ffffff" stroke-width="2" />
+            <path d="M-4.2,0.4 L-1.1,3.5 L4.8,-2.8" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
+          `;
+        } else if (norm === 'IN_PROGRESS') {
+          shapeSvg = `
+            <path d="M0,-12 L10,-6 V5 L0,14 L-10,5 V-6 Z" fill="#0284c7" stroke="#ffffff" stroke-width="2" />
+            <circle cx="0" cy="-0.5" r="4.3" fill="none" stroke="#ffffff" stroke-width="2" stroke-dasharray="3.5 2" />
+            <circle cx="0" cy="-0.5" r="1.5" fill="#ffffff" />
+          `;
+        } else {
+          shapeSvg = `
+            <path d="M0,-12 L11,-1 L0,14 L-11,-1 Z" fill="#d97706" stroke="#ffffff" stroke-width="2" />
+            <rect x="-1.2" y="-6.2" width="2.4" height="6.2" rx="1" fill="#ffffff" />
+            <circle cx="0" cy="2.8" r="1.4" fill="#ffffff" />
+          `;
+        }
+        return `
+          <g class="svg-civic-pin" data-civic-pin-id="${escapeText(rep.id)}" transform="translate(${cx.toFixed(1)},${cy.toFixed(1)}) scale(${scale})" style="cursor:pointer;">
+            <title>${escapeText(rep.title)} (${escapeText(getCivicPinMeta(rep.status).label)})</title>
+            ${shapeSvg}
+          </g>
+        `;
+      }).join('');
+
+      const cxTown = xFor(BALASORE_TOWN_CENTER.lon);
+      const cyTown = yFor(BALASORE_TOWN_CENTER.lat);
+      let radiusOverlaySvg = `
+        <g>
+          <circle cx="${cxTown.toFixed(1)}" cy="${cyTown.toFixed(1)}" r="4.5" fill="#0f172a" stroke="#ffffff" stroke-width="1.8" />
+          <text x="${(cxTown + 7).toFixed(1)}" y="${(cyTown + 3).toFixed(1)}" font-size="9.5" font-weight="700" fill="#334155">Balasore Center</text>
+        </g>
+      `;
+      if (selectedMaxDistanceKm !== 'ALL') {
+        const km = Number(selectedMaxDistanceKm);
+        const degLat = km / 111.0;
+        const degLon = km / (111.0 * Math.cos((BALASORE_TOWN_CENTER.lat * Math.PI) / 180));
+        const rx = Math.abs(xFor(BALASORE_TOWN_CENTER.lon + degLon) - cxTown);
+        const ry = Math.abs(yFor(BALASORE_TOWN_CENTER.lat + degLat) - cyTown);
+        radiusOverlaySvg = `
+          <ellipse cx="${cxTown.toFixed(1)}" cy="${cyTown.toFixed(1)}" rx="${rx.toFixed(1)}" ry="${ry.toFixed(1)}" fill="#0284c7" fill-opacity="0.10" stroke="#0284c7" stroke-width="1.6" stroke-dasharray="5 4" />
+          ${radiusOverlaySvg}
+        `;
+      }
+
+      mapEl.innerHTML = `
+        <svg id="tourismSvgCanvas" viewBox="0 0 ${width} ${height}" width="100%" height="100%" role="img" aria-label="Balasore district coordinate map">
+          <defs>
+            <linearGradient id="baySeaGrad" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#f0fdf4" />
+              <stop offset="68%" stop-color="#ecfeff" />
+              <stop offset="100%" stop-color="#bae6fd" />
+            </linearGradient>
+          </defs>
+          <rect x="0" y="0" width="${width}" height="${height}" fill="url(#baySeaGrad)" />
+          <path d="M ${width * 0.56} ${height} Q ${width * 0.7} ${height * 0.65}, ${width} ${height * 0.36} L ${width} ${height} Z" fill="#bae6fd" fill-opacity="0.55" />
+          <text x="${width - 18}" y="${height - 16}" text-anchor="end" font-size="12" font-weight="700" fill="#0369a1" opacity="0.75">Bay of Bengal</text>
+          <text x="16" y="22" font-size="11" font-weight="700" fill="#475569">Balasore District (${minLat.toFixed(2)}°N–${maxLat.toFixed(2)}°N, ${minLon.toFixed(2)}°E–${maxLon.toFixed(2)}°E)${selectedMaxDistanceKm !== 'ALL' ? ` • ≤ ${escapeText(selectedMaxDistanceKm)} km` : ''}</text>
+          ${radiusOverlaySvg}
+          ${pinsSvg}
+          ${civicPinsSvg}
+        </svg>
+      `;
+
+      const svgEl = document.getElementById('tourismSvgCanvas');
+      if (svgEl) {
+        svgEl.addEventListener('click', (evt) => {
+          const civicPin = evt.target.closest('[data-civic-pin-id]');
+          if (civicPin) {
+            const rep = currentCivicReports.find((r) => r.id === civicPin.dataset.civicPinId);
+            selectedCivicPinId = rep ? rep.id : null;
+            renderSvgCivicCallout(rep);
+            renderTourismSvgFallbackMap(locations);
+            return;
+          }
+          const pin = evt.target.closest('[data-pin-id]');
+          if (pin) {
+            focusLocationOnMap(pin.dataset.pinId, true);
+            return;
+          }
+          const rect = svgEl.getBoundingClientRect();
+          const relX = ((evt.clientX - rect.left) / rect.width) * width;
+          const relY = ((evt.clientY - rect.top) / rect.height) * height;
+          const pickedLon = minLon + ((relX - pad) / (width - pad * 2)) * (maxLon - minLon);
+          const pickedLat = minLat + ((height - pad - relY) / (height - pad * 2)) * (maxLat - minLat);
+          handleMapCoordinatePick(pickedLat, pickedLon);
+        });
+      }
+    }
+
+    function renderTourismMap(locations, fitBounds = true) {
+      const mapEl = document.getElementById('tourismMap');
+      const metaEl = document.getElementById('tourismMapEngineMeta');
+      if (!mapEl) return;
+
+      if (googleMapsReady && window.google && window.google.maps && typeof window.google.maps.Map === 'function') {
+        renderGoogleTourismMap(locations, fitBounds);
+        return;
+      }
+
+      if (window.L && typeof window.L.map === 'function') {
+        const civicPins = getVisibleCivicPins();
+        if (metaEl) {
+          metaEl.textContent = showCivicEyeLayer
+            ? `Leaflet • OpenStreetMap (${locations.length} Tourism, ${civicPins.length} Civic Eye)`
+            : 'Leaflet • OpenStreetMap (Balasore)';
+        }
+        if (!leafletMap) {
+          mapEl.textContent = '';
+          leafletMap = window.L.map(mapEl, { scrollWheelZoom: false }).setView([21.4934, 86.95], 10);
+          window.L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            maxZoom: 18,
+            attribution: '&copy; OpenStreetMap contributors',
+          }).addTo(leafletMap);
+          leafletMarkerLayer = window.L.layerGroup().addTo(leafletMap);
+          leafletCivicLayer = window.L.layerGroup().addTo(leafletMap);
+          leafletMap.on('click', (ev) => {
+            if (ev && ev.latlng) {
+              handleMapCoordinatePick(ev.latlng.lat, ev.latlng.lng);
+            }
+          });
+        }
+
+        leafletMarkerLayer.clearLayers();
+        leafletMarkersById.clear();
+        if (leafletCivicLayer) {
+          leafletCivicLayer.clearLayers();
+        }
+        leafletCivicMarkersById.clear();
+        if (leafletRadiusCircle) {
+          leafletMap.removeLayer(leafletRadiusCircle);
+          leafletRadiusCircle = null;
+        }
+        if (leafletCenterMarker) {
+          leafletMap.removeLayer(leafletCenterMarker);
+          leafletCenterMarker = null;
+        }
+        leafletHeritageCircles.forEach((c) => leafletMap.removeLayer(c));
+        leafletHeritageCircles = [];
+
+        if (selectedMaxDistanceKm !== 'ALL') {
+          const radiusMeters = Number(selectedMaxDistanceKm) * 1000;
+          leafletRadiusCircle = window.L.circle([BALASORE_TOWN_CENTER.lat, BALASORE_TOWN_CENTER.lon], {
+            radius: radiusMeters,
+            color: '#0284c7',
+            weight: 1.8,
+            dashArray: '6 4',
+            fillColor: '#38bdf8',
+            fillOpacity: 0.12,
+          }).addTo(leafletMap);
+          leafletCenterMarker = window.L.circleMarker([BALASORE_TOWN_CENTER.lat, BALASORE_TOWN_CENTER.lon], {
+            radius: 5,
+            fillColor: '#0f172a',
+            color: '#ffffff',
+            weight: 2,
+            fillOpacity: 1,
+          }).bindTooltip('Balasore Town Center').addTo(leafletMap);
+        }
+
+        const boundsPts = [];
+        locations.forEach((loc) => {
+          const meta = getTourismCategoryMeta(loc.category);
+          const marker = window.L.circleMarker([loc.latitude, loc.longitude], {
+            radius: loc.id === selectedLocationId ? 10 : 8,
+            fillColor: meta.color,
+            color: '#ffffff',
+            weight: 2.5,
+            opacity: 1,
+            fillOpacity: 0.94,
+          });
+          marker.bindPopup(buildLeafletPopupHtml(loc));
+          marker.on('click', () => {
+            selectedLocationId = loc.id;
+            syncLocationSelectionHighlight();
+            const card = document.querySelector(`#locationsGrid .loc-card[data-loc-id="${CSS.escape(loc.id)}"]`);
+            if (card && typeof card.scrollIntoView === 'function') {
+              card.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'nearest' });
+            }
+          });
+          marker.addTo(leafletMarkerLayer);
+          leafletMarkersById.set(loc.id, marker);
+          if (heritageGeofenceEnabled && isHeritageLocationRecord(loc)) {
+            const isInside = triggeredHeritageIds.has(loc.id);
+            const hCircle = window.L.circle([loc.latitude, loc.longitude], {
+              radius: HERITAGE_GEOFENCE_RADIUS_METERS,
+              color: isInside ? '#059669' : '#4f46e5',
+              weight: isInside ? 2.5 : 1.8,
+              dashArray: isInside ? null : '5 4',
+              fillColor: isInside ? '#10b981' : '#6366f1',
+              fillOpacity: isInside ? 0.24 : 0.14,
+            }).addTo(leafletMap);
+            leafletHeritageCircles.push(hCircle);
+          }
+          boundsPts.push([loc.latitude, loc.longitude]);
+        });
+
+        // Civic Eye pin layer with distinct status icons (Pending, In Progress, Resolved)
+        if (leafletCivicLayer && showCivicEyeLayer) {
+          civicPins.forEach((rep) => {
+            const isSel = rep.id === selectedCivicPinId;
+            const norm = normalizeCivicPinStatus(rep.status);
+            const iconSize = isSel ? [34, 38] : [28, 32];
+            const iconAnchor = isSel ? [17, 36] : [14, 30];
+            const civicIcon = window.L.divIcon({
+              className: `civic-leaflet-pin status-${norm.toLowerCase()}${isSel ? ' selected' : ''}`,
+              html: buildCivicPinSvgHtml(rep.status, isSel),
+              iconSize,
+              iconAnchor,
+              popupAnchor: [0, -28],
+            });
+            const cMarker = window.L.marker([rep.latitude, rep.longitude], {
+              icon: civicIcon,
+              zIndexOffset: isSel ? 700 : 400,
+            });
+            cMarker.bindPopup(buildCivicLeafletPopupHtml(rep));
+            cMarker.on('click', () => {
+              selectedCivicPinId = rep.id;
+            });
+            cMarker.addTo(leafletCivicLayer);
+            leafletCivicMarkersById.set(rep.id, cMarker);
+            boundsPts.push([rep.latitude, rep.longitude]);
+          });
+        }
+
+        if (fitBounds) {
+          if (leafletRadiusCircle) {
+            leafletMap.fitBounds(leafletRadiusCircle.getBounds(), { padding: [20, 20], maxZoom: 13 });
+          } else if (boundsPts.length === 1) {
+            leafletMap.setView(boundsPts[0], 13);
+          } else if (boundsPts.length > 1) {
+            leafletMap.fitBounds(boundsPts, { padding: [32, 32], maxZoom: 13 });
+          }
+        }
+      } else {
+        renderTourismSvgFallbackMap(locations);
+      }
+    }
+
+    function renderLocationCards(locations) {
+      const gridEl = document.getElementById('locationsGrid');
+      if (!gridEl) return;
+
+      if (!locations.length) {
+        gridEl.innerHTML = `
+          <div class="news-empty">
+            <p>No Balasore tourist locations match "${escapeText(currentLocationQuery || selectedLocationCategory)}".</p>
+            <button type="button" class="news-reset-btn" data-reset-locations="true">Reset Search &amp; Filters</button>
+          </div>
+        `;
+        return;
+      }
+
+      gridEl.innerHTML = locations.map((loc) => {
+        const meta = getTourismCategoryMeta(loc.category);
+        const isSelected = loc.id === selectedLocationId;
+        const tagsHtml = (Array.isArray(loc.tags) ? loc.tags.slice(0, 4) : [])
+          .map((t) => `<span class="loc-tag">#${escapeText(t)}</span>`)
+          .join('');
+        return `
+          <article class="loc-card${isSelected ? ' selected' : ''}" data-loc-id="${escapeText(loc.id)}" tabindex="0" role="button" aria-pressed="${isSelected ? 'true' : 'false'}">
+            <div class="loc-card-top">
+              <span class="badge" style="background:${escapeText(meta.softBg)};color:${escapeText(meta.textColor)};">${escapeText(meta.label)}</span>
+              <span class="loc-rating">★ ${Number(loc.rating || 4.5).toFixed(1)}</span>
+            </div>
+            <h3>${escapeText(loc.name)}</h3>
+            ${loc.odiaName ? `<div class="loc-odia">${escapeText(loc.odiaName)}</div>` : ''}
+            <p>${escapeText(loc.shortDescription)}</p>
+            <div class="coords">${Number(loc.latitude).toFixed(4)}° N, ${Number(loc.longitude).toFixed(4)}° E • ${Number(loc.distanceFromCenterKm != null ? loc.distanceFromCenterKm : (loc.distanceFromTownKm || 0)).toFixed(1)} km from Balasore Center</div>
+            <div class="loc-meta-row">
+              <span>${escapeText(loc.timings || 'Open Daily')}</span>
+              <span>• ${escapeText(loc.entryFee || 'Free')}</span>
+            </div>
+            ${tagsHtml ? `<div class="loc-tags">${tagsHtml}</div>` : ''}
+          </article>
+        `;
+      }).join('');
+    }
+
+    function syncDistanceFilterButtons() {
+      document.querySelectorAll('#locationDistanceFilter .distance-pill[data-max-km]').forEach((btn) => {
+        const active = btn.dataset.maxKm === String(selectedMaxDistanceKm);
+        btn.classList.toggle('active', active);
+        btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+      });
+    }
+
+    async function loadLocations(
+      category = selectedLocationCategory,
+      query = currentLocationQuery,
+      fitBounds = true,
+      maxDistanceKm = selectedMaxDistanceKm
+    ) {
+      selectedLocationCategory = category || 'ALL';
+      currentLocationQuery = String(query || '').trim();
+      selectedMaxDistanceKm = maxDistanceKm || 'ALL';
+
+      const params = new URLSearchParams();
+      params.set('category', selectedLocationCategory);
+      if (currentLocationQuery) params.set('q', currentLocationQuery);
+      if (selectedMaxDistanceKm !== 'ALL') params.set('maxDistanceKm', String(selectedMaxDistanceKm));
+
+      const res = await fetch(`/api/tourism/locations?${params.toString()}`);
+      const data = await res.json();
+      currentLocations = Array.isArray(data.locations) ? data.locations : [];
+
+      if (selectedLocationId && !currentLocations.some((l) => l.id === selectedLocationId)) {
+        selectedLocationId = null;
+      }
+
+      const baseCountText = currentLocationQuery
+        ? `${data.count || 0} Match${(data.count || 0) === 1 ? '' : 'es'}`
+        : `${data.count || 0} Place${(data.count || 0) === 1 ? '' : 's'}`;
+      const distSuffix = selectedMaxDistanceKm !== 'ALL' ? ` • ≤ ${selectedMaxDistanceKm} km` : '';
+      document.getElementById('locationCount').textContent = `${baseCountText}${distSuffix}`;
+
+      updateLocationCategoryCounts(data.categoryCounts);
+      updateHeritageGeofenceBadge();
+      renderLocationCards(currentLocations);
+      renderTourismMap(currentLocations, fitBounds);
+    }
+
+    function isHeritageLocationRecord(loc) {
+      return String((loc && loc.category) || '').trim().toUpperCase().includes('HERITAGE');
+    }
+
+    function computeDistanceMeters(lat1, lon1, lat2, lon2) {
+      const toRad = (d) => (d * Math.PI) / 180;
+      const dLat = toRad(Number(lat2) - Number(lat1));
+      const dLon = toRad(Number(lon2) - Number(lon1));
+      const a =
+        Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+        Math.cos(toRad(Number(lat1))) *
+          Math.cos(toRad(Number(lat2))) *
+          Math.sin(dLon / 2) *
+          Math.sin(dLon / 2);
+      return Math.round(6371000 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(Math.max(0, 1 - a))));
+    }
+
+    function updateHeritageGeofenceBadge() {
+      const count = currentLocations.filter(isHeritageLocationRecord).length;
+      const badge = document.getElementById('heritageGeofenceCountBadge');
+      if (badge) badge.textContent = String(count);
+      const btn = document.getElementById('toggleHeritageGeofenceBtn');
+      if (btn) {
+        btn.classList.toggle('active', heritageGeofenceEnabled);
+        btn.setAttribute('aria-pressed', heritageGeofenceEnabled ? 'true' : 'false');
+      }
+    }
+
+    function renderHeritageGeofenceBanner(message, activeMatch = null) {
+      const banner = document.getElementById('heritageGeofenceBanner');
+      if (!banner) return;
+      if (!heritageGeofenceEnabled || !message) {
+        banner.hidden = true;
+        banner.textContent = '';
+        return;
+      }
+      banner.hidden = false;
+      banner.innerHTML = `
+        <div class="svg-civic-callout-inner">
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <span class="civic-status-pill" style="background:${activeMatch ? '#dcfce7' : '#e0e7ff'};color:${activeMatch ? '#047857' : '#3730a3'};">500m Heritage Geofence</span>
+            <strong>${escapeText(message)}</strong>
+          </div>
+          ${activeMatch ? `<button type="button" class="secondary-action-btn" data-focus-heritage-id="${escapeText(activeMatch.id)}" style="padding:3px 9px;font-size:0.74rem;">Focus Pin</button>` : ''}
+        </div>
+      `;
+    }
+
+    function dispatchWebHeritageNotification(match) {
+      const title = match.notificationTitle || `Approaching Heritage Site: ${match.name}`;
+      const body = match.notificationBody || `${match.distanceMeters}m away • Entry: ${match.entryFee || 'Free Entry'} • Timings: ${match.timings || 'Open Daily'}`;
+      if (typeof window.Notification === 'function' && window.Notification.permission === 'granted') {
+        try {
+          const notif = new window.Notification(title, {
+            body,
+            tag: `heritage-geofence-${match.id}`,
+          });
+          notif.onclick = () => {
+            window.focus();
+            focusLocationOnMap(match.id, true);
+          };
+        } catch (_) {}
+      }
+    }
+
+    async function evaluateWebHeritageGeofencePosition(userLat, userLon) {
+      if (!heritageGeofenceEnabled) return;
+      let payload = null;
+      try {
+        const res = await fetch(
+          `/api/tourism/geofence/check?lat=${encodeURIComponent(userLat)}&lon=${encodeURIComponent(userLon)}&radiusMeters=${HERITAGE_GEOFENCE_RADIUS_METERS}`
+        );
+        if (res.ok) payload = await res.json();
+      } catch (_) {}
+
+      const triggered = payload && Array.isArray(payload.triggeredLocations)
+        ? payload.triggeredLocations
+        : currentLocations
+            .filter(isHeritageLocationRecord)
+            .map((loc) => ({
+              ...loc,
+              distanceMeters: computeDistanceMeters(userLat, userLon, loc.latitude, loc.longitude),
+            }))
+            .filter((item) => item.distanceMeters <= HERITAGE_GEOFENCE_RADIUS_METERS)
+            .sort((a, b) => a.distanceMeters - b.distanceMeters);
+
+      const now = Date.now();
+      const cooldownMs = 30 * 60 * 1000;
+      const nextInsideIds = new Set(triggered.map((t) => t.id));
+
+      currentLocations.filter(isHeritageLocationRecord).forEach((loc) => {
+        const dist = computeDistanceMeters(userLat, userLon, loc.latitude, loc.longitude);
+        if (dist > HERITAGE_EXIT_HYSTERESIS_METERS) {
+          notifiedHeritageCooldown.delete(loc.id);
+        }
+      });
+
+      triggered.forEach((match) => {
+        const lastSent = notifiedHeritageCooldown.get(match.id) || 0;
+        if (now - lastSent >= cooldownMs) {
+          notifiedHeritageCooldown.set(match.id, now);
+          dispatchWebHeritageNotification(match);
+        }
+      });
+
+      triggeredHeritageIds = nextInsideIds;
+      if (triggered.length > 0) {
+        const lead = triggered[0];
+        renderHeritageGeofenceBanner(
+          `Within 500m of ${lead.name} (${lead.distanceMeters}m away) • ${lead.entryFee || 'Free Entry'} • ${lead.timings || 'Open Daily'}`,
+          lead
+        );
+      } else if (payload && payload.nearestHeritage) {
+        const km = (payload.nearestHeritage.distanceMeters / 1000).toFixed(1);
+        renderHeritageGeofenceBanner(
+          `Active (${payload.heritageLocationsCount} Heritage sites armed) • Nearest: ${payload.nearestHeritage.name} (${km} km away)`
+        );
+      } else {
+        renderHeritageGeofenceBanner('500m Heritage Geofence Active — monitoring your GPS proximity.');
+      }
+      renderTourismMap(currentLocations, false);
+    }
+
+    async function toggleWebHeritageGeofencing() {
+      if (heritageGeofenceEnabled) {
+        heritageGeofenceEnabled = false;
+        triggeredHeritageIds.clear();
+        if (heritageWatchId !== null && navigator.geolocation) {
+          navigator.geolocation.clearWatch(heritageWatchId);
+          heritageWatchId = null;
+        }
+        updateHeritageGeofenceBadge();
+        renderHeritageGeofenceBanner('');
+        renderTourismMap(currentLocations, false);
+        return;
+      }
+
+      if (typeof window.Notification === 'function' && window.Notification.permission === 'default') {
+        try {
+          await window.Notification.requestPermission();
+        } catch (_) {}
+      }
+
+      heritageGeofenceEnabled = true;
+      updateHeritageGeofenceBadge();
+      renderHeritageGeofenceBanner('500m Heritage Geofence Armed — awaiting GPS location fix…');
+      renderTourismMap(currentLocations, false);
+
+      if (navigator.geolocation && typeof navigator.geolocation.watchPosition === 'function') {
+        heritageWatchId = navigator.geolocation.watchPosition(
+          (pos) => {
+            evaluateWebHeritageGeofencePosition(pos.coords.latitude, pos.coords.longitude);
+          },
+          () => {
+            renderHeritageGeofenceBanner('500m Heritage Geofence zones shown on map (enable browser GPS for live proximity alerts).');
+          },
+          { enableHighAccuracy: true, maximumAge: 10000, timeout: 15000 }
+        );
+      } else {
+        renderHeritageGeofenceBanner('500m Heritage Geofence zones shown on map (geolocation unavailable in this browser).');
+      }
+    }
+
+    async function handleAddLocationSubmit(evt) {
+      evt.preventDefault();
+      const form = evt.currentTarget;
+      const statusEl = document.getElementById('addLocationStatus');
+      const submitBtn = document.getElementById('submitLocationBtn');
+
+      const payload = {
+        name: form.name.value.trim(),
+        odiaName: form.odiaName.value.trim(),
+        category: form.category.value,
+        subcategory: form.subcategory.value.trim(),
+        latitude: Number(form.latitude.value),
+        longitude: Number(form.longitude.value),
+        shortDescription: form.shortDescription.value.trim(),
+        address: form.address.value.trim(),
+        timings: form.timings.value.trim(),
+        entryFee: form.entryFee.value.trim(),
+        tags: form.tags.value.trim(),
+      };
+
+      submitBtn.disabled = true;
+      statusEl.className = 'form-status';
+      statusEl.textContent = 'Saving tourist location…';
+
+      try {
+        const res = await fetch('/api/tourism/locations', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        const json = await res.json();
+        if (!res.ok) {
+          const msg = Array.isArray(json.details) && json.details.length
+            ? json.details.join(' • ')
+            : (json.error || 'Could not save location');
+          statusEl.className = 'form-status error';
+          statusEl.textContent = msg;
+          return;
+        }
+
+        const created = json.location;
+        form.reset();
+        statusEl.className = 'form-status success';
+        statusEl.textContent = `Saved "${created.name}" to Balasore map!`;
+
+        selectedLocationCategory = 'ALL';
+        selectedMaxDistanceKm = 'ALL';
+        currentLocationQuery = '';
+        syncDistanceFilterButtons();
+        const searchInput = document.getElementById('locationSearchInput');
+        if (searchInput) searchInput.value = '';
+        document.getElementById('clearLocationSearchBtn').hidden = true;
+        document.querySelectorAll('#categoryChips .chip').forEach((c) => {
+          const active = c.dataset.cat === 'ALL';
+          c.classList.toggle('active', active);
+          c.setAttribute('aria-selected', active ? 'true' : 'false');
+        });
+
+        await loadLocations('ALL', '', true, 'ALL');
+        if (created && created.id) {
+          focusLocationOnMap(created.id, true);
+        }
+      } catch (err) {
+        statusEl.className = 'form-status error';
+        statusEl.textContent = `Network error: ${err.message}`;
+      } finally {
+        submitBtn.disabled = false;
+      }
     }
 
     document.getElementById('refreshBtn').addEventListener('click', loadDashboard);
+    document.getElementById('tideHorizonChips').addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-tide-window]');
+      if (!btn) return;
+      selectedTideWindow = btn.dataset.tideWindow || '48H';
+      document.querySelectorAll('#tideHorizonChips .chip').forEach((c) => {
+        const active = c.dataset.tideWindow === selectedTideWindow;
+        c.classList.toggle('active', active);
+        c.setAttribute('aria-selected', active ? 'true' : 'false');
+      });
+      renderChandipurTideTimeline();
+    });
+    document.getElementById('toggleRecessionBtn').addEventListener('click', (e) => {
+      showSeaRecessionLine = !showSeaRecessionLine;
+      const btn = e.currentTarget;
+      btn.classList.toggle('active', showSeaRecessionLine);
+      btn.setAttribute('aria-pressed', showSeaRecessionLine ? 'true' : 'false');
+      renderChandipurTideTimeline();
+    });
+    document.getElementById('tideExtremaGrid').addEventListener('click', (e) => {
+      const card = e.target.closest('button[data-tide-event-id]');
+      if (!card) return;
+      const id = card.dataset.tideEventId;
+      selectedTideExtremaId = selectedTideExtremaId === id ? null : id;
+      renderChandipurTideTimeline();
+    });
+    document.getElementById('newsCategoryChips').addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-news-cat]');
+      if (!btn) return;
+      selectNewsCategory(btn.dataset.newsCat);
+    });
+    document.getElementById('resetNewsFilterBtn').addEventListener('click', () => selectNewsCategory('ALL'));
+    document.getElementById('newsFeed').addEventListener('click', (e) => {
+      if (e.target.closest('button[data-reset-news]')) {
+        selectNewsCategory('ALL');
+      }
+    });
     document.getElementById('categoryChips').addEventListener('click', (e) => {
       const btn = e.target.closest('button[data-cat]');
       if (!btn) return;
-      document.querySelectorAll('#categoryChips .chip').forEach((c) => c.classList.remove('active'));
-      btn.classList.add('active');
-      loadLocations(btn.dataset.cat);
+      document.querySelectorAll('#categoryChips .chip').forEach((c) => {
+        const active = c === btn;
+        c.classList.toggle('active', active);
+        c.setAttribute('aria-selected', active ? 'true' : 'false');
+      });
+      loadLocations(btn.dataset.cat, currentLocationQuery, true, selectedMaxDistanceKm);
+    });
+    document.getElementById('locationDistanceFilter').addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-max-km]');
+      if (!btn) return;
+      selectedMaxDistanceKm = btn.dataset.maxKm || 'ALL';
+      syncDistanceFilterButtons();
+      loadLocations(selectedLocationCategory, currentLocationQuery, true, selectedMaxDistanceKm);
+    });
+    document.getElementById('locationSearchInput').addEventListener('input', (e) => {
+      const val = e.target.value;
+      document.getElementById('clearLocationSearchBtn').hidden = !val.trim();
+      clearTimeout(locationSearchTimer);
+      locationSearchTimer = setTimeout(() => {
+        loadLocations(selectedLocationCategory, val, true, selectedMaxDistanceKm);
+      }, 200);
+    });
+    document.getElementById('clearLocationSearchBtn').addEventListener('click', () => {
+      const input = document.getElementById('locationSearchInput');
+      input.value = '';
+      document.getElementById('clearLocationSearchBtn').hidden = true;
+      loadLocations(selectedLocationCategory, '', true, selectedMaxDistanceKm);
+      input.focus();
+    });
+    document.getElementById('fitMapBoundsBtn').addEventListener('click', () => {
+      renderTourismMap(currentLocations, true);
+    });
+    document.getElementById('toggleAddLocationBtn').addEventListener('click', (e) => {
+      const panel = document.getElementById('addLocationPanel');
+      const willOpen = panel.hidden;
+      panel.hidden = !willOpen;
+      e.currentTarget.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+      e.currentTarget.textContent = willOpen ? 'Close Form' : '+ Add Location';
+    });
+    document.getElementById('cancelAddLocationBtn').addEventListener('click', () => {
+      const panel = document.getElementById('addLocationPanel');
+      const btn = document.getElementById('toggleAddLocationBtn');
+      panel.hidden = true;
+      btn.setAttribute('aria-expanded', 'false');
+      btn.textContent = '+ Add Location';
+    });
+    document.getElementById('addLocationForm').addEventListener('submit', handleAddLocationSubmit);
+    document.getElementById('locationsGrid').addEventListener('click', (e) => {
+      if (e.target.closest('button[data-reset-locations]')) {
+        document.getElementById('locationSearchInput').value = '';
+        document.getElementById('clearLocationSearchBtn').hidden = true;
+        selectedMaxDistanceKm = 'ALL';
+        syncDistanceFilterButtons();
+        document.querySelectorAll('#categoryChips .chip').forEach((c) => {
+          const active = c.dataset.cat === 'ALL';
+          c.classList.toggle('active', active);
+          c.setAttribute('aria-selected', active ? 'true' : 'false');
+        });
+        loadLocations('ALL', '', true, 'ALL');
+        return;
+      }
+      const card = e.target.closest('.loc-card[data-loc-id]');
+      if (card) {
+        focusLocationOnMap(card.dataset.locId, false);
+      }
+    });
+    document.getElementById('locationsGrid').addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      const card = e.target.closest('.loc-card[data-loc-id]');
+      if (!card) return;
+      e.preventDefault();
+      focusLocationOnMap(card.dataset.locId, false);
+    });
+
+    document.getElementById('toggleHeritageGeofenceBtn').addEventListener('click', () => {
+      toggleWebHeritageGeofencing();
+    });
+    document.getElementById('heritageGeofenceBanner').addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-focus-heritage-id]');
+      if (btn) focusLocationOnMap(btn.dataset.focusHeritageId, true);
+    });
+    document.getElementById('toggleCivicLayerBtn').addEventListener('click', () => {
+      showCivicEyeLayer = !showCivicEyeLayer;
+      if (!showCivicEyeLayer) {
+        selectedCivicPinId = null;
+        renderSvgCivicCallout(null);
+      }
+      updateCivicLayerControls();
+      renderTourismMap(currentLocations, false);
+    });
+    document.getElementById('civicMapStatusFilters').addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-civic-map-status]');
+      if (!btn || !showCivicEyeLayer) return;
+      selectedCivicMapStatus = btn.dataset.civicMapStatus || 'ALL';
+      updateCivicLayerControls();
+      renderTourismMap(currentLocations, false);
+    });
+    window.addEventListener('baleshwar:civicchange', (e) => {
+      if (e && e.detail && Array.isArray(e.detail.reports)) {
+        currentCivicReports = e.detail.reports;
+        updateCivicLayerControls();
+        renderTourismMap(currentLocations, false);
+      } else {
+        loadCivicPinsForMap();
+      }
+    });
+
+    window.focusLocationOnMap = focusLocationOnMap;
+    window.focusCivicReportOnMap = focusCivicReportOnMap;
+    window.BaleshwarTourismMap = {
+      focusLocationOnMap,
+      focusCivicReportOnMap,
+      refreshCivicPins: loadCivicPinsForMap,
+    };
+
+    window.addEventListener('load', () => {
+      if (currentTidesPayload) {
+        renderChandipurTideTimeline();
+      }
+      if (currentLocations.length) {
+        renderTourismMap(currentLocations, true);
+      }
     });
 
     loadDashboard();
-    loadLocations('ALL');
+    loadGoogleMapsSdkIfConfigured();
+    loadLocations('ALL', '', true);
+    loadCivicPinsForMap();
   </script>
 </body>
 </html>

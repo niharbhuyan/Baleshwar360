@@ -29,14 +29,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Article
-import androidx.compose.material.icons.automirrored.outlined.Article
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.filled.Cloud
 import androidx.compose.material.icons.filled.Emergency
 import androidx.compose.material.icons.filled.Explore
-import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.outlined.Cloud
 import androidx.compose.material.icons.outlined.Emergency
 import androidx.compose.material.icons.outlined.Explore
@@ -47,18 +44,22 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import com.example.ui.features.emergency.NearestEmergencyServicesMapSheet
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material.icons.filled.BrightnessAuto
 import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.LightMode
-import androidx.compose.material.icons.filled.HealthAndSafety
 import androidx.compose.material.icons.filled.NightlightRound
-import androidx.compose.material.icons.filled.QrCodeScanner
-import androidx.compose.material.icons.filled.CloudDownload
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.GridView
-import androidx.compose.material.icons.filled.VerifiedUser
 import com.example.ui.components.BalasoreQuickHubSheet
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
@@ -66,6 +67,9 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
+import com.example.ui.components.CoastalSpeedDialFab
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -74,12 +78,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.ui.viewmodel.ThemeMode
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -100,7 +101,6 @@ import com.example.ui.screens.CoastalWeatherRadarMapView
 import com.example.ui.screens.OdiaCultureScreen
 import com.example.ui.screens.OdiaFestivalsScreen
 import com.example.ui.screens.TourismHotspotsSheet
-import com.example.ui.screens.BalasoreOsmTourismMapView
 import com.example.ui.components.BalasoreD3TelemetryCard
 import com.example.ui.components.BalasorePamphletScannerSheet
 import com.example.data.pamphlet.PamphletCategory
@@ -110,24 +110,13 @@ import com.example.ui.screens.BalasoreBusStandScheduleScreen
 import com.example.ui.components.AppSettingsSheet
 import com.example.ui.components.PersistentEmergencySosOverlay
 import com.example.ui.theme.AppThemeProvider
-import com.example.ui.theme.Balasore360Theme
-import com.example.ui.theme.BentoSlate100
-import com.example.ui.theme.BentoSlate200
-import com.example.ui.theme.BentoSlate400
-import com.example.ui.theme.BentoSlate50
-import com.example.ui.theme.BentoSlate500
-import com.example.ui.theme.BentoSlate800
-import com.example.ui.theme.BentoSlate900
 import com.example.ui.theme.EmeraldGreen
-import com.example.ui.theme.OceanBlue
-import com.example.ui.theme.OceanBlueDark
 import com.example.ui.viewmodel.BalasoreViewModel
 import com.example.ui.viewmodel.UniqueFeatureSheetType
 import com.example.ui.components.AppWatermarkOverlay
 import com.example.ui.components.CycloneResilienceSheet
 import com.example.ui.components.DefenseTrailSheet
 import com.example.ui.components.ElephantPassportSheet
-import com.example.ui.features.civic.CitizenCivicEyeSheet
 import com.example.ui.features.civic.CivicEyeComponent
 import com.example.ui.features.civic.MyCivicReportsSheet
 import com.example.ui.components.HarborCatchRatesSheet
@@ -140,7 +129,6 @@ import com.example.ui.features.coastal.ChandipurTideTimerSheet
 import com.example.ui.features.coastal.ChandipurOfflineTideDashboardSheet
 import com.example.ui.features.coastal.CycloneShelterFinderSheet
 import com.example.ui.features.heritage.BalasoreFoodTrailSheet
-import com.example.ui.features.heritage.HeritageAudioSnippetsSheet
 import com.example.ui.features.transit.TransitFareEstimatorSheet
 import com.example.ui.features.transit.KuldihaSafariCompanionSheet
 import com.example.ui.features.journal.TravelJournalSheet
@@ -211,11 +199,9 @@ import com.example.ui.features.coastal.TalsariBichitrapurMangrovePilotSheet
 import com.example.ui.features.heritage.FakirMohanBhashaLiteratureSheet
 import com.example.ui.features.heritage.BaleswariCuisineSweetHeritageSheet
 import com.example.ui.features.civic.TpnodlWatcoUtilityHotlineSheet
-import com.example.ui.components.LanguageToggleSwitch
 import com.example.ui.components.LanguageSwitcher
 import com.example.ui.components.LocalAppLanguage
 import com.example.ui.components.ProvideAppLanguage
-import com.example.ui.components.TopBarPersistentLanguageBar
 import com.example.ui.util.AppStrings
 import com.example.ui.features.agro.DhanMandiMspProcurementSheet
 import com.example.ui.features.artisans.NilagiriGraniteStonewareGuildSheet
@@ -289,12 +275,8 @@ import android.Manifest
 import android.content.pm.PackageManager
 import android.widget.Toast
 import androidx.core.content.ContextCompat
-import androidx.compose.material.icons.filled.Feedback
 import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.Notifications
-import androidx.compose.material.icons.filled.Person
-import androidx.compose.material3.ExtendedFloatingActionButton
-import androidx.compose.material3.FloatingActionButton
 import com.example.data.emergency.EmergencySosManager
 
 import androidx.activity.result.contract.ActivityResultContracts
@@ -302,12 +284,10 @@ import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.remember
 import com.example.data.sync.SyncManager
 import com.example.util.PlayStoreUpdateManager
 import com.example.util.UpdateUIState
 import com.example.ui.navigation.HashRoute
-import com.example.ui.navigation.HashRouter
 import com.example.ui.navigation.rememberHashRouter
 import com.example.ui.features.profile.ProfileScreen
 
@@ -360,6 +340,7 @@ class MainActivity : ComponentActivity() {
                     try {
                         SyncManager.schedulePeriodicSync(appCtx)
                         SyncManager.scheduleEssentialDataSync(appCtx)
+                        SyncManager.scheduleDailyNewsWeatherUpdates(appCtx)
                         SyncManager.triggerImmediateEssentialSync(appCtx)
                         SyncManager.startProactiveBatteryMonitoring(appCtx)
                         com.example.data.sync.HourlyMultiSourceNewsSyndicator.scheduleHourlyAutoPull(appCtx)
@@ -393,6 +374,10 @@ class MainActivity : ComponentActivity() {
                     try {
                         FcmManager.initialize(appCtx)
                         com.example.data.notification.LocalAlertNotificationManager.createNotificationChannels(appCtx)
+                        com.example.data.notification.CivicIssueStatusPushManager.initialize(appCtx)
+                        if (FcmManager.isCivicReportUpdatesEnabled(appCtx)) {
+                            com.example.data.notification.CivicIssueStatusPushWorker.schedulePeriodicCheck(appCtx, repeatIntervalMinutes = 15L)
+                        }
                     } catch (t: Throwable) {
                         Log.w("MainActivity", "FcmManager & LocalAlert initialization notice: ${t.message}")
                     }
@@ -694,24 +679,23 @@ fun BalasoreApp(
                     title = {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            // Brand Logo Icon Emblem
-                            Box(
-                                modifier = Modifier
-                                    .size(34.dp)
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(
-                                        Brush.linearGradient(
-                                            listOf(OceanBlue, OceanBlueDark, Color(0xFF0F172A))
-                                        )
-                                    )
-                                    .border(1.dp, Color.White.copy(alpha = 0.35f), RoundedCornerShape(10.dp)),
-                                contentAlignment = Alignment.Center
+                            // Real Bundled Brand Emblem with Sea-Glass Ring
+                            Surface(
+                                shape = CircleShape,
+                                color = MaterialTheme.colorScheme.surface,
+                                shadowElevation = 2.dp,
+                                border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.3f)),
+                                modifier = Modifier.size(38.dp)
                             ) {
-                                Text(
-                                    text = "🌊",
-                                    fontSize = 16.sp
+                                Image(
+                                    painter = painterResource(id = R.drawable.ic_app_icon_circle),
+                                    contentDescription = "Baleshwar 360 Emblem",
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .clip(CircleShape)
                                 )
                             }
 
@@ -722,27 +706,27 @@ fun BalasoreApp(
                                 ) {
                                     Text(
                                         text = AppStrings.appName(activeLang),
-                                        style = MaterialTheme.typography.titleLarge.copy(
-                                            fontWeight = FontWeight.ExtraBold,
-                                            fontSize = 16.5.sp,
-                                            color = if (com.example.ui.theme.LocalAppTheme.current.isDark) Color(0xFFE0F2FE) else OceanBlueDark
+                                        style = MaterialTheme.typography.titleMedium.copy(
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 18.sp
                                         ),
+                                        color = MaterialTheme.colorScheme.onSurface,
                                         maxLines = 1,
                                         modifier = Modifier.testTag("top_bar_app_title")
                                     )
 
-                                    // Live pulse indicator dot that opens Auto-Update Center
+                                    // Refined Live Pulse Pill
                                     Surface(
-                                        shape = RoundedCornerShape(12.dp),
-                                        color = if (uiState.isRefreshing) Color(0xFFE0F2FE) else EmeraldGreen.copy(alpha = 0.12f),
-                                        border = BorderStroke(1.dp, if (uiState.isRefreshing) Color(0xFF38BDF8) else EmeraldGreen.copy(alpha = 0.4f)),
+                                        shape = RoundedCornerShape(999.dp),
+                                        color = if (uiState.isRefreshing) MaterialTheme.colorScheme.primaryContainer else EmeraldGreen.copy(alpha = 0.14f),
+                                        border = BorderStroke(1.dp, if (uiState.isRefreshing) MaterialTheme.colorScheme.primary.copy(alpha = 0.4f) else EmeraldGreen.copy(alpha = 0.35f)),
                                         modifier = Modifier
-                                            .clip(RoundedCornerShape(12.dp))
+                                            .clip(RoundedCornerShape(999.dp))
                                             .clickable { viewModel.openFeatureSheet(UniqueFeatureSheetType.BALASORE_AUTO_UPDATE_CENTER) }
                                             .testTag("top_bar_live_pill")
                                     ) {
                                         Row(
-                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
                                             verticalAlignment = Alignment.CenterVertically
                                         ) {
                                             Box(
@@ -751,11 +735,14 @@ fun BalasoreApp(
                                                     .clip(CircleShape)
                                                     .background(if (uiState.isHourlyAutoRefreshEnabled) EmeraldGreen else Color(0xFFEF4444))
                                             )
-                                            Spacer(modifier = Modifier.width(3.dp))
+                                            Spacer(modifier = Modifier.width(4.dp))
                                             Text(
                                                 text = if (languageProvider.isOdia) "ଲାଇଭ୍" else "LIVE",
-                                                fontSize = 9.sp,
-                                                fontWeight = FontWeight.ExtraBold,
+                                                style = MaterialTheme.typography.labelSmall.copy(
+                                                    fontSize = 9.5.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    letterSpacing = 0.6.sp
+                                                ),
                                                 color = if (uiState.isHourlyAutoRefreshEnabled) EmeraldGreen else Color(0xFFEF4444)
                                             )
                                         }
@@ -763,11 +750,9 @@ fun BalasoreApp(
                                 }
 
                                 Text(
-                                    text = if (activeLang == AppLanguage.ODIA) "ବାଲେଶ୍ୱର • ସ୍ମାର୍ଟ ଉପକୂଳ ସୂଚନା" else "${AppStrings.appName(activeLang)} • ${activeLang.nativeLabel}",
-                                    style = MaterialTheme.typography.labelSmall.copy(
-                                        fontSize = 10.sp,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    ),
+                                    text = if (activeLang == AppLanguage.ODIA) "ବାଲେଶ୍ୱର • ସ୍ମାର୍ଟ ଉପକୂଳ ସୂଚନା" else "Baleshwar, Odisha • ${activeLang.nativeLabel}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     maxLines = 1,
                                     modifier = Modifier.testTag("top_bar_app_subtitle")
                                 )
@@ -780,7 +765,6 @@ fun BalasoreApp(
                             horizontalArrangement = Arrangement.spacedBy(4.dp),
                             modifier = Modifier.padding(end = 6.dp)
                         ) {
-                            // Dynamic State-Managed Language Switcher (Segmented pill: EN | ଓଡ଼ିଆ)
                             LanguageSwitcher(
                                 currentLanguage = activeLang,
                                 onLanguageChanged = {
@@ -790,7 +774,6 @@ fun BalasoreApp(
                                 compact = true
                             )
 
-                            // Theme Mode Toggle Button
                             ThemeTogglePill(
                                 currentMode = uiState.themeMode,
                                 onCycleTheme = {
@@ -799,126 +782,63 @@ fun BalasoreApp(
                                 }
                             )
 
-                            // Push Notification Alert Center button
                             IconButton(
                                 onClick = {
                                     BalasoreHapticHelper.vibrateButtonClick(context)
                                     viewModel.openFeatureSheet(UniqueFeatureSheetType.PUSH_NOTIFICATION_CENTER)
                                 },
                                 modifier = Modifier
-                                    .size(34.dp)
+                                    .size(40.dp)
                                     .clip(CircleShape)
-                                    .background(Color(0xFF0284C7).copy(alpha = 0.15f))
+                                    .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f))
                                     .testTag("top_bar_push_center_btn")
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.Notifications,
                                     contentDescription = "Push Notification Alerts",
-                                    tint = Color(0xFF0284C7),
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            }
-
-                            // Offline Mode & Storage Budget Manager button
-                            IconButton(
-                                onClick = {
-                                    BalasoreHapticHelper.vibrateButtonClick(context)
-                                    viewModel.openFeatureSheet(UniqueFeatureSheetType.OFFLINE_MODE_MANAGER)
-                                },
-                                modifier = Modifier
-                                    .size(34.dp)
-                                    .clip(CircleShape)
-                                    .background(Color(0xFF0D9488).copy(alpha = 0.15f))
-                                    .testTag("top_bar_offline_mode_btn")
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.CloudDownload,
-                                    contentDescription = "Offline Mode & Storage Cache Manager",
-                                    tint = Color(0xFF0D9488),
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            }
-
-                            // User Profile & Authentication Hub button
-                            IconButton(
-                                onClick = {
-                                    BalasoreHapticHelper.vibrateButtonClick(context)
-                                    hashRouter.navigate(HashRoute.Profile)
-                                },
-                                modifier = Modifier
-                                    .size(34.dp)
-                                    .clip(CircleShape)
-                                    .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.8f))
-                                    .testTag("top_bar_user_profile_btn")
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.Person,
-                                    contentDescription = "User Profile & Cloud Hub",
                                     tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(19.dp)
+                                    modifier = Modifier.size(20.dp)
                                 )
                             }
 
-                            // Administrative Moderator Panel button
-                            IconButton(
-                                onClick = {
-                                    BalasoreHapticHelper.vibrateButtonClick(context)
-                                    viewModel.openFeatureSheet(UniqueFeatureSheetType.ADMIN_MODERATOR_PANEL)
-                                },
-                                modifier = Modifier
-                                    .size(34.dp)
-                                    .clip(CircleShape)
-                                    .background(Color(0xFF7C3AED).copy(alpha = 0.16f))
-                                    .testTag("top_bar_admin_panel_btn")
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.VerifiedUser,
-                                    contentDescription = "Administrative Moderator Panel",
-                                    tint = Color(0xFF7C3AED),
-                                    modifier = Modifier.size(19.dp)
-                                )
-                            }
-
-                            // Quick Hub Command Center button
                             IconButton(
                                 onClick = {
                                     BalasoreHapticHelper.vibrateButtonClick(context)
                                     showQuickHubSheet = true
                                 },
                                 modifier = Modifier
-                                    .size(34.dp)
+                                    .size(40.dp)
                                     .clip(CircleShape)
-                                    .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f))
+                                    .background(MaterialTheme.colorScheme.surfaceContainerHigh)
                                     .testTag("top_bar_quick_hub_btn")
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.GridView,
                                     contentDescription = "Quick Hub Utilities",
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(18.dp)
+                                    tint = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.size(20.dp)
                                 )
                             }
 
-                            // Application Settings button (opens AppSettingsSheet with Battery-Saving Mode toggle)
                             IconButton(
                                 onClick = {
                                     BalasoreHapticHelper.vibrateButtonClick(context)
                                     showSettingsSheet = true
                                 },
                                 modifier = Modifier
-                                    .size(34.dp)
+                                    .size(40.dp)
                                     .clip(CircleShape)
                                     .background(
-                                        if (uiState.isBatterySavingModeEnabled) Color(0xFFDCFCE7)
-                                        else MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f)
+                                        if (uiState.isBatterySavingModeEnabled) EmeraldGreen.copy(alpha = 0.16f)
+                                        else MaterialTheme.colorScheme.surfaceContainerHigh
                                     )
                                     .testTag("top_bar_settings_btn")
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.Settings,
                                     contentDescription = "Application Settings & Battery-Saving Mode",
-                                    tint = if (uiState.isBatterySavingModeEnabled) Color(0xFF15803D) else MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(18.dp)
+                                    tint = if (uiState.isBatterySavingModeEnabled) EmeraldGreen else MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.size(20.dp)
                                 )
                             }
                         }
@@ -928,132 +848,14 @@ fun BalasoreApp(
                     )
                 )
 
-                // Persistent Language Selection Bar (English / ଓଡ଼ିଆ) in the Top Navigation Bar
-                TopBarPersistentLanguageBar(
-                    currentLanguage = activeLang,
-                    onLanguageSelected = { selectedLang ->
-                        BalasoreHapticHelper.vibrateToggle(context)
-                        languageProvider.onLanguageChange(selectedLang)
-                    }
-                )
-
-                // TIER 1: Rearranged Baleshwar 360° Primary Command Menu Strip (Scrollable & Prioritized)
+                // Streamlined Single-Row Context Rail (frees ~30% vertical viewport over old 3-tier header stack)
                 Surface(
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("balasore_360_quick_command_strip"),
-                    color = MaterialTheme.colorScheme.surface,
-                    tonalElevation = 2.dp
+                    color = MaterialTheme.colorScheme.surface
                 ) {
                     Column(modifier = Modifier.fillMaxWidth()) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .horizontalScroll(rememberScrollState())
-                                .padding(horizontal = 10.dp, vertical = 6.dp),
-                            horizontalArrangement = Arrangement.spacedBy(7.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            val quickItems = listOf(
-                                Triple(
-                                    "quick_strip_360_hub_btn",
-                                    if (activeLang == AppLanguage.ODIA) "✨ ୩୬୦° ହବ୍" else "✨ 360° Hub",
-                                    Color(0xFF0D9488) to (uiState.selectedTab == 1)
-                                ) to {
-                                    BalasoreHapticHelper.vibrateButtonClick(context)
-                                    viewModel.selectTab(1)
-                                },
-                                Triple(
-                                    "quick_strip_interactive_map_btn",
-                                    if (activeLang == AppLanguage.ODIA) "🗺️ ୩୬୦° ମାନଚିତ୍ର" else "🗺️ 360° Map",
-                                    Color(0xFF0284C7) to (uiState.activeFeatureSheet == UniqueFeatureSheetType.TOURISM_INTERACTIVE_MAP)
-                                ) to {
-                                    BalasoreHapticHelper.vibrateButtonClick(context)
-                                    viewModel.openFeatureSheet(UniqueFeatureSheetType.TOURISM_INTERACTIVE_MAP)
-                                },
-                                Triple(
-                                    "quick_strip_trending_news_btn",
-                                    if (activeLang == AppLanguage.ODIA) "🔥 ଟ୍ରେଣ୍ଡିଂ" else "🔥 Trending",
-                                    Color(0xFF0284C7) to (uiState.selectedTab == 2 && uiState.selectedNewsCategory.equals("Trending", ignoreCase = true))
-                                ) to {
-                                    BalasoreHapticHelper.vibrateButtonClick(context)
-                                    viewModel.selectTab(2)
-                                    viewModel.setNewsCategory("Trending")
-                                },
-                                Triple(
-                                    "quick_strip_community_forum_btn",
-                                    if (activeLang == AppLanguage.ODIA) "💬 ଫୋରମ୍" else "💬 Forum",
-                                    Color(0xFF7C3AED) to (uiState.activeFeatureSheet == UniqueFeatureSheetType.COMMUNITY_FORUM)
-                                ) to {
-                                    BalasoreHapticHelper.vibrateButtonClick(context)
-                                    viewModel.openFeatureSheet(UniqueFeatureSheetType.COMMUNITY_FORUM)
-                                },
-                                Triple(
-                                    "quick_strip_civic_reports_btn",
-                                    if (activeLang == AppLanguage.ODIA) "📸 ସିଭିକ୍ ଗ୍ୟାଲେରୀ" else "📸 Civic Gallery",
-                                    Color(0xFFEA580C) to (uiState.activeFeatureSheet == UniqueFeatureSheetType.MY_CIVIC_REPORTS)
-                                ) to {
-                                    BalasoreHapticHelper.vibrateButtonClick(context)
-                                    viewModel.openFeatureSheet(UniqueFeatureSheetType.MY_CIVIC_REPORTS)
-                                },
-                                Triple(
-                                    "quick_strip_local_bus_tracker_btn",
-                                    if (activeLang == AppLanguage.ODIA) "🚌 ବସ୍ ଟ୍ରାକର" else "🚌 Bus Live",
-                                    Color(0xFF0284C7) to (uiState.activeFeatureSheet == UniqueFeatureSheetType.LOCAL_BUS_TRACKER)
-                                ) to {
-                                    BalasoreHapticHelper.vibrateButtonClick(context)
-                                    viewModel.openFeatureSheet(UniqueFeatureSheetType.LOCAL_BUS_TRACKER)
-                                },
-                                Triple(
-                                    "quick_strip_sos_essentials_btn",
-                                    if (activeLang == AppLanguage.ODIA) "🚨 SOS ଓ ବସ୍" else "🚨 Quick SOS & Bus",
-                                    Color(0xFFDC2626) to (uiState.selectedTab == 4)
-                                ) to {
-                                    BalasoreHapticHelper.vibrateButtonClick(context)
-                                    viewModel.selectTab(4)
-                                },
-                                Triple(
-                                    "quick_strip_all_menus_btn",
-                                    if (activeLang == AppLanguage.ODIA) "☰ ସମସ୍ତ ମେନୁ" else "☰ All Menus",
-                                    Color(0xFF4F46E5) to showQuickHubSheet
-                                ) to {
-                                    BalasoreHapticHelper.vibrateButtonClick(context)
-                                    showQuickHubSheet = true
-                                }
-                            )
-
-                            quickItems.forEach { (meta, onClickAction) ->
-                                val (tag, label, colorAndActive) = meta
-                                val (accentColor, isActive) = colorAndActive
-                                Surface(
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(10.dp))
-                                        .clickable { onClickAction() }
-                                        .testTag(tag),
-                                    shape = RoundedCornerShape(10.dp),
-                                    color = if (isActive) accentColor else accentColor.copy(alpha = 0.12f),
-                                    border = BorderStroke(
-                                        1.dp,
-                                        if (isActive) accentColor else accentColor.copy(alpha = 0.35f)
-                                    )
-                                ) {
-                                    Box(
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Text(
-                                            text = label,
-                                            fontSize = 10.5.sp,
-                                            fontWeight = FontWeight.ExtraBold,
-                                            color = if (isActive) Color.White else accentColor,
-                                            maxLines = 1
-                                        )
-                                    }
-                                }
-                            }
-                        }
-
-                        // TIER 2: Context-Aware Dynamic Sub-Menu Bar for the Active Section
                         val contextualSubMenus: List<Triple<String, String, () -> Unit>> = when (uiState.selectedTab) {
                             0 -> listOf(
                                 Triple("submenu_tourism_all", if (activeLang == AppLanguage.ODIA) "🌐 ସମସ୍ତ ସ୍ଥଳୀ" else "🌐 All Spots") {
@@ -1183,52 +985,53 @@ fun BalasoreApp(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f))
                                 .horizontalScroll(rememberScrollState())
-                                .padding(horizontal = 10.dp, vertical = 4.dp)
+                                .padding(horizontal = 14.dp, vertical = 7.dp)
                                 .testTag("balasore_contextual_submenu_bar"),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(
-                                text = if (activeLang == AppLanguage.ODIA) "ସବ୍-ମେନୁ:" else "Sub-Menu:",
-                                fontSize = 9.5.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.padding(end = 2.dp)
-                            )
                             contextualSubMenus.forEach { (subTag, subLabel, subAction) ->
                                 Surface(
                                     onClick = {
                                         BalasoreHapticHelper.vibrateButtonClick(context)
                                         subAction()
                                     },
-                                    shape = RoundedCornerShape(8.dp),
-                                    color = MaterialTheme.colorScheme.surface,
-                                    border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.outlineVariant),
+                                    shape = RoundedCornerShape(999.dp),
+                                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                                     modifier = Modifier.testTag(subTag)
                                 ) {
                                     Text(
                                         text = subLabel,
-                                        fontSize = 10.sp,
-                                        fontWeight = FontWeight.SemiBold,
+                                        style = MaterialTheme.typography.labelMedium,
                                         color = MaterialTheme.colorScheme.onSurface,
                                         maxLines = 1,
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
                                     )
                                 }
                             }
                         }
+                        HorizontalDivider(
+                            thickness = 0.8.dp,
+                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)
+                        )
                     }
                 }
             }
         },
         bottomBar = {
-            NavigationBar(
-                modifier = Modifier.testTag("balasore_bottom_nav"),
-                containerColor = MaterialTheme.colorScheme.surface,
-                tonalElevation = 8.dp
-            ) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                HorizontalDivider(
+                    thickness = 0.8.dp,
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)
+                )
+                NavigationBar(
+                    modifier = Modifier.testTag("balasore_bottom_nav"),
+                    containerColor = MaterialTheme.colorScheme.surface,
+                    tonalElevation = 3.dp,
+                    windowInsets = WindowInsets.navigationBars
+                ) {
                 HashRoute.bottomNavRoutes.forEach { route ->
                     val isSelected = uiState.selectedTab == route.tabIndex
                     val tag = when (route) {
@@ -1297,6 +1100,7 @@ fun BalasoreApp(
                         unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
                     )
                 )
+                }
             }
         },
         floatingActionButton = {
@@ -1326,188 +1130,31 @@ fun BalasoreApp(
                 viewModel.openFeatureSheet(UniqueFeatureSheetType.MY_CIVIC_REPORTS)
             }
 
-            // Pulse animation for floating 'Report Civic Issue' button in high-incident zones
-            val civicPulseTransition = androidx.compose.animation.core.rememberInfiniteTransition(label = "civic_fab_pulse")
-            val civicPulseScale by civicPulseTransition.animateFloat(
-                initialValue = 1.0f,
-                targetValue = 1.08f,
-                animationSpec = androidx.compose.animation.core.infiniteRepeatable(
-                    animation = androidx.compose.animation.core.tween(
-                        durationMillis = 850,
-                        easing = androidx.compose.animation.core.FastOutSlowInEasing
-                    ),
-                    repeatMode = androidx.compose.animation.core.RepeatMode.Reverse
-                ),
-                label = "civic_fab_scale"
-            )
-
-            if (uiState.selectedTab == 0) {
-                // Home Screen: Emergency 112 1-tap Call FAB + Pulsing 'Report Civic Issue' Camera FAB + Ask AI FAB
-                val fabInfiniteTransition = androidx.compose.animation.core.rememberInfiniteTransition(label = "emergency_fab_pulse")
-                val fabPulseScale by fabInfiniteTransition.animateFloat(
-                    initialValue = 1.0f,
-                    targetValue = 1.05f,
-                    animationSpec = androidx.compose.animation.core.infiniteRepeatable(
-                        animation = androidx.compose.animation.core.tween(
-                            durationMillis = 1100,
-                            easing = androidx.compose.animation.core.FastOutSlowInEasing
-                        ),
-                        repeatMode = androidx.compose.animation.core.RepeatMode.Reverse
-                    ),
-                    label = "emergency_fab_scale"
-                )
-                Column(
-                    horizontalAlignment = Alignment.End,
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    ExtendedFloatingActionButton(
-                        onClick = {
-                            BalasoreHapticHelper.vibrateButtonClick(context)
-                            try {
-                                civicQuickCameraLauncher.launch(null)
-                            } catch (_: Exception) {
-                                viewModel.openFeatureSheet(UniqueFeatureSheetType.MY_CIVIC_REPORTS)
-                            }
-                        },
-                        icon = {
-                            Icon(
-                                imageVector = Icons.Default.QrCodeScanner,
-                                contentDescription = "Report Civic Issue Camera",
-                                tint = Color.White
-                            )
-                        },
-                        text = {
-                            Text(
-                                text = if (uiState.language == AppLanguage.ODIA)
-                                    "📸 ସମସ୍ୟା ଜଣାନ୍ତୁ (ହାଇ-ଜୋନ୍)"
-                                else
-                                    "Report Civic Issue • High-Zone",
-                                fontWeight = FontWeight.ExtraBold,
-                                color = Color.White,
-                                fontSize = 12.sp
-                            )
-                        },
-                        containerColor = Color(0xFFEA580C),
-                        contentColor = Color.White,
-                        modifier = Modifier
-                            .scale(civicPulseScale)
-                            .testTag("fab_report_civic_issue")
-                    )
-
-                    ExtendedFloatingActionButton(
-                        onClick = {
-                            BalasoreHapticHelper.vibrateEmergencySos(context)
-                            triggerEmergency112Call()
-                        },
-                        icon = {
-                            Icon(
-                                imageVector = Icons.Default.Call,
-                                contentDescription = "Call Baleshwar Emergency Helpline 112",
-                                tint = Color.White
-                            )
-                        },
-                        text = {
-                            Text(
-                                text = when (uiState.language) {
-                                    AppLanguage.ODIA -> "୧୧୨ ଜରୁରୀକାଳୀନ କଲ୍"
-                                    AppLanguage.HINDI -> "११२ आपातकालीन कॉल"
-                                    AppLanguage.BENGALI -> "১১২ জরুরি কল"
-                                    AppLanguage.TELUGU -> "112 అత్యవసర కాల్"
-                                    AppLanguage.TAMIL -> "112 அவசர அழைப்பு"
-                                    AppLanguage.SANTALI -> "᱑᱑᱒ ᱟᱹᱰᱤ ᱞᱟᱹᱠᱛᱤ ᱠᱚᱞ"
-                                    else -> "Call 112 Emergency"
-                                },
-                                fontWeight = FontWeight.Bold,
-                                color = Color.White,
-                                fontSize = 13.sp
-                            )
-                        },
-                        containerColor = Color(0xFFDC2626),
-                        contentColor = Color.White,
-                        modifier = Modifier
-                            .scale(fabPulseScale)
-                            .testTag("fab_emergency_call_112")
-                    )
-
-                    ExtendedFloatingActionButton(
-                        onClick = {
-                            BalasoreHapticHelper.vibrateButtonClick(context)
-                            viewModel.openFeatureSheet(UniqueFeatureSheetType.ASK_BALASORE_AI)
-                        },
-                        icon = {
-                            Icon(
-                                imageVector = Icons.Default.AutoAwesome,
-                                contentDescription = "Ask Baleshwar AI",
-                                tint = Color.White
-                            )
-                        },
-                        text = {
-                            Text(
-                                text = AppStrings.askAiButton(uiState.language),
-                                fontWeight = FontWeight.Bold,
-                                color = Color.White,
-                                fontSize = 12.sp
-                            )
-                        },
-                        containerColor = Color(0xFF0284C7),
-                        modifier = Modifier.testTag("fab_ask_balasore_ai")
-                    )
-                }
-            } else {
-                Column(
-                    horizontalAlignment = Alignment.End,
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    ExtendedFloatingActionButton(
-                        onClick = {
-                            BalasoreHapticHelper.vibrateButtonClick(context)
+            // Sleek Spring-Animated Coastal Speed-Dial FAB (replaces 3 stacked bouncing FABs)
+            CoastalSpeedDialFab(
+                language = uiState.language,
+                showEmergencyAction = uiState.selectedTab == 0 || uiState.selectedTab == 4,
+                onReportCivicIssue = {
+                    BalasoreHapticHelper.vibrateButtonClick(context)
+                    if (uiState.selectedTab == 0) {
+                        try {
+                            civicQuickCameraLauncher.launch(null)
+                        } catch (_: Exception) {
                             viewModel.openFeatureSheet(UniqueFeatureSheetType.MY_CIVIC_REPORTS)
-                        },
-                        icon = {
-                            Icon(
-                                imageVector = Icons.Default.QrCodeScanner,
-                                contentDescription = "Report Civic Issue",
-                                tint = Color.White
-                            )
-                        },
-                        text = {
-                            Text(
-                                text = if (uiState.language == AppLanguage.ODIA) "ସମସ୍ୟା ଜଣାନ୍ତୁ" else "Report Civic Issue",
-                                fontWeight = FontWeight.Bold,
-                                color = Color.White,
-                                fontSize = 12.sp
-                            )
-                        },
-                        containerColor = Color(0xFFEA580C),
-                        modifier = Modifier
-                            .scale(civicPulseScale)
-                            .testTag("fab_report_civic_issue")
-                    )
-
-                    ExtendedFloatingActionButton(
-                        onClick = {
-                            BalasoreHapticHelper.vibrateButtonClick(context)
-                            viewModel.openFeatureSheet(UniqueFeatureSheetType.ASK_BALASORE_AI)
-                        },
-                        icon = {
-                            Icon(
-                                imageVector = Icons.Default.AutoAwesome,
-                                contentDescription = "Ask Baleshwar AI",
-                                tint = Color.White
-                            )
-                        },
-                        text = {
-                            Text(
-                                text = AppStrings.askAiButton(uiState.language),
-                                fontWeight = FontWeight.Bold,
-                                color = Color.White
-                            )
-                        },
-                        containerColor = Color(0xFF0284C7),
-                        modifier = Modifier.testTag("fab_ask_balasore_ai")
-                    )
+                        }
+                    } else {
+                        viewModel.openFeatureSheet(UniqueFeatureSheetType.MY_CIVIC_REPORTS)
+                    }
+                },
+                onCallEmergency112 = {
+                    BalasoreHapticHelper.vibrateEmergencySos(context)
+                    triggerEmergency112Call()
+                },
+                onAskAi = {
+                    BalasoreHapticHelper.vibrateButtonClick(context)
+                    viewModel.openFeatureSheet(UniqueFeatureSheetType.ASK_BALASORE_AI)
                 }
-            }
+            )
         }
     ) { innerPadding ->
         Column(
@@ -1577,7 +1224,14 @@ fun BalasoreApp(
                 color = MaterialTheme.colorScheme.background
             ) {
                 Box(modifier = Modifier.fillMaxSize()) {
-                    when (uiState.selectedTab) {
+                    AnimatedContent(
+                        targetState = uiState.selectedTab,
+                        transitionSpec = {
+                            fadeIn(animationSpec = tween(220)) togetherWith fadeOut(animationSpec = tween(160))
+                        },
+                        label = "main_tab_transition"
+                    ) { activeTab ->
+                    when (activeTab) {
                         0 -> TourismScreen(
                             hotspots = uiState.hotspots,
                             templeRitualInfo = uiState.templeRitualInfo,
@@ -1793,6 +1447,7 @@ fun BalasoreApp(
                             }
                         )
                     }
+                    }
 
                     // Full App Watermark Overlay (Displays App Name & Logo across entire app)
                     AppWatermarkOverlay(
@@ -1801,13 +1456,13 @@ fun BalasoreApp(
                         opacity = uiState.watermarkOpacity
                     )
 
-                    // Persistent Emergency SOS Quick-Action Overlay with 1-Tap 112 Call, GPS SMS, and Voice Trigger
+                    // Persistent Emergency SOS Quick-Action Overlay positioned cleanly at BottomStart to avoid FAB overlap
                     PersistentEmergencySosOverlay(
                         language = uiState.language,
                         onTriggerSosCall = { triggerEmergency112Call() },
                         modifier = Modifier
-                            .align(Alignment.BottomEnd)
-                            .padding(end = 16.dp, bottom = 16.dp)
+                            .align(Alignment.BottomStart)
+                            .padding(start = 16.dp, bottom = 16.dp)
                     )
                 }
             }
@@ -3309,6 +2964,8 @@ fun BalasoreApp(
                 UniqueFeatureSheetType.OSM_OFFLINE_TOURISM_MAP -> {
                     com.example.ui.features.map.BalasoreTourismOsmMapScreen(
                         language = uiState.language,
+                        civicReports = uiState.myCivicReports,
+                        firestoreCivicReports = uiState.firestoreUserReports,
                         onOpenCivicMap = {
                             viewModel.openFeatureSheet(UniqueFeatureSheetType.CIVIC_ISSUES_MAP)
                         },
@@ -3471,6 +3128,8 @@ fun BalasoreApp(
                     com.example.ui.features.map.BalasoreTourismInteractiveMapSheet(
                         language = uiState.language,
                         hotspots = uiState.hotspots,
+                        civicReports = uiState.myCivicReports,
+                        firestoreCivicReports = uiState.firestoreUserReports,
                         onClose = { viewModel.closeFeatureSheet() }
                     )
                 }

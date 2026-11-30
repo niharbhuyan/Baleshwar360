@@ -28,16 +28,16 @@ object BalasoreNotificationHelper {
     const val CHANNEL_NAME_COASTAL_FLOOD = "Coastal Flood & Sluice Warnings"
 
     const val CHANNEL_ID_NEWS = "balasore_breaking_news"
-    const val CHANNEL_NAME_NEWS = "Balasore Breaking News"
+    const val CHANNEL_NAME_NEWS = "Baleshwar Breaking News"
 
     const val CHANNEL_ID_TRANSPORT_ALERTS = "balasore_transport_alerts"
-    const val CHANNEL_NAME_TRANSPORT_ALERTS = "Balasore Transport & Delay Alerts"
+    const val CHANNEL_NAME_TRANSPORT_ALERTS = "Baleshwar Transport & Delay Alerts"
 
     const val CHANNEL_ID_CHANDIPUR_HIGH_TIDE = "chandipur_high_tide_alerts"
     const val CHANNEL_NAME_CHANDIPUR_HIGH_TIDE = "Chandipur Beach High Tide Safety Alerts"
 
     const val CHANNEL_ID_TOURISM = "balasore_tourism_hotspots"
-    const val CHANNEL_NAME_TOURISM = "Balasore Tourism Hotspots & Heritage Updates"
+    const val CHANNEL_NAME_TOURISM = "Baleshwar Tourism Hotspots & Heritage Updates"
 
     const val EXTRA_TARGET_TAB = "target_tab"
     const val EXTRA_ARTICLE_ID = "article_id"
@@ -113,7 +113,7 @@ object BalasoreNotificationHelper {
                 CHANNEL_NAME_TRANSPORT_ALERTS,
                 NotificationManager.IMPORTANCE_HIGH
             ).apply {
-                description = "Live delay warnings, platform/bay reassignments, and cancellations for Balasore trains and buses"
+                description = "Live delay warnings, platform/bay reassignments, and cancellations for Baleshwar trains and buses"
                 enableLights(true)
                 lightColor = Color.rgb(234, 88, 12)
                 enableVibration(true)
@@ -259,7 +259,7 @@ object BalasoreNotificationHelper {
             .setStyle(
                 NotificationCompat.BigTextStyle()
                     .bigText("$message\n\nHydro Gauge: $riverLevelGauge\nAction: Evacuate low-lying riverine wards & follow ODRAF advisories.")
-                    .setSummaryText("Balasore Coastal Flood Alert • $alertLevel")
+                    .setSummaryText("Baleshwar Coastal Flood Alert • $alertLevel")
             )
             .setColor(0xFF0284C7.toInt()) // Deep Cyan Blue
             .setPriority(NotificationCompat.PRIORITY_MAX)
@@ -457,8 +457,8 @@ object BalasoreNotificationHelper {
             .setContentText(message)
             .setStyle(
                 NotificationCompat.BigTextStyle()
-                    .bigText("$message\n\n• Delay: +$delayMinutes mins\n• Platform/Bay: $platformOrBay\n• Balasore Junction / Central Bus Stand Hub")
-                    .setSummaryText("Balasore Transport Alert • $transportNumber")
+                    .bigText("$message\n\n• Delay: +$delayMinutes mins\n• Platform/Bay: $platformOrBay\n• Baleshwar Junction / Central Bus Stand Hub")
+                    .setSummaryText("Baleshwar Transport Alert • $transportNumber")
             )
             .setColor(if (delayMinutes >= 30) Color.rgb(220, 38, 38) else Color.rgb(234, 88, 12))
             .setPriority(NotificationCompat.PRIORITY_HIGH)
@@ -616,7 +616,7 @@ object BalasoreNotificationHelper {
             .setStyle(
                 NotificationCompat.BigTextStyle()
                     .bigText(expandedBody)
-                    .setSummaryText("Balasore Tourism Hotspot • $spotName")
+                    .setSummaryText("Baleshwar Tourism Hotspot • $spotName")
             )
             .setColor(Color.rgb(0, 121, 107)) // Deep Teal
             .setPriority(NotificationCompat.PRIORITY_HIGH)
@@ -639,8 +639,8 @@ object BalasoreNotificationHelper {
     fun triggerSampleBreakingNews(context: Context) {
         showBreakingNewsNotification(
             context = context,
-            title = "Balasore Medical College Opens Advanced 24/7 Cardiac Unit",
-            message = "Fakir Mohan Medical College & Hospital (FMMCH) Balasore inaugurates modern Cath Lab facility and emergency cardiac care for coastal district citizens.",
+            title = "Baleshwar Medical College Opens Advanced 24/7 Cardiac Unit",
+            message = "Fakir Mohan Medical College & Hospital (FMMCH) Baleshwar inaugurates modern Cath Lab facility and emergency cardiac care for coastal district citizens.",
             articleId = "fmmch_cardiac_unit_2026"
         )
     }
@@ -729,8 +729,8 @@ object BalasoreNotificationHelper {
     fun triggerSampleCommunityAnnouncement(context: Context) {
         showCommunityAnnouncementNotification(
             context = context,
-            title = "Important Community Announcement: Balasore Ward Sabha & Public Health Camp",
-            message = "Balasore Municipality & District Administration invite residents of Wards 1–31 to the weekend Civic Town Hall & Free Health Checkup Camp at Gandhi Smruti Bhawan from 8:30 AM."
+            title = "Important Community Announcement: Baleshwar Ward Sabha & Public Health Camp",
+            message = "Baleshwar Municipality & District Administration invite residents of Wards 1–31 to the weekend Civic Town Hall & Free Health Checkup Camp at Gandhi Smruti Bhawan from 8:30 AM."
         )
     }
 }

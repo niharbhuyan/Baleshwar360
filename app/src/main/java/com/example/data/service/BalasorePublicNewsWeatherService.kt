@@ -97,8 +97,6 @@ class BalasorePublicNewsWeatherService(
         const val BALASORE_LON = 86.9335
         private const val GOOGLE_NEWS_BALASORE_RSS =
             "https://news.google.com/rss/search?q=Balasore+OR+Chandipur+OR+Baleshwar+Odisha&hl=en-IN&gl=IN&ceid=IN:en"
-        private const val NEWSAPI_BALASORE_URL =
-            "https://newsapi.org/v2/everything?q=(Balasore%20OR%20Baleshwar%20OR%20Chandipur)%20AND%20Odisha&language=en&sortBy=publishedAt&pageSize=8"
         private const val STALE_THRESHOLD_MS = 6 * 60 * 60 * 1000L // 6 hours within the same day
         private const val MAX_STORED_HEADLINES = 8
 
@@ -350,51 +348,6 @@ class BalasorePublicNewsWeatherService(
             else -> "Local Room News Cache"
         }
         return merged to sourceLabel
-    }
-
-    private fun fetchNewsApiArticles(apiKey: String): List<DailyPublicNewsItem> {
-        val request = Request.Builder()
-            .url(NEWSAPI_BALASORE_URL)
-            .header("X-Api-Key", apiKey)
-            .header("User-Agent", "Baleshwar360-Android/1.0")
-            .header("Accept", "application/json")
-            .get()
-            .build()
-
-        httpClient.newCall(request).execute().use { response ->
-            if (!response.isSuccessful) {
-                throw IllegalStateException("NewsAPI returned HTTP ${response.code}")
-            }
-            val body = response.body?.string().orEmpty()
-            if (body.isBlank()) return emptyList()
-            val root = org.json.JSONObject(body)
-            val articles = root.optJSONArray("articles") ?: return emptyList()
-            val out = mutableListOf<DailyPublicNewsItem>()
-            for (i in 0 until articles.length()) {
-                val obj = articles.optJSONObject(i) ?: continue
-                val title = obj.optString("title").trim()
-                if (title.isBlank() || title.equals("[Removed]", ignoreCase = true)) continue
-                val sourceName = obj.optJSONObject("source")?.optString("name")?.trim()
-                    ?.ifBlank { "NewsAPI" } ?: "NewsAPI"
-                val url = obj.optString("url").trim()
-                val publishedAt = obj.optString("publishedAt").trim().take(10).ifBlank { "Today" }
-                val safeUrl = url.takeIf {
-                    it.startsWith("https://", ignoreCase = true) || it.startsWith("http://", ignoreCase = true)
-                } ?: continue
-                out.add(
-                    DailyPublicNewsItem(
-                        id = "newsapi_${abs(title.hashCode())}",
-                        title = title.take(180),
-                        source = sourceName.take(60),
-                        category = classifyNewsCategory(title),
-                        publishedAt = publishedAt,
-                        url = safeUrl
-                    )
-                )
-                if (out.size >= MAX_STORED_HEADLINES) break
-            }
-            return out
-        }
     }
 
     private fun fetchPublicBalasoreNewsRss(): List<DailyPublicNewsItem> {

@@ -1,7 +1,12 @@
 package com.example.ui.features.map
 
+import android.Manifest
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
@@ -9,13 +14,19 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Engineering
 import androidx.compose.material.icons.filled.LocalHospital
 import androidx.compose.material.icons.filled.LocalPolice
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material.icons.filled.Navigation
+import androidx.compose.material.icons.filled.NotificationsActive
+import androidx.compose.material.icons.filled.NotificationsNone
 import androidx.compose.material.icons.filled.RateReview
+import androidx.compose.material.icons.filled.ReportProblem
+import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -30,14 +41,22 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import com.example.data.local.CivicReportEntity
+import com.example.data.repository.DefaultData
 import com.example.data.maps.BalasoreGeoNewsLocation
 import com.example.data.maps.BalasoreInteractiveMapDataSource
 import com.example.data.maps.BalasoreWeatherAlertZone
 import com.example.data.model.AppLanguage
 import com.example.data.model.CycloneShelter
+import com.example.data.model.FirestoreUserReport
 import com.example.data.model.Hotspot
+import com.example.data.notification.HeritageGeofenceEvaluation
+import com.example.data.notification.HeritageGeofenceManager
 import com.example.data.repository.BalasoreRepository
 import com.example.data.repository.toEntity
+import com.example.ui.screens.CivicEyeLayersMapHelper
+import com.google.android.gms.maps.GoogleMap
+import com.google.android.gms.maps.model.LatLng
 import org.osmdroid.config.Configuration
 import org.osmdroid.tileprovider.tilesource.TileSourceFactory
 import org.osmdroid.util.GeoPoint
@@ -48,6 +67,7 @@ import kotlin.math.*
 
 enum class BalasoreMapLayer(val label: String) {
     ALL("All Layers"),
+    CIVIC_EYE("Civic Eye Issues"),
     NEWS_LOCATIONS("News Locations"),
     WEATHER_ALERTS("Weather Alert Areas"),
     HOTSPOTS("Tourism Hotspots"),
@@ -82,18 +102,22 @@ fun BalasoreTourismInteractiveMapSheet(
     onClose: () -> Unit = {},
     hotspots: List<Hotspot> = BalasoreRepository.hotspots,
     cycloneShelters: List<CycloneShelter> = BalasoreRepository.cycloneShelters,
+    civicReports: List<CivicReportEntity> = emptyList(),
+    firestoreCivicReports: List<FirestoreUserReport> = emptyList(),
     isOdia: Boolean = (language == AppLanguage.ODIA),
     initialSelectedHotspot: Hotspot? = null,
     onSelectHotspotForDetail: (Hotspot) -> Unit = {},
     onDismiss: () -> Unit = onClose
 ) {
     var activeLayer by remember { mutableStateOf(BalasoreMapLayer.ALL) }
+    var selectedCivicStatus by remember { mutableStateOf<CivicPinStatusStyle?>(null) }
     var userLat by remember { mutableStateOf(21.4934) }
     var userLon by remember { mutableStateOf(86.9325) }
     var selectedHotspotModal by remember(hotspots, initialSelectedHotspot) {
         mutableStateOf<Hotspot?>(initialSelectedHotspot ?: hotspots.firstOrNull())
     }
     var reviewModalHotspot by remember { mutableStateOf<Hotspot?>(null) }
+    var selectedCivicModal by remember { mutableStateOf<CivicReportEntity?>(null) }
     var selectedNewsModal by remember { mutableStateOf<BalasoreGeoNewsLocation?>(null) }
     var selectedWeatherZoneModal by remember { mutableStateOf<BalasoreWeatherAlertZone?>(null) }
     var selectedPoiSummary by remember {
@@ -104,6 +128,11 @@ fun BalasoreTourismInteractiveMapSheet(
 
     val geoNewsList = remember { BalasoreInteractiveMapDataSource.BALASORE_GEO_NEWS_LOCATIONS }
     val weatherZonesList = remember { BalasoreInteractiveMapDataSource.BALASORE_WEATHER_ALERT_ZONES }
+    val mergedCivicReports = remember(civicReports, firestoreCivicReports) {
+        val merged = CivicEyeLayersMapHelper.mergeCivicEyeReports(civicReports, firestoreCivicReports)
+        merged.ifEmpty { DefaultData.getDefaultCivicReports() }
+            .filter { it.latitude != null && it.longitude != null }
+    }
 
     val civicPois = remember(cycloneShelters, hotspots, geoNewsList, weatherZonesList, isOdia) {
         val list = mutableListOf(
@@ -177,6 +206,8 @@ fun BalasoreTourismInteractiveMapSheet(
     }
 
     val sheetContext = LocalContext.current
+    val hasGoogleMapsKey = remember(sheetContext) { hasValidGoogleMapsApiKey(sheetContext) }
+    val sheetGoogleController = remember { BalasoreGoogleMapController() }
     var isCachedOfflineMode by remember {
         mutableStateOf(
             com.example.data.maps.BalasoreOfflineTileCacheManager.isCachedOfflineMapMode(
@@ -185,8 +216,58 @@ fun BalasoreTourismInteractiveMapSheet(
             )
         )
     }
+    val useGoogleMapsSheet = hasGoogleMapsKey && !isCachedOfflineMode
     // Radius-based proximity filtering (null = All, 5.0 = Within 5km, 10.0 = Within 10km, 25.0 = Within 25km)
     var selectedRadiusKm by remember { mutableStateOf<Double?>(null) }
+
+    // 500-meter Heritage Geofencing state & permission launcher
+    val sheetHeritageEntities = remember(hotspots) {
+        HeritageGeofenceManager.filterHeritageHotspots(hotspots.map { it.toEntity() })
+    }
+    var sheetHeritageGeofenceEnabled by remember(sheetContext) {
+        mutableStateOf(
+            HeritageGeofenceManager.isEnabled(sheetContext) &&
+                HeritageGeofenceManager.hasLocationPermission(sheetContext)
+        )
+    }
+    var sheetHeritageEval by remember { mutableStateOf<HeritageGeofenceEvaluation?>(null) }
+    val sheetGeofencePermLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestMultiplePermissions()
+    ) { grants ->
+        val locGranted = grants[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
+            grants[Manifest.permission.ACCESS_COARSE_LOCATION] == true ||
+            HeritageGeofenceManager.hasLocationPermission(sheetContext)
+        if (locGranted) {
+            val count = HeritageGeofenceManager.registerHeritageGeofences(sheetContext, sheetHeritageEntities)
+            sheetHeritageGeofenceEnabled = true
+            Toast.makeText(sheetContext, "Heritage 500m Geofence Active ($count sites)", Toast.LENGTH_SHORT).show()
+        } else {
+            sheetHeritageGeofenceEnabled = false
+            Toast.makeText(sheetContext, "Allow Location & Notifications for 500m Heritage alerts", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    DisposableEffect(sheetHeritageGeofenceEnabled, sheetHeritageEntities, language) {
+        if (!sheetHeritageGeofenceEnabled || sheetHeritageEntities.isEmpty() || !HeritageGeofenceManager.hasLocationPermission(sheetContext)) {
+            onDispose { }
+        } else {
+            HeritageGeofenceManager.registerHeritageGeofences(sheetContext, sheetHeritageEntities)
+            val listener = HeritageGeofenceManager.startForegroundLocationUpdates(sheetContext) { loc ->
+                userLat = loc.latitude
+                userLon = loc.longitude
+                sheetHeritageEval = HeritageGeofenceManager.evaluateLocationAgainstHeritageGeofences(
+                    context = sheetContext,
+                    userLat = loc.latitude,
+                    userLng = loc.longitude,
+                    hotspots = sheetHeritageEntities,
+                    language = language
+                )
+            }
+            onDispose {
+                HeritageGeofenceManager.stopForegroundLocationUpdates(sheetContext, listener)
+            }
+        }
+    }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -237,13 +318,21 @@ fun BalasoreTourismInteractiveMapSheet(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = if (isCachedOfflineMode) "Cached Offline Map Mode" else "Live Online Map Mode",
+                            text = if (isCachedOfflineMode) {
+                                "Cached Offline Map Mode (OSM)"
+                            } else if (useGoogleMapsSheet) {
+                                "Google Maps SDK • Live Interactive Mode"
+                            } else {
+                                "Live Online Map Mode"
+                            },
                             style = MaterialTheme.typography.labelLarge,
                             fontWeight = FontWeight.Bold
                         )
                         Text(
                             text = if (isCachedOfflineMode) {
                                 "Using cached offline tiles • Saves data & works without connectivity"
+                            } else if (useGoogleMapsSheet) {
+                                "Tap any pin for description, entry fee & timings • Switch on for Offline OSM"
                             } else {
                                 "Streaming live online tiles • Switch to Cached Offline Map to save data"
                             },
@@ -273,6 +362,19 @@ fun BalasoreTourismInteractiveMapSheet(
                     selected = activeLayer == BalasoreMapLayer.ALL,
                     onClick = { activeLayer = BalasoreMapLayer.ALL },
                     label = { Text("All") }
+                )
+                FilterChip(
+                    selected = activeLayer == BalasoreMapLayer.CIVIC_EYE,
+                    onClick = {
+                        activeLayer = BalasoreMapLayer.CIVIC_EYE
+                        selectedCivicModal = mergedCivicReports.firstOrNull()
+                        selectedNewsModal = null
+                        selectedWeatherZoneModal = null
+                        selectedHotspotModal = null
+                    },
+                    leadingIcon = { Icon(Icons.Default.ReportProblem, contentDescription = null, modifier = Modifier.size(16.dp)) },
+                    label = { Text(if (isOdia) "ସିଭିକ୍ ଆଇ (${mergedCivicReports.size})" else "Civic Eye (${mergedCivicReports.size})") },
+                    modifier = Modifier.testTag("map_filter_civic_eye_chip")
                 )
                 FilterChip(
                     selected = activeLayer == BalasoreMapLayer.NEWS_LOCATIONS,
@@ -364,6 +466,111 @@ fun BalasoreTourismInteractiveMapSheet(
                         modifier = Modifier.testTag("map_radius_filter_$tagSuffix")
                     )
                 }
+                FilterChip(
+                    selected = sheetHeritageGeofenceEnabled,
+                    onClick = {
+                        if (sheetHeritageGeofenceEnabled) {
+                            HeritageGeofenceManager.unregisterHeritageGeofences(sheetContext, sheetHeritageEntities)
+                            sheetHeritageGeofenceEnabled = false
+                            sheetHeritageEval = null
+                        } else {
+                            val needed = buildList {
+                                if (!HeritageGeofenceManager.hasLocationPermission(sheetContext)) {
+                                    add(Manifest.permission.ACCESS_FINE_LOCATION)
+                                    add(Manifest.permission.ACCESS_COARSE_LOCATION)
+                                }
+                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                                    !HeritageGeofenceManager.hasNotificationPermission(sheetContext)
+                                ) {
+                                    add(Manifest.permission.POST_NOTIFICATIONS)
+                                }
+                            }
+                            if (needed.isNotEmpty()) {
+                                sheetGeofencePermLauncher.launch(needed.toTypedArray())
+                            } else {
+                                HeritageGeofenceManager.registerHeritageGeofences(sheetContext, sheetHeritageEntities)
+                                sheetHeritageGeofenceEnabled = true
+                            }
+                        }
+                    },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = if (sheetHeritageGeofenceEnabled) Icons.Default.NotificationsActive else Icons.Default.NotificationsNone,
+                            contentDescription = null,
+                            modifier = Modifier.size(15.dp)
+                        )
+                    },
+                    label = {
+                        Text(
+                            text = if (isOdia) "ଐତିହ୍ୟ ୫୦୦ମି" else "Heritage 500m Alert",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    },
+                    colors = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = Color(0xFF4F46E5),
+                        selectedLabelColor = Color.White,
+                        selectedLeadingIconColor = Color(0xFFFDE68A)
+                    ),
+                    modifier = Modifier.testTag("interactive_sheet_heritage_geofence_chip")
+                )
+            }
+
+            // Civic Eye Pin Status Sub-Filter (Pending, In Progress, Resolved) when Civic Eye pins are visible
+            if (activeLayer == BalasoreMapLayer.ALL || activeLayer == BalasoreMapLayer.CIVIC_EYE) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState())
+                        .padding(top = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = if (isOdia) "ସିଭିକ୍ ପିନ୍:" else "Civic Pins:",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    FilterChip(
+                        selected = selectedCivicStatus == null,
+                        onClick = { selectedCivicStatus = null },
+                        label = { Text("All (${mergedCivicReports.size})", fontSize = 11.sp) }
+                    )
+                    FilterChip(
+                        selected = selectedCivicStatus == CivicPinStatusStyle.PENDING,
+                        onClick = {
+                            selectedCivicStatus = if (selectedCivicStatus == CivicPinStatusStyle.PENDING) null else CivicPinStatusStyle.PENDING
+                        },
+                        leadingIcon = {
+                            Icon(Icons.Default.Schedule, contentDescription = null, tint = Color(0xFFD97706), modifier = Modifier.size(14.dp))
+                        },
+                        label = { Text("Pending", fontSize = 11.sp) },
+                        modifier = Modifier.testTag("interactive_map_civic_pending_chip")
+                    )
+                    FilterChip(
+                        selected = selectedCivicStatus == CivicPinStatusStyle.IN_PROGRESS,
+                        onClick = {
+                            selectedCivicStatus = if (selectedCivicStatus == CivicPinStatusStyle.IN_PROGRESS) null else CivicPinStatusStyle.IN_PROGRESS
+                        },
+                        leadingIcon = {
+                            Icon(Icons.Default.Engineering, contentDescription = null, tint = Color(0xFF0284C7), modifier = Modifier.size(14.dp))
+                        },
+                        label = { Text("In Progress", fontSize = 11.sp) },
+                        modifier = Modifier.testTag("interactive_map_civic_in_progress_chip")
+                    )
+                    FilterChip(
+                        selected = selectedCivicStatus == CivicPinStatusStyle.RESOLVED,
+                        onClick = {
+                            selectedCivicStatus = if (selectedCivicStatus == CivicPinStatusStyle.RESOLVED) null else CivicPinStatusStyle.RESOLVED
+                        },
+                        leadingIcon = {
+                            Icon(Icons.Default.CheckCircle, contentDescription = null, tint = Color(0xFF15803D), modifier = Modifier.size(14.dp))
+                        },
+                        label = { Text("Resolved", fontSize = 11.sp) },
+                        modifier = Modifier.testTag("interactive_map_civic_resolved_chip")
+                    )
+                }
             }
 
             Spacer(modifier = Modifier.height(8.dp))
@@ -373,6 +580,132 @@ fun BalasoreTourismInteractiveMapSheet(
                     .fillMaxWidth()
                     .weight(1f)
             ) {
+                if (useGoogleMapsSheet) {
+                    val visibleHotspotEntities = remember(hotspots, activeLayer, userLat, userLon, selectedRadiusKm) {
+                        if (activeLayer != BalasoreMapLayer.ALL && activeLayer != BalasoreMapLayer.HOTSPOTS) {
+                            emptyList()
+                        } else {
+                            hotspots.mapIndexedNotNull { idx, h ->
+                                val lat = if (h.latitude > 1.0) h.latitude else 21.4446 + (idx * 0.018)
+                                val lon = if (h.longitude > 1.0) h.longitude else 87.0149 - (idx * 0.022)
+                                val distKm = haversineKm(userLat, userLon, lat, lon)
+                                if (selectedRadiusKm != null && distKm > selectedRadiusKm!!) {
+                                    null
+                                } else {
+                                    h.toEntity().copy(
+                                        latitude = lat,
+                                        longitude = lon,
+                                        distanceKmFromBls = distKm.roundToInt()
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    val visibleCivicEntities = remember(mergedCivicReports, activeLayer, selectedCivicStatus, userLat, userLon, selectedRadiusKm) {
+                        if (activeLayer != BalasoreMapLayer.ALL && activeLayer != BalasoreMapLayer.CIVIC_EYE) {
+                            emptyList()
+                        } else {
+                            mergedCivicReports.filter { rep ->
+                                val rLat = rep.latitude ?: return@filter false
+                                val rLon = rep.longitude ?: return@filter false
+                                val style = CivicPinStatusStyle.resolve(rep.status)
+                                val matchesStatus = selectedCivicStatus == null || selectedCivicStatus == style
+                                val distKm = haversineKm(userLat, userLon, rLat, rLon)
+                                matchesStatus && (selectedRadiusKm == null || distKm <= selectedRadiusKm!!)
+                            }
+                        }
+                    }
+                    val visibleWeatherZones = remember(weatherZonesList, activeLayer, userLat, userLon, selectedRadiusKm) {
+                        if (activeLayer != BalasoreMapLayer.ALL && activeLayer != BalasoreMapLayer.WEATHER_ALERTS) {
+                            emptyList()
+                        } else {
+                            weatherZonesList.filter { wx ->
+                                val distKm = haversineKm(userLat, userLon, wx.centerLat, wx.centerLng)
+                                selectedRadiusKm == null || distKm <= selectedRadiusKm!!
+                            }
+                        }
+                    }
+                    val visibleExtraPois = remember(civicPois, activeLayer, userLat, userLon, selectedRadiusKm) {
+                        civicPois.filter { poi ->
+                            poi.layer != BalasoreMapLayer.HOTSPOTS &&
+                                (activeLayer == BalasoreMapLayer.ALL || poi.layer == activeLayer) &&
+                                (selectedRadiusKm == null || haversineKm(userLat, userLon, poi.latitude, poi.longitude) <= selectedRadiusKm!!)
+                        }
+                    }
+
+                    BalasoreGoogleTourismMapView(
+                        hotspots = visibleHotspotEntities,
+                        civicReports = visibleCivicEntities,
+                        extraPois = visibleExtraPois,
+                        weatherZones = visibleWeatherZones,
+                        heritageGeofenceSpots = if (sheetHeritageGeofenceEnabled) sheetHeritageEntities else emptyList(),
+                        triggeredHeritageIds = sheetHeritageEval?.insideMatches?.map { it.spot.id }?.toSet().orEmpty(),
+                        heritageGeofenceRadiusMeters = HeritageGeofenceManager.HERITAGE_GEOFENCE_RADIUS_METERS.toDouble(),
+                        radiusCenter = LatLng(userLat, userLon),
+                        radiusKm = selectedRadiusKm,
+                        selectedHotspotId = selectedHotspotModal?.id,
+                        selectedCivicReportId = selectedCivicModal?.id,
+                        language = language,
+                        mapType = GoogleMap.MAP_TYPE_NORMAL,
+                        initialCenter = LatLng(userLat, userLon),
+                        initialZoom = 11.4f,
+                        controller = sheetGoogleController,
+                        onHotspotSelected = { tappedEntity ->
+                            val matched = hotspots.find { it.id == tappedEntity.id }
+                            if (matched != null) {
+                                selectedHotspotModal = matched
+                                selectedCivicModal = null
+                                selectedNewsModal = null
+                                selectedWeatherZoneModal = null
+                                selectedPoiSummary = "${matched.name} • ${matched.location} • ${matched.timing}"
+                            }
+                        },
+                        onHotspotInfoWindowClick = { tappedEntity ->
+                            val matched = hotspots.find { it.id == tappedEntity.id }
+                            if (matched != null) {
+                                selectedHotspotModal = matched
+                                onSelectHotspotForDetail(matched)
+                            }
+                        },
+                        onCivicReportSelected = { tappedCivic ->
+                            val style = CivicPinStatusStyle.resolve(tappedCivic.status)
+                            selectedCivicModal = tappedCivic
+                            selectedHotspotModal = null
+                            selectedNewsModal = null
+                            selectedWeatherZoneModal = null
+                            selectedPoiSummary = "[${style.labelEn}] ${tappedCivic.title} • ${tappedCivic.wardLocation}"
+                        },
+                        onExtraPoiSelected = { poi ->
+                            val matchedNews = geoNewsList.find { "news_${it.id}" == poi.id }
+                            val matchedWx = weatherZonesList.find { "wx_${it.id}" == poi.id }
+                            selectedPoiSummary = "${poi.name} • ${poi.subtitle} (${poi.contactPhone})"
+                            when {
+                                matchedNews != null -> {
+                                    selectedNewsModal = matchedNews
+                                    selectedCivicModal = null
+                                    selectedWeatherZoneModal = null
+                                    selectedHotspotModal = null
+                                }
+                                matchedWx != null -> {
+                                    selectedWeatherZoneModal = matchedWx
+                                    selectedCivicModal = null
+                                    selectedNewsModal = null
+                                    selectedHotspotModal = null
+                                }
+                            }
+                        },
+                        onWeatherZoneClick = { wxZone ->
+                            selectedWeatherZoneModal = wxZone
+                            selectedCivicModal = null
+                            selectedNewsModal = null
+                            selectedHotspotModal = null
+                            selectedPoiSummary = "${wxZone.emoji} ${wxZone.alertTitleEn} • Wind ${wxZone.windSpeedKmh} km/h • Rain ${wxZone.expectedRainfallMm} mm"
+                        },
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .testTag("interactive_sheet_google_map_view")
+                    )
+                } else {
                 val sheetTileProvider = remember {
                     com.example.data.maps.BalasoreOsmOfflineTileProvider(sheetContext.applicationContext ?: sheetContext)
                 }
@@ -406,6 +739,33 @@ fun BalasoreTourismInteractiveMapSheet(
                         mapView.setUseDataConnection(!isCachedOfflineMode)
                         com.example.data.maps.BalasoreOsmDarkStyleHelper.applyMapColorStyle(mapView, true)
                         mapView.overlays.clear()
+
+                        // Draw 500-meter Heritage Geofence circles on OSMDroid fallback
+                        if (sheetHeritageGeofenceEnabled) {
+                            val triggeredIds = sheetHeritageEval?.insideMatches?.map { it.spot.id }?.toSet().orEmpty()
+                            sheetHeritageEntities.forEach { hSpot ->
+                                val isTriggered = hSpot.id in triggeredIds
+                                val geofencePolygon = Polygon(mapView).apply {
+                                    points = Polygon.pointsAsCircle(
+                                        GeoPoint(hSpot.latitude, hSpot.longitude),
+                                        HeritageGeofenceManager.HERITAGE_GEOFENCE_RADIUS_METERS.toDouble()
+                                    )
+                                    fillPaint.color = if (isTriggered) {
+                                        android.graphics.Color.argb(66, 16, 185, 129)
+                                    } else {
+                                        android.graphics.Color.argb(42, 99, 102, 241)
+                                    }
+                                    outlinePaint.color = if (isTriggered) {
+                                        android.graphics.Color.rgb(5, 150, 105)
+                                    } else {
+                                        android.graphics.Color.rgb(79, 70, 229)
+                                    }
+                                    outlinePaint.strokeWidth = 4f
+                                    title = "500m Heritage Geofence • ${hSpot.name}"
+                                }
+                                mapView.overlays.add(geofencePolygon)
+                            }
+                        }
 
                         // Draw Weather Alert Area circular polygons when All or Weather Alerts layer is active
                         if (activeLayer == BalasoreMapLayer.ALL || activeLayer == BalasoreMapLayer.WEATHER_ALERTS) {
@@ -526,14 +886,47 @@ fun BalasoreTourismInteractiveMapSheet(
                             }
                             mapView.overlays.add(marker)
                         }
+
+                        // Render Civic Eye reported issue pins with distinct Pending / In-Progress / Resolved icons
+                        if (activeLayer == BalasoreMapLayer.ALL || activeLayer == BalasoreMapLayer.CIVIC_EYE) {
+                            mergedCivicReports.forEach { report ->
+                                val repLat = report.latitude ?: return@forEach
+                                val repLon = report.longitude ?: return@forEach
+                                val statusStyle = CivicPinStatusStyle.resolve(report.status)
+                                val matchesStatus = selectedCivicStatus == null || selectedCivicStatus == statusStyle
+                                val distKm = haversineKm(userLat, userLon, repLat, repLon)
+                                val matchesRadius = selectedRadiusKm == null || distKm <= selectedRadiusKm!!
+                                if (matchesStatus && matchesRadius) {
+                                    val civicMarker = buildCivicEyeOverlayMarker(
+                                        mapView = mapView,
+                                        context = sheetContext,
+                                        report = report,
+                                        language = language,
+                                        isSelected = selectedCivicModal?.id == report.id,
+                                        onMarkerTapped = { tapped ->
+                                            selectedCivicModal = tapped
+                                            selectedNewsModal = null
+                                            selectedWeatherZoneModal = null
+                                            selectedHotspotModal = null
+                                            selectedPoiSummary = "[${statusStyle.labelEn}] ${tapped.title} • ${tapped.wardLocation}"
+                                        }
+                                    )
+                                    mapView.overlays.add(civicMarker)
+                                }
+                            }
+                        }
                         mapView.invalidate()
                     }
                 )
+                }
 
                 SmallFloatingActionButton(
                     onClick = {
                         userLat = 21.4446
                         userLon = 87.0149
+                        if (useGoogleMapsSheet) {
+                            sheetGoogleController.animateTo(21.4446, 87.0149, 12.2f)
+                        }
                         selectedPoiSummary = "Centered on Chandipur Coastline (21.4446° N, 87.0149° E)"
                     },
                     modifier = Modifier
@@ -545,11 +938,115 @@ fun BalasoreTourismInteractiveMapSheet(
                 }
             }
 
-            // Tapped Marker Detail Modal: News Location OR Weather Alert Area OR Tourist Hotspot
+            // Tapped Marker Detail Modal: Civic Eye OR News Location OR Weather Alert Area OR Tourist Hotspot
+            val activeCivic = selectedCivicModal
             val activeNews = selectedNewsModal
             val activeWx = selectedWeatherZoneModal
             val spot = selectedHotspotModal
-            if (activeNews != null) {
+            if (activeCivic != null) {
+                val cStyle = CivicPinStatusStyle.resolve(activeCivic.status)
+                val cAccent = Color(cStyle.primaryColor)
+                val cIcon = when (cStyle) {
+                    CivicPinStatusStyle.PENDING -> Icons.Default.Schedule
+                    CivicPinStatusStyle.IN_PROGRESS -> Icons.Default.Engineering
+                    CivicPinStatusStyle.RESOLVED -> Icons.Default.CheckCircle
+                }
+                Spacer(modifier = Modifier.height(8.dp))
+                Card(
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    border = BorderStroke(1.5.dp, cAccent.copy(alpha = 0.55f)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("interactive_map_civic_modal")
+                ) {
+                    Column(
+                        modifier = Modifier.padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Surface(
+                                    shape = RoundedCornerShape(999.dp),
+                                    color = cAccent.copy(alpha = 0.14f)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Icon(cIcon, contentDescription = null, tint = cAccent, modifier = Modifier.size(14.dp))
+                                        Text(
+                                            text = "Civic Eye • ${if (isOdia) cStyle.labelOr else cStyle.labelEn}",
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 11.sp,
+                                            color = cAccent
+                                        )
+                                    }
+                                }
+                                Text(
+                                    text = activeCivic.category,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            IconButton(onClick = { selectedCivicModal = null }, modifier = Modifier.size(28.dp)) {
+                                Icon(Icons.Default.Close, contentDescription = "Close Civic Eye Modal")
+                            }
+                        }
+                        Text(
+                            text = activeCivic.title,
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 13.5.sp
+                        )
+                        Text(
+                            text = activeCivic.description,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 2
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "${activeCivic.wardLocation} • ▲ ${activeCivic.upvotesCount} upvotes",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Button(
+                                onClick = {
+                                    TourismMapDirectionsHelper.launchDirections(
+                                        context = sheetContext,
+                                        spotName = activeCivic.title,
+                                        destLat = activeCivic.latitude ?: 21.4934,
+                                        destLng = activeCivic.longitude ?: 86.9135
+                                    )
+                                },
+                                colors = ButtonDefaults.buttonColors(containerColor = cAccent),
+                                shape = RoundedCornerShape(10.dp),
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+                            ) {
+                                Icon(Icons.Default.Navigation, contentDescription = null, modifier = Modifier.size(14.dp))
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(if (isOdia) "ସ୍ଥାନକୁ ଯାଆନ୍ତୁ" else "Navigate", fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+                }
+            } else if (activeNews != null) {
                 Spacer(modifier = Modifier.height(8.dp))
                 Card(
                     shape = RoundedCornerShape(16.dp),
@@ -763,15 +1260,55 @@ fun BalasoreTourismInteractiveMapSheet(
                         Text(
                             text = spot.description,
                             style = MaterialTheme.typography.bodySmall,
-                            maxLines = 2
+                            maxLines = 3
                         )
 
-                        Text(
-                            text = "🕒 ${spot.timing}",
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.primary
-                        )
+                        val resolvedEntity = remember(spot.id) { spot.toEntity() }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
+                                modifier = Modifier.weight(1.1f)
+                            ) {
+                                Column(modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp)) {
+                                    Text(
+                                        text = if (isOdia) "ସମୟ" else "Timings",
+                                        fontSize = 9.5.sp,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    Text(
+                                        text = spot.effectiveOperatingHours,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.primary,
+                                        maxLines = 1
+                                    )
+                                }
+                            }
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f),
+                                modifier = Modifier.weight(0.9f)
+                            ) {
+                                Column(modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp)) {
+                                    Text(
+                                        text = if (isOdia) "ପ୍ରବେଶ ଶୁଳ୍କ" else "Entry Fee",
+                                        fontSize = 9.5.sp,
+                                        color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
+                                    )
+                                    Text(
+                                        text = resolvedEntity.entryFee.ifBlank { "Free Entry" },
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                        maxLines = 1
+                                    )
+                                }
+                            }
+                        }
 
                         Row(
                             modifier = Modifier.fillMaxWidth(),

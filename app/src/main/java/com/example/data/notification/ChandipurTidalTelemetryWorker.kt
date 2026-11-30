@@ -29,6 +29,7 @@ import com.example.MainActivity
 import com.example.R
 import com.example.data.local.AppDatabase
 import com.example.data.local.ChandipurTideEntity
+import com.example.data.service.ChandipurLunarTideService
 import com.example.data.service.ChandipurSafeWalkService
 import com.example.ui.components.LocalTideCalculationEngine
 import kotlinx.coroutines.Dispatchers
@@ -156,57 +157,95 @@ class ChandipurTidalTelemetryWorker(
                 Log.w(TAG, "Widget update fallback: ${wEx.message}")
             }
 
-            // 5. Evaluate the 30-minute advance trigger condition:
-            // Trigger if:
-            // a) Force test trigger requested from UI, OR
-            // b) The safe walking window is not open yet, and will open in approximately 30 minutes
-            //    (window countdown between 20 and 35 minutes)
-            val is30MinApproaching = !isWindowOpenNow && minutesUntilNextSafeWindow in 20..35
+            // 5. Evaluate 30-minute advance trigger conditions for BOTH Low Tide & High Tide
+            val reminderConfig = ChandipurTideReminderPreferences.loadConfig(context)
+            val targetTideType = inputData.getString(KEY_TARGET_TIDE_TYPE).orEmpty().uppercase(Locale.US)
+            val minutesUntilNextHighTide = (liveTideResult.secondsUntilNextHighTide / 60L).toInt()
+            val lunarWindow = ChandipurLunarTideService.calculateSafeWalkWindow(context, nowMillis)
+            val minutesUntilNextLowTide = lunarWindow.minutesUntilLowTide.toInt()
+
+            val isLowTide30MinApproaching = reminderConfig.notifyBeforeLowTide && (
+                (!isWindowOpenNow && minutesUntilNextSafeWindow in 18..35) ||
+                    minutesUntilNextLowTide in 18..35
+                )
+            val isHighTide30MinApproaching = reminderConfig.notifyBeforeHighTide && (
+                minutesUntilNextHighTide in 18..35 || lunarWindow.minutesUntilHighTide in 18L..35L
+                )
 
             var notificationDispatched = false
             val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            val windowKey = "WINDOW_${liveTideResult.nextSafeWindowClockLabel}"
-            val lastNotifiedKey = prefs.getString(KEY_LAST_NOTIFIED_WINDOW_KEY, "")
-            val lastNotifyTime = prefs.getLong(KEY_LAST_NOTIFY_TIMESTAMP, 0L)
-            val cooldownMs = 60 * 60 * 1000L // 1 hour cooldown between alerts for the same window
+            val cooldownMs = 60 * 60 * 1000L // 1 hour cooldown per tide cycle
 
-            val shouldNotify = forceTrigger || (is30MinApproaching && (lastNotifiedKey != windowKey || (nowMillis - lastNotifyTime) > cooldownMs))
+            // 5A. 30-Min Low Tide / Safe Walk Window Opening Reminder
+            val lowWindowKey = "LOW_${liveTideResult.nextSafeWindowClockLabel}"
+            val lastLowKey = prefs.getString(KEY_LAST_NOTIFIED_WINDOW_KEY, "")
+            val lastLowTime = prefs.getLong(KEY_LAST_NOTIFY_TIMESTAMP, 0L)
+            val shouldNotifyLow = (forceTrigger && targetTideType != TIDE_TYPE_HIGH) ||
+                (isLowTide30MinApproaching && (lastLowKey != lowWindowKey || (nowMillis - lastLowTime) > cooldownMs))
 
-            if (shouldNotify) {
+            if (shouldNotifyLow) {
+                val leadMins = when {
+                    minutesUntilNextLowTide in 1..45 -> minutesUntilNextLowTide
+                    minutesUntilNextSafeWindow in 1..45 -> minutesUntilNextSafeWindow
+                    else -> 30
+                }
                 Log.i(
                     TAG,
-                    "Chandipur 30-Min Safe Walk Window triggered! Countdown: ${minutesUntilNextSafeWindow}m, Window: ${liveTideResult.nextSafeWindowClockLabel}"
+                    "Chandipur 30-Min Low Tide / Safe Walk Reminder triggered! Lead: ${leadMins}m, Window: ${liveTideResult.nextSafeWindowClockLabel}"
                 )
-
                 dispatchSafeWalk30MinNotification(
                     context = context,
-                    minutesUntilOpen = if (minutesUntilNextSafeWindow in 1..45) minutesUntilNextSafeWindow else 30,
+                    minutesUntilOpen = leadMins,
                     recessionKm = currentRecessionKm,
                     nextSafeWindowClock = liveTideResult.nextSafeWindowClockLabel,
                     safeWindowRange = liveTideResult.safeWalkingWindowRange,
                     nextHighTideClock = liveTideResult.nextHighTideClockLabel
                 )
-
                 notificationDispatched = true
-
-                // Record notification history to prevent duplicate alerts
                 prefs.edit()
-                    .putString(KEY_LAST_NOTIFIED_WINDOW_KEY, windowKey)
+                    .putString(KEY_LAST_NOTIFIED_WINDOW_KEY, lowWindowKey)
                     .putLong(KEY_LAST_NOTIFY_TIMESTAMP, nowMillis)
-                    .putInt(KEY_LAST_NOTIFIED_MINUTES, minutesUntilNextSafeWindow)
+                    .putInt(KEY_LAST_NOTIFIED_MINUTES, leadMins)
                     .apply()
-            } else {
-                Log.d(
-                    TAG,
-                    "No 30-min alert required at this time (is30MinApproaching=$is30MinApproaching, minutesUntilOpen=$minutesUntilNextSafeWindow, alreadyNotified=${lastNotifiedKey == windowKey})"
-                )
             }
 
-            // 6. Schedule a targeted one-time worker for the exact window if known
-            if (!isWindowOpenNow && minutesUntilNextSafeWindow > 35) {
-                val windowOpenEpochMs = nowMillis + (secondsUntilNextSafeWindow * 1000L)
-                scheduleTargeted30MinWindowWork(context, windowOpenEpochMs)
+            // 5B. 30-Min High Tide Return-to-Shore Reminder
+            val highWindowKey = "HIGH_${liveTideResult.nextHighTideClockLabel}"
+            val lastHighKey = prefs.getString(KEY_LAST_NOTIFIED_HIGH_TIDE_KEY, "")
+            val lastHighTime = prefs.getLong(KEY_LAST_HIGH_NOTIFY_TIMESTAMP, 0L)
+            val shouldNotifyHigh = (forceTrigger && targetTideType == TIDE_TYPE_HIGH) ||
+                (isHighTide30MinApproaching && (lastHighKey != highWindowKey || (nowMillis - lastHighTime) > cooldownMs))
+
+            if (shouldNotifyHigh) {
+                val leadMins = minutesUntilNextHighTide.takeIf { it in 1..45 } ?: 30
+                Log.i(
+                    TAG,
+                    "Chandipur 30-Min High Tide Warning triggered! Lead: ${leadMins}m, Next High Tide: ${liveTideResult.nextHighTideClockLabel}"
+                )
+                TideAndWeatherNotificationManager.showLunarHighTideApproachingAlert(
+                    context = context,
+                    minutesUntilHighTide = leadMins,
+                    lunarInfo = lunarWindow.lunarInfo,
+                    estimatedHeight = lunarWindow.lunarInfo.estimatedPeakHighTideMeters
+                )
+                notificationDispatched = true
+                prefs.edit()
+                    .putString(KEY_LAST_NOTIFIED_HIGH_TIDE_KEY, highWindowKey)
+                    .putLong(KEY_LAST_HIGH_NOTIFY_TIMESTAMP, nowMillis)
+                    .apply()
             }
+
+            // 6. Schedule targeted one-time workers for BOTH upcoming Low Tide (-30m) and High Tide (-30m)
+            scheduleTargetedHighAndLowTideWork(
+                context = context,
+                nextLowTideEpochMs = if (reminderConfig.notifyBeforeLowTide) {
+                    lunarWindow.lowTideAlertEpochMs + (lunarWindow.advanceAlertMinutesBeforeLowTide * 60 * 1000L)
+                } else null,
+                nextHighTideEpochMs = if (reminderConfig.notifyBeforeHighTide) {
+                    lunarWindow.nextHighTideEpochMs
+                } else null,
+                leadMinutes = 30
+            )
 
             val outputData = workDataOf(
                 KEY_NOTIFICATION_DISPATCHED to notificationDispatched,
@@ -365,6 +404,8 @@ class ChandipurTidalTelemetryWorker(
         const val WORK_NAME_PERIODIC = "ChandipurTidalTelemetryPeriodicWork"
         const val WORK_NAME_ONE_TIME = "ChandipurTidalTelemetryImmediateWork"
         const val WORK_NAME_TARGETED = "ChandipurSafeWalkWindowTargetedWork"
+        const val WORK_NAME_TARGETED_LOW_TIDE = "ChandipurLowTide30MinTargetedWork"
+        const val WORK_NAME_TARGETED_HIGH_TIDE = "ChandipurHighTide30MinTargetedWork"
 
         const val CHANNEL_ID_SAFE_TIDE_30M = "chandipur_safe_tide_30m_channel"
         const val CHANNEL_NAME_SAFE_TIDE_30M = "Chandipur Safe Tide 30-Min Alerts"
@@ -374,8 +415,13 @@ class ChandipurTidalTelemetryWorker(
         private const val KEY_LAST_NOTIFIED_WINDOW_KEY = "key_last_notified_window_key"
         private const val KEY_LAST_NOTIFY_TIMESTAMP = "key_last_notify_timestamp"
         private const val KEY_LAST_NOTIFIED_MINUTES = "key_last_notified_minutes"
+        private const val KEY_LAST_NOTIFIED_HIGH_TIDE_KEY = "key_last_notified_high_tide_key"
+        private const val KEY_LAST_HIGH_NOTIFY_TIMESTAMP = "key_last_high_notify_timestamp"
 
         const val KEY_FORCE_TRIGGER = "key_force_trigger"
+        const val KEY_TARGET_TIDE_TYPE = "key_target_tide_type"
+        const val TIDE_TYPE_LOW = "LOW_TIDE"
+        const val TIDE_TYPE_HIGH = "HIGH_TIDE"
         const val KEY_NOTIFICATION_DISPATCHED = "notification_dispatched"
         const val KEY_MINUTES_UNTIL_WINDOW = "minutes_until_window"
         const val KEY_WATER_LEVEL = "water_level"
@@ -460,6 +506,71 @@ class ChandipurTidalTelemetryWorker(
         }
 
         /**
+         * Schedules targeted one-time WorkManager jobs 30 minutes before BOTH next Low Tide
+         * and next High Tide at Chandipur Beach as reliable Doze-safe backups.
+         */
+        fun scheduleTargetedHighAndLowTideWork(
+            context: Context,
+            nextLowTideEpochMs: Long?,
+            nextHighTideEpochMs: Long?,
+            leadMinutes: Int = 30
+        ) {
+            val workManager = WorkManager.getInstance(context.applicationContext)
+            val now = System.currentTimeMillis()
+            val leadMs = leadMinutes.coerceIn(5, 120) * 60 * 1000L
+
+            if (nextLowTideEpochMs != null) {
+                val triggerMs = nextLowTideEpochMs - leadMs
+                val delayMs = triggerMs - now
+                if (delayMs > 60_000L) {
+                    val lowReq = OneTimeWorkRequestBuilder<ChandipurTidalTelemetryWorker>()
+                        .setInitialDelay(delayMs, TimeUnit.MILLISECONDS)
+                        .setInputData(
+                            workDataOf(
+                                KEY_FORCE_TRIGGER to true,
+                                KEY_TARGET_TIDE_TYPE to TIDE_TYPE_LOW
+                            )
+                        )
+                        .addTag(TAG)
+                        .build()
+                    workManager.enqueueUniqueWork(
+                        WORK_NAME_TARGETED_LOW_TIDE,
+                        ExistingWorkPolicy.REPLACE,
+                        lowReq
+                    )
+                    Log.i(TAG, "WorkManager: Scheduled 30-min Pre-Low Tide worker in ${delayMs / 60000L}m")
+                }
+            } else {
+                workManager.cancelUniqueWork(WORK_NAME_TARGETED_LOW_TIDE)
+            }
+
+            if (nextHighTideEpochMs != null) {
+                val triggerMs = nextHighTideEpochMs - leadMs
+                val delayMs = triggerMs - now
+                if (delayMs > 60_000L) {
+                    val highReq = OneTimeWorkRequestBuilder<ChandipurTidalTelemetryWorker>()
+                        .setInitialDelay(delayMs, TimeUnit.MILLISECONDS)
+                        .setInputData(
+                            workDataOf(
+                                KEY_FORCE_TRIGGER to true,
+                                KEY_TARGET_TIDE_TYPE to TIDE_TYPE_HIGH
+                            )
+                        )
+                        .addTag(TAG)
+                        .build()
+                    workManager.enqueueUniqueWork(
+                        WORK_NAME_TARGETED_HIGH_TIDE,
+                        ExistingWorkPolicy.REPLACE,
+                        highReq
+                    )
+                    Log.i(TAG, "WorkManager: Scheduled 30-min Pre-High Tide worker in ${delayMs / 60000L}m")
+                }
+            } else {
+                workManager.cancelUniqueWork(WORK_NAME_TARGETED_HIGH_TIDE)
+            }
+        }
+
+        /**
          * Cancels all scheduled Chandipur tidal telemetry workers.
          */
         fun cancel(context: Context) {
@@ -467,6 +578,8 @@ class ChandipurTidalTelemetryWorker(
             workManager.cancelUniqueWork(WORK_NAME_PERIODIC)
             workManager.cancelUniqueWork(WORK_NAME_ONE_TIME)
             workManager.cancelUniqueWork(WORK_NAME_TARGETED)
+            workManager.cancelUniqueWork(WORK_NAME_TARGETED_LOW_TIDE)
+            workManager.cancelUniqueWork(WORK_NAME_TARGETED_HIGH_TIDE)
             Log.i(TAG, "WorkManager: Cancelled Chandipur tidal telemetry workers")
         }
 

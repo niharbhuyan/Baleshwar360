@@ -30,9 +30,10 @@ import androidx.room.TypeConverters
         NewsSearchQueryEntity::class,
         CitizenVoteEntity::class,
         CommunityNewsSubmissionEntity::class,
-        DailyNewsWeatherUpdateEntity::class
+        DailyNewsWeatherUpdateEntity::class,
+        ScheduledTideAlertEntity::class
     ],
-    version = 23,
+    version = 24,
     exportSchema = false
 )
 @TypeConverters(Converters::class)
@@ -127,6 +128,11 @@ abstract class AppDatabase : RoomDatabase() {
      * Abstract getter method for Chandipur Tide Schedule & Last Known Tide Offline Storage.
      */
     abstract fun chandipurTideDao(): ChandipurTideDao
+
+    /**
+     * Abstract getter method for SQLite-synchronized Scheduled Chandipur High & Low Tide Push Alerts.
+     */
+    abstract fun scheduledTideAlertDao(): ScheduledTideAlertDao
 
     /**
      * Hotspot DAO getter implemented to delegate to tourismDao for backward compatibility.

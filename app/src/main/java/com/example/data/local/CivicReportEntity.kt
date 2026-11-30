@@ -38,6 +38,21 @@ data class CivicReportEntity(
             status.equals("DRAFT", ignoreCase = true)
 
     /**
+     * All attached photo URIs / Base64 strings decoded from `photoUri` (supports both single
+     * photo strings and `|||"-delimited multi-photo galleries with zero Room migration overhead).
+     */
+    val attachedPhotos: List<String>
+        get() = photoUri
+            ?.split("|||")
+            ?.map { it.trim() }
+            ?.filter { it.isNotEmpty() }
+            ?.distinct()
+            ?: emptyList()
+
+    val photoCount: Int
+        get() = attachedPhotos.size
+
+    /**
      * Unified category matcher supporting all Civic Eye category filters:
      * 'Potholes', 'Lighting', 'Water Supply', 'Waterlogging', 'Waste', 'Road', and 'ALL'.
      */

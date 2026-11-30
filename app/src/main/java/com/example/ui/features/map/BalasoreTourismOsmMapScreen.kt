@@ -1,7 +1,11 @@
 package com.example.ui.features.map
 
+import android.Manifest
+import android.os.Build
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -72,6 +76,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableDoubleStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -92,15 +97,38 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Engineering
+import androidx.compose.material.icons.filled.Hub
+import androidx.compose.material.icons.filled.Layers
+import androidx.compose.material.icons.filled.Map
+import androidx.compose.material.icons.filled.NotificationsActive
+import androidx.compose.material.icons.filled.NotificationsNone
+import androidx.compose.material.icons.filled.Public
+import androidx.compose.material.icons.filled.Route
+import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material.icons.filled.ThumbUp
+import androidx.compose.material.icons.filled.Whatshot
+import org.osmdroid.events.MapListener
+import org.osmdroid.events.ScrollEvent
+import org.osmdroid.events.ZoomEvent
 import com.example.R
+import com.example.data.notification.HeritageGeofenceEvaluation
+import com.example.data.notification.HeritageGeofenceManager
+import com.google.android.gms.maps.GoogleMap
+import com.google.android.gms.maps.model.LatLng
 import com.example.data.local.AppDatabase
+import com.example.data.local.CivicReportEntity
+import com.example.data.repository.DefaultData
 import com.example.data.local.HotspotEntity
 import com.example.data.local.ReviewEntity
 import com.example.data.maps.BalasoreOfflineTileCacheManager
 import com.example.data.maps.BalasoreOsmDarkStyleHelper
 import com.example.data.maps.BalasoreOsmOfflineTileProvider
 import com.example.data.model.AppLanguage
+import com.example.data.model.FirestoreUserReport
 import com.example.data.repository.TourismRepository
+import com.example.ui.screens.CivicEyeLayersMapHelper
 import com.example.ui.screens.HotspotDetailScreen
 import com.google.firebase.FirebaseApp
 import com.google.firebase.firestore.FirebaseFirestore
@@ -113,6 +141,7 @@ import org.osmdroid.util.GeoPoint
 import org.osmdroid.views.CustomZoomButtonsController
 import org.osmdroid.views.MapView
 import org.osmdroid.views.overlay.Marker
+import org.osmdroid.views.overlay.Polygon
 import org.osmdroid.views.overlay.ScaleBarOverlay
 import org.osmdroid.views.overlay.compass.CompassOverlay
 import org.osmdroid.views.overlay.compass.InternalCompassOrientationProvider
@@ -135,6 +164,8 @@ private val BALASORE_CENTER = GeoPoint(21.4934, 86.9335)
 fun BalasoreTourismOsmMapScreen(
     language: AppLanguage = AppLanguage.ENGLISH,
     initialSpotId: String? = null,
+    civicReports: List<CivicReportEntity> = emptyList(),
+    firestoreCivicReports: List<FirestoreUserReport> = emptyList(),
     onOpenCivicMap: (() -> Unit)? = null,
     onClose: () -> Unit,
     modifier: Modifier = Modifier
@@ -175,13 +206,151 @@ fun BalasoreTourismOsmMapScreen(
 
     var searchQuery by remember { mutableStateOf("") }
     var selectedCategory by remember { mutableStateOf("ALL") }
+    var showCivicEyeLayer by remember { mutableStateOf(true) }
+    var civicFilterState by remember { mutableStateOf(CivicEyeMapFilterState()) }
+    var civicClusteringEnabled by remember { mutableStateOf(true) }
+    var showCivicHeatmapLayer by remember { mutableStateOf(false) }
+    var currentOsmZoom by remember { mutableDoubleStateOf(11.3) }
+    val civicHeatmapOverlay = remember { CivicEyeOsmHeatmapOverlay() }
     var isDarkMapStyle by remember { mutableStateOf(false) }
     var selectedHotspotId by remember { mutableStateOf(initialSpotId) }
+    var selectedCivicReportId by remember { mutableStateOf<String?>(null) }
     var showBottomCard by remember { mutableStateOf(true) }
     var openCalloutSpotId by remember { mutableStateOf<String?>(initialSpotId) }
     var detailModalSpot by remember { mutableStateOf<HotspotEntity?>(null) }
     var reviewModalSpot by remember { mutableStateOf<HotspotEntity?>(null) }
     var mapViewInstance by remember { mutableStateOf<MapView?>(null) }
+
+    // Google Maps SDK primary renderer (falls back cleanly to Offline OSM when offline or keyless)
+    val hasGoogleMapsKey = remember(context) { hasValidGoogleMapsApiKey(context) }
+    var preferGoogleMaps by remember(hasGoogleMapsKey) { mutableStateOf(hasGoogleMapsKey) }
+    val useGoogleMapsEngine = hasGoogleMapsKey && preferGoogleMaps && !isOfflineOnly
+    var googleMapType by remember { mutableStateOf(GoogleMap.MAP_TYPE_NORMAL) }
+    val googleMapController = remember { BalasoreGoogleMapController() }
+
+    // Heritage 500-meter Geofencing state & runtime permission launcher
+    val heritageHotspots = remember(dbHotspots) {
+        HeritageGeofenceManager.filterHeritageHotspots(dbHotspots)
+    }
+    var heritageGeofenceEnabled by remember(context) {
+        mutableStateOf(
+            HeritageGeofenceManager.isEnabled(context) &&
+                HeritageGeofenceManager.hasLocationPermission(context)
+        )
+    }
+    var heritageEvaluation by remember { mutableStateOf<HeritageGeofenceEvaluation?>(null) }
+
+    val geofencePermissionsLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestMultiplePermissions()
+    ) { grants ->
+        val locGranted = grants[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
+            grants[Manifest.permission.ACCESS_COARSE_LOCATION] == true ||
+            HeritageGeofenceManager.hasLocationPermission(context)
+        if (locGranted) {
+            val count = HeritageGeofenceManager.registerHeritageGeofences(context, dbHotspots)
+            heritageGeofenceEnabled = true
+            Toast.makeText(
+                context,
+                if (isOdia) "୫୦୦ ମିଟର ଐତିହ୍ୟ ଜିଓଫେନ୍ସ ସକ୍ରିୟ ($count ସ୍ଥଳୀ)" else "Heritage 500m Geofence Active ($count sites armed)",
+                Toast.LENGTH_SHORT
+            ).show()
+        } else {
+            heritageGeofenceEnabled = false
+            Toast.makeText(
+                context,
+                context.getString(R.string.heritage_geofence_permission_needed),
+                Toast.LENGTH_LONG
+            ).show()
+        }
+    }
+
+    val toggleHeritageGeofencing: () -> Unit = {
+        if (heritageGeofenceEnabled) {
+            HeritageGeofenceManager.unregisterHeritageGeofences(context, dbHotspots)
+            heritageGeofenceEnabled = false
+            heritageEvaluation = null
+            Toast.makeText(
+                context,
+                if (isOdia) "ଐତିହ୍ୟ ୫୦୦ମି ସତର୍କତା ବନ୍ଦ କରାଗଲା" else "Heritage 500m Geofence Alerts Disabled",
+                Toast.LENGTH_SHORT
+            ).show()
+        } else {
+            val neededPermissions = buildList {
+                if (!HeritageGeofenceManager.hasLocationPermission(context)) {
+                    add(Manifest.permission.ACCESS_FINE_LOCATION)
+                    add(Manifest.permission.ACCESS_COARSE_LOCATION)
+                }
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                    !HeritageGeofenceManager.hasNotificationPermission(context)
+                ) {
+                    add(Manifest.permission.POST_NOTIFICATIONS)
+                }
+            }
+            if (neededPermissions.isNotEmpty()) {
+                geofencePermissionsLauncher.launch(neededPermissions.toTypedArray())
+            } else {
+                val count = HeritageGeofenceManager.registerHeritageGeofences(context, dbHotspots)
+                heritageGeofenceEnabled = true
+                Toast.makeText(
+                    context,
+                    if (isOdia) "୫୦୦ ମିଟର ଐତିହ୍ୟ ଜିଓଫେନ୍ସ ସକ୍ରିୟ ($count ସ୍ଥଳୀ)" else "Heritage 500m Geofence Active ($count sites armed)",
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
+        }
+    }
+
+    // Keep hardware proximity alerts registered & listen to real foreground GPS updates while active
+    DisposableEffect(heritageGeofenceEnabled, heritageHotspots, language) {
+        if (!heritageGeofenceEnabled || heritageHotspots.isEmpty() || !HeritageGeofenceManager.hasLocationPermission(context)) {
+            onDispose { }
+        } else {
+            HeritageGeofenceManager.registerHeritageGeofences(context, heritageHotspots)
+            val listener = HeritageGeofenceManager.startForegroundLocationUpdates(context) { location ->
+                val result = HeritageGeofenceManager.evaluateLocationAgainstHeritageGeofences(
+                    context = context,
+                    userLat = location.latitude,
+                    userLng = location.longitude,
+                    hotspots = heritageHotspots,
+                    language = language
+                )
+                heritageEvaluation = result
+            }
+            onDispose {
+                HeritageGeofenceManager.stopForegroundLocationUpdates(context, listener)
+            }
+        }
+    }
+
+    val mergedCivicReports = remember(civicReports, firestoreCivicReports) {
+        val merged = CivicEyeLayersMapHelper.mergeCivicEyeReports(civicReports, firestoreCivicReports)
+        merged.ifEmpty { DefaultData.getDefaultCivicReports() }
+            .filter { it.latitude != null && it.longitude != null }
+    }
+
+    val filteredCivicReports = remember(mergedCivicReports, showCivicEyeLayer, civicFilterState, searchQuery) {
+        if (!showCivicEyeLayer) return@remember emptyList()
+        val query = searchQuery.trim().lowercase(Locale.US)
+        civicFilterState.filterReports(mergedCivicReports).filter { rep ->
+            query.isEmpty() ||
+                rep.title.lowercase(Locale.US).contains(query) ||
+                rep.category.lowercase(Locale.US).contains(query) ||
+                rep.wardLocation.lowercase(Locale.US).contains(query) ||
+                rep.description.lowercase(Locale.US).contains(query)
+        }
+    }
+
+    val activeCivicClusterCount = remember(filteredCivicReports, currentOsmZoom, civicClusteringEnabled) {
+        CivicEyeMarkerClusterer.clusterForOsmZoom(
+            reports = filteredCivicReports,
+            zoomLevel = currentOsmZoom,
+            clusteringEnabled = civicClusteringEnabled
+        ).count { it is CivicEyeClusterNode.Cluster }
+    }
+
+    val selectedCivicReport = remember(mergedCivicReports, selectedCivicReportId) {
+        mergedCivicReports.find { it.id == selectedCivicReportId }
+    }
 
     val filteredHotspots = remember(dbHotspots, selectedCategory, searchQuery) {
         val query = searchQuery.trim().lowercase(Locale.US)
@@ -191,6 +360,7 @@ fun BalasoreTourismOsmMapScreen(
                 "SAVED" -> spot.isFavorite
                 "BEACH" -> TourismPinCategory.resolve(spot.category, spot.name) == TourismPinCategory.BEACH
                 "TEMPLE" -> TourismPinCategory.resolve(spot.category, spot.name) == TourismPinCategory.TEMPLE
+                "PICNIC" -> TourismPinCategory.resolve(spot.category, spot.name) == TourismPinCategory.PICNIC
                 "WILDLIFE" -> TourismPinCategory.resolve(spot.category, spot.name) == TourismPinCategory.WILDLIFE
                 "HERITAGE" -> {
                     val cat = TourismPinCategory.resolve(spot.category, spot.name)
@@ -213,34 +383,53 @@ fun BalasoreTourismOsmMapScreen(
             ?: filteredHotspots.firstOrNull { it.id.contains("chandipur", ignoreCase = true) }
             ?: filteredHotspots.firstOrNull()
     }
+    var showRoutePlannerSheet by remember { mutableStateOf(false) }
 
     val focusHotspotOnMap: (HotspotEntity, Boolean) -> Unit = { spot, zoomIn ->
+        selectedCivicReportId = null
         selectedHotspotId = spot.id
         showBottomCard = true
         openCalloutSpotId = spot.id
-        mapViewInstance?.let { mv ->
-            if (zoomIn) {
-                mv.controller.setZoom(14.2)
+        if (useGoogleMapsEngine) {
+            googleMapController.animateTo(
+                lat = spot.latitude,
+                lng = spot.longitude,
+                zoom = if (zoomIn) 14.2f else null
+            )
+            googleMapController.showHotspotInfoWindow(spot.id)
+        } else {
+            mapViewInstance?.let { mv ->
+                if (zoomIn) {
+                    mv.controller.setZoom(14.2)
+                }
+                mv.controller.animateTo(GeoPoint(spot.latitude, spot.longitude))
+                val marker = mv.overlays.filterIsInstance<Marker>().find { it.id == spot.id }
+                marker?.showInfoWindow()
+                mv.invalidate()
             }
-            mv.controller.animateTo(GeoPoint(spot.latitude, spot.longitude))
-            val marker = mv.overlays.filterIsInstance<Marker>().find { it.id == spot.id }
-            marker?.showInfoWindow()
-            mv.invalidate()
         }
     }
 
     val fitAllHotspots: () -> Unit = {
         val list = filteredHotspots.ifEmpty { dbHotspots }
-        mapViewInstance?.let { mv ->
-            if (list.size >= 2) {
-                val north = list.maxOf { it.latitude } + 0.05
-                val south = list.minOf { it.latitude } - 0.05
-                val east = list.maxOf { it.longitude } + 0.05
-                val west = list.minOf { it.longitude } - 0.05
-                mv.zoomToBoundingBox(BoundingBox(north, east, south, west), true, 96)
-            } else {
-                mv.controller.setZoom(11.6)
-                mv.controller.animateTo(BALASORE_CENTER)
+        if (useGoogleMapsEngine) {
+            googleMapController.fitBounds(
+                points = list.map { LatLng(it.latitude, it.longitude) },
+                fallbackCenter = LatLng(BALASORE_CENTER.latitude, BALASORE_CENTER.longitude),
+                fallbackZoom = 11.4f
+            )
+        } else {
+            mapViewInstance?.let { mv ->
+                if (list.size >= 2) {
+                    val north = list.maxOf { it.latitude } + 0.05
+                    val south = list.minOf { it.latitude } - 0.05
+                    val east = list.maxOf { it.longitude } + 0.05
+                    val west = list.minOf { it.longitude } - 0.05
+                    mv.zoomToBoundingBox(BoundingBox(north, east, south, west), true, 96)
+                } else {
+                    mv.controller.setZoom(11.6)
+                    mv.controller.animateTo(BALASORE_CENTER)
+                }
             }
         }
     }
@@ -281,8 +470,17 @@ fun BalasoreTourismOsmMapScreen(
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
+                        val engineBadge = if (useGoogleMapsEngine) {
+                            stringResource(R.string.tourism_map_google_sdk_badge)
+                        } else {
+                            stringResource(R.string.tourism_map_offline_osm_badge)
+                        }
                         Text(
-                            text = "${filteredHotspots.size}/${dbHotspots.size} • ${stringResource(R.string.osm_tourism_map_subtitle_db)}",
+                            text = if (showCivicEyeLayer) {
+                                "$engineBadge • ${filteredHotspots.size} Spots • ${filteredCivicReports.size} Civic Eye"
+                            } else {
+                                "$engineBadge • ${filteredHotspots.size}/${dbHotspots.size} Spots"
+                            },
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
@@ -319,6 +517,18 @@ fun BalasoreTourismOsmMapScreen(
                         }
                     }
                     IconButton(
+                        onClick = { showRoutePlannerSheet = true },
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .testTag("tourism_osm_route_planner_btn")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Route,
+                            contentDescription = "Plan Route Between Landmarks",
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                    IconButton(
                         onClick = fitAllHotspots,
                         modifier = Modifier
                             .minimumInteractiveComponentSize()
@@ -329,22 +539,50 @@ fun BalasoreTourismOsmMapScreen(
                             contentDescription = stringResource(R.string.osm_tourism_fit_all)
                         )
                     }
-                    IconButton(
-                        onClick = {
-                            isDarkMapStyle = !isDarkMapStyle
-                            mapViewInstance?.let { mv ->
-                                BalasoreOsmDarkStyleHelper.applyMapColorStyle(mv, isDarkMapStyle)
-                                mv.invalidate()
-                            }
-                        },
-                        modifier = Modifier
-                            .minimumInteractiveComponentSize()
-                            .testTag("tourism_osm_theme_toggle_btn")
-                    ) {
-                        Icon(
-                            imageVector = if (isDarkMapStyle) Icons.Default.LightMode else Icons.Default.DarkMode,
-                            contentDescription = if (isDarkMapStyle) "Light Map Style" else "Dark Map Style"
-                        )
+                    if (useGoogleMapsEngine) {
+                        IconButton(
+                            onClick = {
+                                googleMapType = when (googleMapType) {
+                                    GoogleMap.MAP_TYPE_NORMAL -> GoogleMap.MAP_TYPE_HYBRID
+                                    GoogleMap.MAP_TYPE_HYBRID -> GoogleMap.MAP_TYPE_SATELLITE
+                                    GoogleMap.MAP_TYPE_SATELLITE -> GoogleMap.MAP_TYPE_TERRAIN
+                                    else -> GoogleMap.MAP_TYPE_NORMAL
+                                }
+                                val typeLabel = when (googleMapType) {
+                                    GoogleMap.MAP_TYPE_HYBRID -> "Hybrid View"
+                                    GoogleMap.MAP_TYPE_SATELLITE -> "Satellite View"
+                                    GoogleMap.MAP_TYPE_TERRAIN -> "Terrain View"
+                                    else -> "Normal Road View"
+                                }
+                                Toast.makeText(context, "Google Maps: $typeLabel", Toast.LENGTH_SHORT).show()
+                            },
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .testTag("tourism_gmaps_type_toggle_btn")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Public,
+                                contentDescription = "Switch Google Maps Layer Type"
+                            )
+                        }
+                    } else {
+                        IconButton(
+                            onClick = {
+                                isDarkMapStyle = !isDarkMapStyle
+                                mapViewInstance?.let { mv ->
+                                    BalasoreOsmDarkStyleHelper.applyMapColorStyle(mv, isDarkMapStyle)
+                                    mv.invalidate()
+                                }
+                            },
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .testTag("tourism_osm_theme_toggle_btn")
+                        ) {
+                            Icon(
+                                imageVector = if (isDarkMapStyle) Icons.Default.LightMode else Icons.Default.DarkMode,
+                                contentDescription = if (isDarkMapStyle) "Light Map Style" else "Dark Map Style"
+                            )
+                        }
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -358,7 +596,47 @@ fun BalasoreTourismOsmMapScreen(
                 .fillMaxSize()
                 .padding(innerPadding)
         ) {
-            // Interactive OSMDroid MapView
+            // Primary Interactive Google Maps SDK Renderer with automatic Offline OSM Fallback
+            val triggeredHeritageIds = remember(heritageEvaluation) {
+                heritageEvaluation?.insideMatches?.map { it.spot.id }?.toSet().orEmpty()
+            }
+            if (useGoogleMapsEngine) {
+                BalasoreGoogleTourismMapView(
+                    hotspots = filteredHotspots,
+                    civicReports = if (showCivicEyeLayer) filteredCivicReports else emptyList(),
+                    heritageGeofenceSpots = if (heritageGeofenceEnabled) heritageHotspots else emptyList(),
+                    triggeredHeritageIds = triggeredHeritageIds,
+                    heritageGeofenceRadiusMeters = HeritageGeofenceManager.HERITAGE_GEOFENCE_RADIUS_METERS.toDouble(),
+                    selectedHotspotId = selectedHotspot?.id,
+                    selectedCivicReportId = selectedCivicReportId,
+                    language = language,
+                    mapType = googleMapType,
+                    initialCenter = LatLng(BALASORE_CENTER.latitude, BALASORE_CENTER.longitude),
+                    initialZoom = 11.2f,
+                    controller = googleMapController,
+                    onHotspotSelected = { tapped ->
+                        selectedCivicReportId = null
+                        selectedHotspotId = tapped.id
+                        openCalloutSpotId = tapped.id
+                        showBottomCard = true
+                    },
+                    onHotspotInfoWindowClick = { tapped ->
+                        selectedCivicReportId = null
+                        selectedHotspotId = tapped.id
+                        showBottomCard = true
+                        detailModalSpot = tapped
+                    },
+                    onCivicReportSelected = { tappedReport ->
+                        selectedCivicReportId = tappedReport.id
+                        openCalloutSpotId = null
+                        showBottomCard = true
+                    },
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .testTag("tourism_google_map_view")
+                )
+            } else {
+            // Interactive OSMDroid MapView Fallback
             AndroidView(
                 modifier = Modifier
                     .fillMaxSize()
@@ -382,21 +660,65 @@ fun BalasoreTourismOsmMapScreen(
                         val scaleBarOverlay = ScaleBarOverlay(this)
                         scaleBarOverlay.setCentred(true)
                         overlays.add(scaleBarOverlay)
+
+                        addMapListener(object : MapListener {
+                            override fun onScroll(event: ScrollEvent?): Boolean = false
+                            override fun onZoom(event: ZoomEvent?): Boolean {
+                                val z = event?.zoomLevel ?: zoomLevelDouble
+                                if (kotlin.math.abs(z - currentOsmZoom) >= 0.15) {
+                                    currentOsmZoom = z
+                                }
+                                return false
+                            }
+                        })
                     }
                 },
                 update = { mapView ->
                     mapView.setUseDataConnection(!isOfflineOnly)
                     BalasoreOsmDarkStyleHelper.applyMapColorStyle(mapView, isDarkMapStyle)
 
-                    // Preserve non-marker overlays (Compass, ScaleBar)
-                    val nonMarkers = mapView.overlays.filter { it !is Marker }
+                    // Preserve non-marker/non-polygon/non-heatmap overlays (Compass, ScaleBar)
+                    val nonDynamicOverlays = mapView.overlays.filter {
+                        it !is Marker && it !is Polygon && it !is CivicEyeOsmHeatmapOverlay
+                    }
                     InfoWindow.closeAllInfoWindowsOn(mapView)
                     mapView.overlays.clear()
-                    mapView.overlays.addAll(nonMarkers)
+                    mapView.overlays.addAll(nonDynamicOverlays)
+
+                    // Optional Civic Eye Density Heatmap Layer beneath markers
+                    civicHeatmapOverlay.heatCells = CivicEyeHeatmapEngine.computeDensityCellsForReports(filteredCivicReports)
+                    civicHeatmapOverlay.isHeatmapEnabled = showCivicEyeLayer && showCivicHeatmapLayer
+                    mapView.overlays.add(civicHeatmapOverlay)
+
+                    // Render 500-meter Heritage Geofence radius circles on OSMDroid fallback
+                    if (heritageGeofenceEnabled) {
+                        heritageHotspots.forEach { hSpot ->
+                            val isTriggered = hSpot.id in triggeredHeritageIds
+                            val geofenceRing = Polygon(mapView).apply {
+                                points = Polygon.pointsAsCircle(
+                                    GeoPoint(hSpot.latitude, hSpot.longitude),
+                                    HeritageGeofenceManager.HERITAGE_GEOFENCE_RADIUS_METERS.toDouble()
+                                )
+                                fillPaint.color = if (isTriggered) {
+                                    android.graphics.Color.argb(66, 16, 185, 129)
+                                } else {
+                                    android.graphics.Color.argb(42, 99, 102, 241)
+                                }
+                                outlinePaint.color = if (isTriggered) {
+                                    android.graphics.Color.rgb(5, 150, 105)
+                                } else {
+                                    android.graphics.Color.rgb(79, 70, 229)
+                                }
+                                outlinePaint.strokeWidth = if (isTriggered) 5f else 3.5f
+                                title = "500m Heritage Geofence • ${hSpot.name}"
+                            }
+                            mapView.overlays.add(geofenceRing)
+                        }
+                    }
 
                     var markerToOpen: Marker? = null
                     filteredHotspots.forEach { spot ->
-                        val isSelected = spot.id == selectedHotspot?.id
+                        val isSelected = selectedCivicReportId == null && spot.id == selectedHotspot?.id
                         val marker = buildTourismHotspotMarker(
                             mapView = mapView,
                             context = context,
@@ -404,11 +726,13 @@ fun BalasoreTourismOsmMapScreen(
                             language = language,
                             isSelected = isSelected,
                             onMarkerTapped = { tapped ->
+                                selectedCivicReportId = null
                                 selectedHotspotId = tapped.id
                                 openCalloutSpotId = tapped.id
                                 showBottomCard = true
                             },
                             onViewDetails = { tapped ->
+                                selectedCivicReportId = null
                                 selectedHotspotId = tapped.id
                                 showBottomCard = true
                                 detailModalSpot = tapped
@@ -423,15 +747,34 @@ fun BalasoreTourismOsmMapScreen(
                             }
                         )
                         mapView.overlays.add(marker)
-                        if (spot.id == openCalloutSpotId) {
+                        if (selectedCivicReportId == null && spot.id == openCalloutSpotId) {
                             markerToOpen = marker
                         }
+                    }
+
+                    // Civic Eye Pin Layer with distinct Pending / In-Progress / Resolved custom markers + zoom-out clustering
+                    if (showCivicEyeLayer) {
+                        applyOsmCivicEyeClusteredOverlays(
+                            mapView = mapView,
+                            context = context,
+                            reports = filteredCivicReports,
+                            zoomLevel = currentOsmZoom,
+                            language = language,
+                            selectedReportId = selectedCivicReportId,
+                            clusteringEnabled = civicClusteringEnabled,
+                            onSingleReportTapped = { tappedReport ->
+                                selectedCivicReportId = tappedReport.id
+                                openCalloutSpotId = null
+                                showBottomCard = true
+                            }
+                        )
                     }
 
                     markerToOpen?.showInfoWindow()
                     mapView.invalidate()
                 }
             )
+            }
 
             // Floating Top Search + Category Filters + Quick-Jump Hotspots Overlay
             Column(
@@ -500,6 +843,7 @@ fun BalasoreTourismOsmMapScreen(
                             "ALL" to (if (isOdia) "ସମସ୍ତ (${dbHotspots.size})" else "All (${dbHotspots.size})"),
                             "BEACH" to (if (isOdia) "ବେଳାଭୂମି" else "Beaches"),
                             "TEMPLE" to (if (isOdia) "ମନ୍ଦିର" else "Temples"),
+                            "PICNIC" to (if (isOdia) "ପିକନିକ୍ ସ୍ଥଳ" else "Picnic Spots"),
                             "WILDLIFE" to (if (isOdia) "ବନ୍ୟପ୍ରାଣୀ" else "Wildlife"),
                             "HERITAGE" to (if (isOdia) "ଐତିହ୍ୟ" else "Heritage"),
                             "SAVED" to (if (isOdia) "ସାଇତା" else "Saved")
@@ -526,6 +870,300 @@ fun BalasoreTourismOsmMapScreen(
                                     ),
                                     modifier = Modifier.testTag("tourism_osm_filter_${key.lowercase(Locale.US)}")
                                 )
+                            }
+                        }
+
+                        // Civic Eye Pin Layer Toggle + Distinct Status Filters (Pending / In Progress / Resolved)
+                        val pendingCount = remember(mergedCivicReports) {
+                            mergedCivicReports.count { CivicPinStatusStyle.resolve(it.status) == CivicPinStatusStyle.PENDING }
+                        }
+                        val inProgressCount = remember(mergedCivicReports) {
+                            mergedCivicReports.count { CivicPinStatusStyle.resolve(it.status) == CivicPinStatusStyle.IN_PROGRESS }
+                        }
+                        val resolvedCount = remember(mergedCivicReports) {
+                            mergedCivicReports.count { CivicPinStatusStyle.resolve(it.status) == CivicPinStatusStyle.RESOLVED }
+                        }
+                        LazyRow(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            contentPadding = PaddingValues(horizontal = 2.dp)
+                        ) {
+                            item {
+                                FilterChip(
+                                    selected = heritageGeofenceEnabled,
+                                    onClick = toggleHeritageGeofencing,
+                                    leadingIcon = {
+                                        Icon(
+                                            imageVector = if (heritageGeofenceEnabled) {
+                                                Icons.Default.NotificationsActive
+                                            } else {
+                                                Icons.Default.NotificationsNone
+                                            },
+                                            contentDescription = null,
+                                            modifier = Modifier.size(15.dp)
+                                        )
+                                    },
+                                    label = {
+                                        Text(
+                                            text = if (isOdia) {
+                                                "ଐତିହ୍ୟ ୫୦୦ମି (${heritageHotspots.size})"
+                                            } else {
+                                                "${stringResource(R.string.heritage_geofence_chip_label)} (${heritageHotspots.size})"
+                                            },
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    },
+                                    colors = FilterChipDefaults.filterChipColors(
+                                        selectedContainerColor = Color(0xFF4F46E5),
+                                        selectedLabelColor = Color.White,
+                                        selectedLeadingIconColor = Color(0xFFFDE68A)
+                                    ),
+                                    modifier = Modifier.testTag("tourism_heritage_geofence_toggle")
+                                )
+                            }
+                            item {
+                                FilterChip(
+                                    selected = showCivicEyeLayer,
+                                    onClick = {
+                                        showCivicEyeLayer = !showCivicEyeLayer
+                                        if (!showCivicEyeLayer) selectedCivicReportId = null
+                                    },
+                                    leadingIcon = {
+                                        Icon(
+                                            imageVector = Icons.Default.Layers,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(15.dp)
+                                        )
+                                    },
+                                    label = {
+                                        Text(
+                                            text = if (isOdia) "ସିଭିକ୍ ଆଇ (${mergedCivicReports.size})" else "Civic Eye (${mergedCivicReports.size})",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    },
+                                    colors = FilterChipDefaults.filterChipColors(
+                                        selectedContainerColor = Color(0xFF0F172A),
+                                        selectedLabelColor = Color.White,
+                                        selectedLeadingIconColor = Color(0xFFFBBF24)
+                                    ),
+                                    modifier = Modifier.testTag("tourism_osm_civic_layer_toggle")
+                                )
+                            }
+                            if (showCivicEyeLayer) {
+                                item {
+                                    FilterChip(
+                                        selected = civicFilterState.showPending,
+                                        onClick = { civicFilterState = civicFilterState.togglePending() },
+                                        leadingIcon = {
+                                            Icon(
+                                                imageVector = Icons.Default.Schedule,
+                                                contentDescription = null,
+                                                tint = if (civicFilterState.showPending) Color.White else Color(0xFFD97706),
+                                                modifier = Modifier.size(14.dp)
+                                            )
+                                        },
+                                        label = {
+                                            Text(
+                                                text = if (isOdia) "ବିଚାରାଧୀନ ($pendingCount)" else "Pending ($pendingCount)",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                fontWeight = FontWeight.SemiBold
+                                            )
+                                        },
+                                        colors = FilterChipDefaults.filterChipColors(
+                                            selectedContainerColor = Color(0xFFD97706),
+                                            selectedLabelColor = Color.White
+                                        ),
+                                        modifier = Modifier.testTag("tourism_osm_civic_status_pending")
+                                    )
+                                }
+                                item {
+                                    FilterChip(
+                                        selected = civicFilterState.showInProgress,
+                                        onClick = { civicFilterState = civicFilterState.toggleInProgress() },
+                                        leadingIcon = {
+                                            Icon(
+                                                imageVector = Icons.Default.Engineering,
+                                                contentDescription = null,
+                                                tint = if (civicFilterState.showInProgress) Color.White else Color(0xFF0284C7),
+                                                modifier = Modifier.size(14.dp)
+                                            )
+                                        },
+                                        label = {
+                                            Text(
+                                                text = if (isOdia) "କାର୍ଯ୍ୟ ଚାଲିଛି ($inProgressCount)" else "In Progress ($inProgressCount)",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                fontWeight = FontWeight.SemiBold
+                                            )
+                                        },
+                                        colors = FilterChipDefaults.filterChipColors(
+                                            selectedContainerColor = Color(0xFF0284C7),
+                                            selectedLabelColor = Color.White
+                                        ),
+                                        modifier = Modifier.testTag("tourism_osm_civic_status_in_progress")
+                                    )
+                                }
+                                item {
+                                    FilterChip(
+                                        selected = civicFilterState.showResolved,
+                                        onClick = { civicFilterState = civicFilterState.toggleResolved() },
+                                        leadingIcon = {
+                                            Icon(
+                                                imageVector = Icons.Default.CheckCircle,
+                                                contentDescription = null,
+                                                tint = if (civicFilterState.showResolved) Color.White else Color(0xFF15803D),
+                                                modifier = Modifier.size(14.dp)
+                                            )
+                                        },
+                                        label = {
+                                            Text(
+                                                text = if (isOdia) "ସମାଧାନ ($resolvedCount)" else "Resolved ($resolvedCount)",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                fontWeight = FontWeight.SemiBold
+                                            )
+                                        },
+                                        colors = FilterChipDefaults.filterChipColors(
+                                            selectedContainerColor = Color(0xFF15803D),
+                                            selectedLabelColor = Color.White
+                                        ),
+                                        modifier = Modifier.testTag("tourism_osm_civic_status_resolved")
+                                    )
+                                }
+                                item {
+                                    FilterChip(
+                                        selected = civicClusteringEnabled,
+                                        onClick = { civicClusteringEnabled = !civicClusteringEnabled },
+                                        leadingIcon = {
+                                            Icon(
+                                                imageVector = Icons.Default.Hub,
+                                                contentDescription = null,
+                                                tint = if (civicClusteringEnabled) Color(0xFF38BDF8) else MaterialTheme.colorScheme.onSurfaceVariant,
+                                                modifier = Modifier.size(14.dp)
+                                            )
+                                        },
+                                        label = {
+                                            Text(
+                                                text = if (civicClusteringEnabled && activeCivicClusterCount > 0) {
+                                                    "Clusters ($activeCivicClusterCount)"
+                                                } else if (civicClusteringEnabled) {
+                                                    "Auto Cluster"
+                                                } else {
+                                                    "Unclustered"
+                                                },
+                                                style = MaterialTheme.typography.labelSmall,
+                                                fontWeight = FontWeight.Bold
+                                            )
+                                        },
+                                        colors = FilterChipDefaults.filterChipColors(
+                                            selectedContainerColor = Color(0xFF0F172A),
+                                            selectedLabelColor = Color.White
+                                        ),
+                                        modifier = Modifier.testTag("tourism_osm_civic_cluster_toggle")
+                                    )
+                                }
+                                item {
+                                    FilterChip(
+                                        selected = showCivicHeatmapLayer,
+                                        onClick = { showCivicHeatmapLayer = !showCivicHeatmapLayer },
+                                        leadingIcon = {
+                                            Icon(
+                                                imageVector = Icons.Default.Whatshot,
+                                                contentDescription = null,
+                                                tint = if (showCivicHeatmapLayer) Color(0xFFFDE68A) else Color(0xFFDC2626),
+                                                modifier = Modifier.size(14.dp)
+                                            )
+                                        },
+                                        label = {
+                                            Text(
+                                                text = if (isOdia) {
+                                                    if (showCivicHeatmapLayer) "ହିଟମ୍ୟାପ୍: ଚାଲୁ" else "ହିଟମ୍ୟାପ୍"
+                                                } else {
+                                                    if (showCivicHeatmapLayer) "Heatmap: ON" else "Heatmap"
+                                                },
+                                                style = MaterialTheme.typography.labelSmall,
+                                                fontWeight = FontWeight.Bold
+                                            )
+                                        },
+                                        colors = FilterChipDefaults.filterChipColors(
+                                            selectedContainerColor = Color(0xFFDC2626),
+                                            selectedLabelColor = Color.White
+                                        ),
+                                        modifier = Modifier.testTag("tourism_osm_civic_heatmap_toggle")
+                                    )
+                                }
+                            }
+                        }
+
+                        // Live 500m Heritage Geofence Proximity Alert Strip
+                        if (heritageGeofenceEnabled) {
+                            val insideSpot = heritageEvaluation?.insideMatches?.firstOrNull()
+                            val nearestSpot = heritageEvaluation?.nearestMatch
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = if (insideSpot != null) {
+                                    Color(0xFF059669).copy(alpha = 0.14f)
+                                } else {
+                                    Color(0xFF4F46E5).copy(alpha = 0.10f)
+                                },
+                                border = BorderStroke(
+                                    1.dp,
+                                    if (insideSpot != null) Color(0xFF059669).copy(alpha = 0.45f)
+                                    else Color(0xFF4F46E5).copy(alpha = 0.30f)
+                                ),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable {
+                                        val target = insideSpot?.spot ?: nearestSpot?.spot ?: heritageHotspots.firstOrNull()
+                                        if (target != null) focusHotspotOnMap(target, true)
+                                    }
+                                    .testTag("tourism_heritage_geofence_status_banner")
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.NotificationsActive,
+                                        contentDescription = "Heritage Geofence Active",
+                                        tint = if (insideSpot != null) Color(0xFF059669) else Color(0xFF4F46E5),
+                                        modifier = Modifier.size(15.dp)
+                                    )
+                                    val bannerText = when {
+                                        insideSpot != null -> {
+                                            val m = insideSpot.distanceMeters.toInt()
+                                            if (isOdia) {
+                                                "୫୦୦ମି ଐତିହ୍ୟ ଅଞ୍ଚଳରେ: ${insideSpot.spot.odiaName.ifBlank { insideSpot.spot.name }} (${m}ମି)"
+                                            } else {
+                                                "Within 500m Heritage Zone: ${insideSpot.spot.name} (${m}m away)"
+                                            }
+                                        }
+                                        nearestSpot != null -> {
+                                            val kmStr = String.format(Locale.US, "%.1f km", nearestSpot.distanceMeters / 1000.0)
+                                            if (isOdia) {
+                                                "୫୦୦ମି ଜିଓଫେନ୍ସ ସକ୍ରିୟ • ନିକଟତମ: ${nearestSpot.spot.name} ($kmStr)"
+                                            } else {
+                                                "500m Heritage Geofence Armed (${heritageHotspots.size} sites) • Nearest: ${nearestSpot.spot.name.substringBefore("(").trim()} ($kmStr)"
+                                            }
+                                        }
+                                        else -> {
+                                            if (isOdia) {
+                                                "୫୦୦ମି ଐତିହ୍ୟ ଜିଓଫେନ୍ସ ସକ୍ରିୟ (${heritageHotspots.size} ସ୍ଥଳୀ)"
+                                            } else {
+                                                "500m Heritage Geofence Armed (${heritageHotspots.size} Heritage sites monitored)"
+                                            }
+                                        }
+                                    }
+                                    Text(
+                                        text = bannerText,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = if (insideSpot != null) Color(0xFF047857) else Color(0xFF3730A3),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                }
                             }
                         }
 
@@ -602,25 +1240,57 @@ fun BalasoreTourismOsmMapScreen(
                     icon = Icons.Default.ZoomIn,
                     contentDescription = "Zoom In",
                     testTag = "tourism_osm_zoom_in_btn",
-                    onClick = { mapViewInstance?.controller?.zoomIn() }
+                    onClick = {
+                        if (useGoogleMapsEngine) googleMapController.zoomIn()
+                        else mapViewInstance?.controller?.zoomIn()
+                    }
                 )
                 MapControlCircleButton(
                     icon = Icons.Default.ZoomOut,
                     contentDescription = "Zoom Out",
                     testTag = "tourism_osm_zoom_out_btn",
-                    onClick = { mapViewInstance?.controller?.zoomOut() }
+                    onClick = {
+                        if (useGoogleMapsEngine) googleMapController.zoomOut()
+                        else mapViewInstance?.controller?.zoomOut()
+                    }
                 )
                 MapControlCircleButton(
                     icon = Icons.Default.MyLocation,
                     contentDescription = stringResource(R.string.osm_tourism_recenter),
                     testTag = "tourism_osm_recenter_btn",
                     onClick = {
-                        mapViewInstance?.controller?.apply {
-                            setZoom(11.8)
-                            animateTo(BALASORE_CENTER)
+                        if (useGoogleMapsEngine) {
+                            googleMapController.animateTo(BALASORE_CENTER.latitude, BALASORE_CENTER.longitude, 11.8f)
+                        } else {
+                            mapViewInstance?.controller?.apply {
+                                setZoom(11.8)
+                                animateTo(BALASORE_CENTER)
+                            }
                         }
                     }
                 )
+                if (hasGoogleMapsKey) {
+                    MapControlCircleButton(
+                        icon = Icons.Default.Map,
+                        contentDescription = if (useGoogleMapsEngine) "Switch to Offline OSM Map" else "Switch to Google Maps SDK",
+                        containerColor = if (useGoogleMapsEngine) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface,
+                        tint = if (useGoogleMapsEngine) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                        testTag = "tourism_map_engine_toggle_btn",
+                        onClick = {
+                            if (isOfflineOnly) {
+                                tileProvider.setOfflineOnly(false)
+                                preferGoogleMaps = true
+                            } else {
+                                preferGoogleMaps = !preferGoogleMaps
+                            }
+                            Toast.makeText(
+                                context,
+                                if (preferGoogleMaps && !tileProvider.isOfflineOnlyMode.value) "Google Maps SDK Active" else "OpenStreetMap Mode Active",
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        }
+                    )
+                }
                 MapControlCircleButton(
                     icon = if (isOfflineOnly) Icons.Default.WifiOff else Icons.Default.Wifi,
                     contentDescription = if (isOfflineOnly) "Offline Map Tiles Active" else "Live Online Map Tiles Active",
@@ -634,16 +1304,16 @@ fun BalasoreTourismOsmMapScreen(
                         mapViewInstance?.invalidate()
                         Toast.makeText(
                             context,
-                            if (nextOffline) "Cached Offline OSM Tiles Active" else "Live OSM Tile Streaming Enabled",
+                            if (nextOffline) "Cached Offline OSM Tiles Active" else if (hasGoogleMapsKey && preferGoogleMaps) "Google Maps SDK Live Mode Enabled" else "Live OSM Tile Streaming Enabled",
                             Toast.LENGTH_SHORT
                         ).show()
                     }
                 )
             }
 
-            // Bottom Database-Backed Selected Hotspot Pin Card (Images, Short Description & View More Details)
+            // Bottom Pin Card: Civic Eye Issue Pin OR Tourism Hotspot Pin
             AnimatedVisibility(
-                visible = showBottomCard && selectedHotspot != null,
+                visible = showBottomCard && (selectedCivicReport != null || selectedHotspot != null),
                 enter = slideInVertically(initialOffsetY = { it }) + fadeIn(),
                 exit = slideOutVertically(targetOffsetY = { it }) + fadeOut(),
                 modifier = Modifier
@@ -651,28 +1321,46 @@ fun BalasoreTourismOsmMapScreen(
                     .fillMaxWidth()
                     .navigationBarsPadding()
             ) {
-                selectedHotspot?.let { spot ->
-                    TourismHotspotPinCard(
-                        spot = spot,
+                val activeCivic = selectedCivicReport
+                if (activeCivic != null) {
+                    CivicEyeMapPinPreviewCard(
+                        report = activeCivic,
                         isOdia = isOdia,
-                        onToggleFavorite = {
-                            coroutineScope.launch {
-                                tourismRepository.toggleFavorite(spot.id, spot.isFavorite)
-                            }
-                        },
-                        onViewMoreDetails = { detailModalSpot = spot },
-                        onFocusCallout = { focusHotspotOnMap(spot, true) },
-                        onOpenReviews = { reviewModalSpot = spot },
-                        onDirections = {
+                        onNavigate = {
                             TourismMapDirectionsHelper.launchDirections(
                                 context = context,
-                                spotName = spot.name,
-                                destLat = spot.latitude,
-                                destLng = spot.longitude
+                                spotName = activeCivic.title,
+                                destLat = activeCivic.latitude ?: 21.4934,
+                                destLng = activeCivic.longitude ?: 86.9135
                             )
                         },
-                        onDismiss = { showBottomCard = false }
+                        onOpenCivicMap = onOpenCivicMap,
+                        onDismiss = { selectedCivicReportId = null }
                     )
+                } else {
+                    selectedHotspot?.let { spot ->
+                        TourismHotspotPinCard(
+                            spot = spot,
+                            isOdia = isOdia,
+                            onToggleFavorite = {
+                                coroutineScope.launch {
+                                    tourismRepository.toggleFavorite(spot.id, spot.isFavorite)
+                                }
+                            },
+                            onViewMoreDetails = { detailModalSpot = spot },
+                            onFocusCallout = { focusHotspotOnMap(spot, true) },
+                            onOpenReviews = { reviewModalSpot = spot },
+                            onDirections = {
+                                TourismMapDirectionsHelper.launchDirections(
+                                    context = context,
+                                    spotName = spot.name,
+                                    destLat = spot.latitude,
+                                    destLng = spot.longitude
+                                )
+                            },
+                            onDismiss = { showBottomCard = false }
+                        )
+                    }
                 }
             }
         }
@@ -741,6 +1429,15 @@ fun BalasoreTourismOsmMapScreen(
             onDismiss = { reviewModalSpot = null }
         )
     }
+
+    if (showRoutePlannerSheet && dbHotspots.size >= 2) {
+        BalasoreLandmarkRoutePlannerSheet(
+            hotspots = dbHotspots,
+            initialOriginId = selectedHotspot?.id,
+            language = language,
+            onDismiss = { showRoutePlannerSheet = false }
+        )
+    }
 }
 
 @Composable
@@ -770,6 +1467,188 @@ private fun MapControlCircleButton(
                 tint = tint,
                 modifier = Modifier.size(22.dp)
             )
+        }
+    }
+}
+
+@Composable
+private fun CivicEyeMapPinPreviewCard(
+    report: CivicReportEntity,
+    isOdia: Boolean,
+    onNavigate: () -> Unit,
+    onOpenCivicMap: (() -> Unit)?,
+    onDismiss: () -> Unit
+) {
+    val style = CivicPinStatusStyle.resolve(report.status)
+    val accent = Color(style.primaryColor)
+    val statusIcon = when (style) {
+        CivicPinStatusStyle.PENDING -> Icons.Default.Schedule
+        CivicPinStatusStyle.IN_PROGRESS -> Icons.Default.Engineering
+        CivicPinStatusStyle.RESOLVED -> Icons.Default.CheckCircle
+    }
+    Card(
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.5.dp, accent.copy(alpha = 0.55f)),
+        elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp, vertical = 10.dp)
+            .testTag("tourism_osm_civic_pin_card")
+    ) {
+        Column(
+            modifier = Modifier.padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(999.dp),
+                        color = accent.copy(alpha = 0.14f)
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = statusIcon,
+                                contentDescription = null,
+                                tint = accent,
+                                modifier = Modifier.size(14.dp)
+                            )
+                            Text(
+                                text = "Civic Eye • ${if (isOdia) style.labelOr else style.labelEn}",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = accent
+                            )
+                        }
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(999.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant
+                    ) {
+                        Text(
+                            text = report.category,
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                        )
+                    }
+                }
+                IconButton(
+                    onClick = onDismiss,
+                    modifier = Modifier
+                        .size(32.dp)
+                        .testTag("tourism_osm_civic_card_close")
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Close,
+                        contentDescription = "Close Civic Eye pin details"
+                    )
+                }
+            }
+
+            Text(
+                text = report.title,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+
+            Text(
+                text = report.description,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "${report.wardLocation} • ${report.assignedDepartment}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(3.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.ThumbUp,
+                        contentDescription = "Upvotes",
+                        tint = accent,
+                        modifier = Modifier.size(13.dp)
+                    )
+                    Text(
+                        text = "${report.upvotesCount}",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = accent
+                    )
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Button(
+                    onClick = onNavigate,
+                    colors = ButtonDefaults.buttonColors(containerColor = accent),
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("tourism_osm_civic_navigate_btn")
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Navigation,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = if (isOdia) "ସ୍ଥାନକୁ ଯାଆନ୍ତୁ" else "Navigate",
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+                if (onOpenCivicMap != null) {
+                    OutlinedButton(
+                        onClick = onOpenCivicMap,
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("tourism_osm_open_civic_tracker_btn")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.ReportProblem,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = if (isOdia) "ସିଭିକ୍ ଟ୍ରାକର" else "Civic Tracker",
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                }
+            }
         }
     }
 }

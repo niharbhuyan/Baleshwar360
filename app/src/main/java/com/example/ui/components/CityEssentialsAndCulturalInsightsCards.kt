@@ -580,7 +580,7 @@ fun EmergencySosDashboardBanner(
                 Button(
                     onClick = {
                         BalasoreHapticHelper.vibrateEmergencySos(context)
-                        val sosSmsBody = "🚨 BALASORE EMERGENCY SOS! I need urgent assistance near Balasore ($gpsLat° N, $gpsLng° E). Live GPS Map: $mapsUrl"
+                        val sosSmsBody = "🚨 BALESHWAR EMERGENCY SOS! I need urgent assistance near Baleshwar ($gpsLat° N, $gpsLng° E). Live GPS Map: $mapsUrl"
                         runCatching {
                             if (ContextCompat.checkSelfPermission(context, Manifest.permission.SEND_SMS) == PackageManager.PERMISSION_GRANTED) {
                                 @Suppress("DEPRECATION")
@@ -624,7 +624,7 @@ fun EmergencySosDashboardBanner(
                 OutlinedButton(
                     onClick = {
                         BalasoreHapticHelper.vibrateEmergencySos(context)
-                        val sosSmsBody = "🚨 EMERGENCY SOS from Baleshwar 360! My current GPS location in Balasore: $gpsLat° N, $gpsLng° E ($mapsUrl). Please help!"
+                        val sosSmsBody = "🚨 EMERGENCY SOS from Baleshwar 360! My current GPS location in Baleshwar: $gpsLat° N, $gpsLng° E ($mapsUrl). Please help!"
                         lastSosStatus = "✓ Siren + SOS Haptic (... --- ...) & GPS SMS composer opened for $emergencyContact ($gpsLat°N, $gpsLng°E)"
                         runCatching {
                             val smsIntent = Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:${Uri.encode(emergencyContact)}")).apply {
@@ -930,7 +930,7 @@ fun CityEssentialsRechartsWidget(
                     }
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        text = if (isOdia) "⚡ ବାଲେଶ୍ୱର ସିଟି ଏସେନ୍ସିଆଲ୍ସ (City Essentials)" else "⚡ Balasore City Essentials Live Telemetry",
+                        text = if (isOdia) "⚡ ବାଲେଶ୍ୱର ସିଟି ଏସେନ୍ସିଆଲ୍ସ (City Essentials)" else "⚡ Baleshwar City Essentials Live Telemetry",
                         color = Color.White,
                         fontWeight = FontWeight.ExtraBold,
                         fontSize = (16f * textScale).sp
@@ -1450,7 +1450,7 @@ private val BALASORE_CULTURAL_TRIVIA_LIST = listOf(
         id = "trivia_fakir_mohan",
         titleEn = "Birthplace of Modern Odia Literature",
         titleOd = "ଆଧୁନିକ ଓଡ଼ିଆ ସାହିତ୍ୟର ଜନ୍ମଭୂମି — ବ୍ୟାସକବି ଫକୀର ମୋହନ",
-        bodyEn = "Vyasa Kavi Fakir Mohan Senapati, born in Mallikashpur (Balasore) in 1843, penned 'Rebati' (the first Odia short story) and spearheaded the movement to preserve the Odia language.",
+        bodyEn = "Vyasa Kavi Fakir Mohan Senapati, born in Mallikashpur (Baleshwar) in 1843, penned 'Rebati' (the first Odia short story) and spearheaded the movement to preserve the Odia language.",
         bodyOd = "୧୮୪୩ ମସିହାରେ ବାଲେଶ୍ୱରର ମଲ୍ଲିକାଶପୁରରେ ଜନ୍ମିତ ବ୍ୟାସକବି ଫକୀର ମୋହନ ସେନାପତି ପ୍ରଥମ ଓଡ଼ିଆ କ୍ଷୁଦ୍ରଗଳ୍ପ 'ରେବତୀ' ରଚନା କରି ଓଡ଼ିଆ ଭାଷା ସୁରକ୍ଷା ଆନ୍ଦୋଳନର ନେତୃତ୍ୱ ନେଇଥିଲେ।",
         tag = "Literary Pride"
     ),
@@ -1548,7 +1548,7 @@ fun CulturalInsightsRoomCard(
             db.cacheMetadataDao().insertOrUpdate(
                 CacheSyncMetadataEntity(
                     cacheKey = "CULTURAL_INSIGHTS_TRIVIA_ROOM",
-                    cacheLabel = "Balasore Daily Odia Astrology & Cultural Trivia",
+                    cacheLabel = "Baleshwar Daily Odia Astrology & Cultural Trivia",
                     lastSyncedAt = System.currentTimeMillis(),
                     itemCount = BALASORE_CULTURAL_TRIVIA_LIST.size,
                     status = "CACHED_OFFLINE_ROOM",
@@ -1568,7 +1568,7 @@ fun CulturalInsightsRoomCard(
                         symbol = "♈",
                         elementOr = "ଅଗ୍ନି ତତ୍ତ୍ୱ",
                         rulingPlanetOr = "ମଙ୍ଗଳ",
-                        predictionEn = "Auspicious day for pilgrimage to Panchalingeswar and starting civic or business ventures in Balasore.",
+                        predictionEn = "Auspicious day for pilgrimage to Panchalingeswar and starting civic or business ventures in Baleshwar.",
                         predictionOr = "ପଞ୍ଚଲିଙ୍ଗେଶ୍ୱର ଦର୍ଶନ ଏବଂ ନୂତନ ବ୍ୟବସାୟ କିମ୍ବା ଶୁଭ କାର୍ଯ୍ୟ ଆରମ୍ଭ ପାଇଁ ଆଜି ଅତ୍ୟନ୍ତ ଅନୁକୂଳ ଦିନ।",
                         careerFinanceOr = "ବ୍ୟବସାୟ ଓ କର୍ମକ୍ଷେତ୍ରରେ ଉନ୍ନତି",
                         healthOr = "ଉତ୍ତମ ସ୍ୱାସ୍ଥ୍ୟ ଓ ଉତ୍ସାହ",
@@ -1962,7 +1962,7 @@ fun CulturalInsightsRoomCard(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = if (isOdia) "🏺 ବାଲେଶ୍ୱର ସାଂସ୍କୃତିକ ତଥ୍ୟ (Trivia)" else "🏺 Balasore Cultural Trivia Snippet",
+                                text = if (isOdia) "🏺 ବାଲେଶ୍ୱର ସାଂସ୍କୃତିକ ତଥ୍ୟ (Trivia)" else "🏺 Baleshwar Cultural Trivia Snippet",
                                 fontWeight = FontWeight.ExtraBold,
                                 fontSize = 12.5.sp,
                                 color = Color(0xFF78350F)
@@ -2177,7 +2177,7 @@ fun PersonalizedDragDropItineraryCard(
             }
 
             Text(
-                text = if (isOdia) "ବୁକମାର୍କ / ପର୍ଯ୍ୟଟନ ସ୍ଥାନ ଯୋଡ଼ନ୍ତୁ:" else "Tap to Add Bookmarked / Balasore Hotspots to Schedule:",
+                text = if (isOdia) "ବୁକମାର୍କ / ପର୍ଯ୍ୟଟନ ସ୍ଥାନ ଯୋଡ଼ନ୍ତୁ:" else "Tap to Add Bookmarked / Baleshwar Hotspots to Schedule:",
                 fontSize = 11.5.sp,
                 fontWeight = FontWeight.Bold,
                 color = BentoSlate700

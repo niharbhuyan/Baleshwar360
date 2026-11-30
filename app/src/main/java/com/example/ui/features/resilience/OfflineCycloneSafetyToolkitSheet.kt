@@ -376,7 +376,7 @@ fun OfflineCycloneSafetyToolkitSheet(
                             val (lat, lon) = resolveLastKnownGpsPair(context)
                             val latStr = String.format(Locale.US, "%.5f", lat)
                             val lonStr = String.format(Locale.US, "%.5f", lon)
-                            val smsBody = "SOS EMERGENCY (Balasore 360): Need immediate cyclone/flood rescue assistance. " +
+                            val smsBody = "SOS EMERGENCY (Baleshwar 360): Need immediate cyclone/flood rescue assistance. " +
                                 "My GPS: $latStr, $lonStr (https://maps.google.com/?q=$latStr,$lonStr)"
                             val smsIntent = Intent(Intent.ACTION_SENDTO).apply {
                                 data = Uri.parse("smsto:1077")

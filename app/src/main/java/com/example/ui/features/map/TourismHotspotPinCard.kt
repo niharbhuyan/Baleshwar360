@@ -79,19 +79,39 @@ object BalasoreHotspotMediaResolver {
     fun galleryFor(spotId: String, category: String = "", name: String = ""): List<HotspotPinPhoto> {
         val key = "$spotId $category $name".lowercase(Locale.US)
         return when {
-            key.contains("chandipur") || key.contains("talasari") || key.contains("beach") || key.contains("balaramgadi") -> listOf(
-                HotspotPinPhoto(R.drawable.img_chandipur_beach, "Vanishing Sea Shoreline"),
-                HotspotPinPhoto(R.drawable.img_feature_graphic, "Bay of Bengal Horizon"),
-                HotspotPinPhoto(R.drawable.img_temple_balasore, "Nearby Coastal Heritage")
+            key.contains("talasari") || key.contains("subarnarekha") || key.contains("bhograi") || key.contains("udaipur") || key.contains("dagara") -> listOf(
+                HotspotPinPhoto(R.drawable.img_talasari_beach, "Talasari Palm & Estuary Shore"),
+                HotspotPinPhoto(R.drawable.img_balasore_hero_coastal, "North Odisha Coastline"),
+                HotspotPinPhoto(R.drawable.img_chandipur_beach, "Bay of Bengal Tides")
             )
-            key.contains("remuna") || key.contains("khirachora") || key.contains("emami") || key.contains("temple") || key.contains("chandaneswar") || key.contains("panchalingeswar") -> listOf(
-                HotspotPinPhoto(R.drawable.img_temple_balasore, "Sacred Kalinga Shrine"),
-                HotspotPinPhoto(R.drawable.img_feature_graphic, "Balasore Spiritual Circuit"),
-                HotspotPinPhoto(R.drawable.img_chandipur_beach, "Coastal District View")
+            key.contains("chandipur") || key.contains("balaramgadi") || key.contains("beach") -> listOf(
+                HotspotPinPhoto(R.drawable.img_chandipur_beach, "Chandipur Vanishing Sea"),
+                HotspotPinPhoto(R.drawable.img_balasore_hero_coastal, "Bay of Bengal Horizon"),
+                HotspotPinPhoto(R.drawable.img_talasari_beach, "Nearby Estuary Coast")
+            )
+            key.contains("panchalingeswar") || key.contains("waterfall") || key.contains("hill_shrine") || key.contains("devkund") -> listOf(
+                HotspotPinPhoto(R.drawable.img_panchalingeswar_shrine, "Perennial Hill Stream Shrine"),
+                HotspotPinPhoto(R.drawable.img_kuldiha_wildlife, "Nilagiri Forest Foothills"),
+                HotspotPinPhoto(R.drawable.img_temple_balasore, "Balasore Spiritual Circuit")
+            )
+            key.contains("kuldiha") || key.contains("wildlife") || key.contains("sanctuary") || key.contains("forest") || key.contains("eco") -> listOf(
+                HotspotPinPhoto(R.drawable.img_kuldiha_wildlife, "Kuldiha Sal Forest & Elephants"),
+                HotspotPinPhoto(R.drawable.img_kuldiha_heritage_banner, "Eco-Tourism Reserve Trail"),
+                HotspotPinPhoto(R.drawable.img_panchalingeswar_shrine, "Nilagiri Hill Streams")
+            )
+            key.contains("nilagiri") || key.contains("palace") || key.contains("fort") || key.contains("heritage") || key.contains("fakir mohan") -> listOf(
+                HotspotPinPhoto(R.drawable.img_nilagiri_palace, "Nilagiri Royal Palace Precinct"),
+                HotspotPinPhoto(R.drawable.img_kuldiha_heritage_banner, "Historic Nilagiri Foothills"),
+                HotspotPinPhoto(R.drawable.img_temple_balasore, "Kalinga Architectural Heritage")
+            )
+            key.contains("remuna") || key.contains("khirachora") || key.contains("emami") || key.contains("jagannath") || key.contains("bhusandeswar") || key.contains("chandaneswar") || key.contains("temple") || key.contains("shrine") -> listOf(
+                HotspotPinPhoto(R.drawable.img_temple_balasore, "Sacred Kalinga Temple Architecture"),
+                HotspotPinPhoto(R.drawable.img_nilagiri_palace, "Balasore Heritage Circuit"),
+                HotspotPinPhoto(R.drawable.img_panchalingeswar_shrine, "Hill & Shrine Trail")
             )
             else -> listOf(
-                HotspotPinPhoto(R.drawable.img_feature_graphic, "Balasore Scenic Reserve"),
-                HotspotPinPhoto(R.drawable.img_chandipur_beach, "Coastal Gateway"),
+                HotspotPinPhoto(R.drawable.img_balasore_hero_coastal, "Balasore Scenic Reserve"),
+                HotspotPinPhoto(R.drawable.img_kuldiha_wildlife, "District Eco-Tourism"),
                 HotspotPinPhoto(R.drawable.img_temple_balasore, "District Heritage")
             )
         }
@@ -245,7 +265,8 @@ fun TourismHotspotPinCard(
                         IconButton(
                             onClick = onToggleFavorite,
                             modifier = Modifier
-                                .size(36.dp)
+                                .minimumInteractiveComponentSize()
+                                .size(40.dp)
                                 .testTag("tourism_osm_favorite_btn")
                         ) {
                             Icon(
@@ -263,7 +284,8 @@ fun TourismHotspotPinCard(
                         IconButton(
                             onClick = onDismiss,
                             modifier = Modifier
-                                .size(36.dp)
+                                .minimumInteractiveComponentSize()
+                                .size(40.dp)
                                 .testTag("tourism_osm_dismiss_card_btn")
                         ) {
                             Icon(
@@ -314,12 +336,12 @@ fun TourismHotspotPinCard(
                     text = spot.shortDescription.ifBlank { spot.fullDescription },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 2,
+                    maxLines = 3,
                     overflow = TextOverflow.Ellipsis
                 )
             }
 
-            // 3. Compact Visiting Info Strip
+            // 3. Dedicated Visiting Info Strip (Timings & Entry Fee clearly labeled)
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -328,42 +350,61 @@ fun TourismHotspotPinCard(
                     shape = RoundedCornerShape(10.dp),
                     color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
                     modifier = Modifier
-                        .weight(1f)
+                        .weight(1.1f)
                         .clickable(onClick = onFocusCallout)
+                        .testTag("tourism_pin_timings_pill")
                 ) {
                     Row(
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
                     ) {
                         Icon(
                             imageVector = Icons.Default.Schedule,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(13.dp)
+                            contentDescription = "Timings",
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(14.dp)
                         )
-                        Text(
-                            text = spot.timings.ifBlank { "6:00 AM - 6:00 PM" },
-                            style = MaterialTheme.typography.labelSmall,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
+                        Column {
+                            Text(
+                                text = if (isOdia) "ସମୟ" else "Timings",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontSize = 9.5.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Text(
+                                text = spot.timings.ifBlank { "6:00 AM - 6:00 PM" },
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
                     }
                 }
                 Surface(
                     shape = RoundedCornerShape(10.dp),
                     color = accent.copy(alpha = 0.12f),
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier
+                        .weight(0.9f)
+                        .testTag("tourism_pin_entry_fee_pill")
                 ) {
-                    Text(
-                        text = "${spot.bestTimeToVisit.ifBlank { "Oct - Mar" }} • ${spot.entryFee.ifBlank { "Free" }}",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = accent,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)
-                    )
+                    Column(modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)) {
+                        Text(
+                            text = if (isOdia) "ପ୍ରବେଶ ଶୁଳ୍କ" else "Entry Fee",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontSize = 9.5.sp,
+                            color = accent.copy(alpha = 0.85f)
+                        )
+                        Text(
+                            text = spot.entryFee.ifBlank { "Free Entry" },
+                            style = MaterialTheme.typography.labelSmall,
+                            color = accent,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 }
             }
 

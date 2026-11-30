@@ -40,9 +40,9 @@ class BalasoreWeatherWidgetTest {
     fun `verify all clear alert text format`() {
         val normalData = BalasoreWeatherWidgetProvider.Companion.WidgetData(
             tempC = 29,
-            conditionDesc = "Clear Sky • Balasore Coast",
+            conditionDesc = "Clear Sky • Baleshwar Coast",
             windInfo = "💨 Wind: 12 km/h SW • 65% Hum",
-            alertText = "✅ Normal Coastal Weather: Sea calm at Chandipur. All clear in Balasore.",
+            alertText = "✅ Normal Coastal Weather: Sea calm at Chandipur. All clear in Baleshwar.",
             hasAlert = false,
             civicStatusText = "Civic Eye: All clear",
             lastUpdatedMillis = System.currentTimeMillis()
@@ -50,6 +50,6 @@ class BalasoreWeatherWidgetTest {
 
         assertFalse(normalData.hasAlert)
         assertTrue(normalData.alertText.startsWith("✅"))
-        assertTrue(normalData.alertText.contains("All clear in Balasore"))
+        assertTrue(normalData.alertText.contains("All clear in Baleshwar"))
     }
 }

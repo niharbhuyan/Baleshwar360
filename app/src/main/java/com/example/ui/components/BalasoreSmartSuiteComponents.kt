@@ -2063,7 +2063,7 @@ fun MyFavoritesUnifiedSheet(
                                     ShareHelper.shareCustomText(
                                         context = context,
                                         title = bm.title,
-                                        text = "📰 ${bm.title}\n\n${bm.subtitle.ifBlank { bm.content }}\n\nShared via BALASORE 360 App"
+                                        text = "📰 ${bm.title}\n\n${bm.subtitle.ifBlank { bm.content }}\n\nShared via Baleshwar 360 App"
                                     )
                                 },
                                 onRemove = {

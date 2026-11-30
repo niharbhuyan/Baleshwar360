@@ -2917,7 +2917,7 @@ fun NewsScreen(
                                     text = if (language == AppLanguage.ODIA) {
                                         "ବାଲେଶ୍ୱରର ଶୀର୍ଷ ୩ ଟ୍ରେଣ୍ଡିଂ ଖବରର ୩-ବୁଲେଟ୍ ହାଇଲାଇଟ୍ (Gemini AI)"
                                     } else {
-                                        "Top trending Balasore news summarized into a 3-bullet highlight"
+                                        "Top trending Baleshwar news summarized into a 3-bullet highlight"
                                     },
                                     fontSize = 11.sp,
                                     color = if ((themeMode == ThemeMode.DARK || themeMode == ThemeMode.HIGH_CONTRAST_DARK || com.example.ui.theme.LocalAppTheme.current.isDark)) Color.LightGray else BentoSlate600

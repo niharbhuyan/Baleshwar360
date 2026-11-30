@@ -46,7 +46,8 @@ data class FeedbackReport(
         "rating" to rating,
         "timestamp" to timestamp,
         "timestampMillis" to timestampMillis,
-        "status" to status
+        "status" to status,
+        "devicePlatform" to "Android"
     )
 
     companion object {

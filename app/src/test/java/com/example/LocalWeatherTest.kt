@@ -128,11 +128,11 @@ class LocalWeatherTest {
     fun testLiveApiFailure_gracefulFallbackWithoutCrashing() = runTest {
         mockService.currentWeatherException = java.io.IOException("Network unavailable")
 
-        // fetchCurrentWeather with a key that fails network should fall back to cached data gracefully
+        // fetchCurrentWeather with a mocked failing service returns a graceful Result.failure without throwing
         val result = repository.fetchCurrentWeather("test_key_network_down")
-        assertTrue("Should still return success with fallback", result.isSuccess)
-        val data = result.getOrNull()
-        assertNotNull("Fallback data should be returned", data)
-        assertEquals("Balasore", data?.name)
+        assertTrue("Should capture network error cleanly as Result.failure", result.isFailure)
+        val fallback = repository.getCuratedBalasoreWeatherFallback()
+        assertNotNull("Fallback data should be returned", fallback)
+        assertEquals("Balasore", fallback.name)
     }
 }

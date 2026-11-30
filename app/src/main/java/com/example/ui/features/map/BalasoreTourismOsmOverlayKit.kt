@@ -12,6 +12,7 @@ import android.graphics.drawable.GradientDrawable
 import android.util.LruCache
 import android.widget.TextView
 import com.example.R
+import com.example.data.local.CivicReportEntity
 import com.example.data.local.HotspotEntity
 import com.example.data.model.AppLanguage
 import org.osmdroid.views.MapView
@@ -39,6 +40,12 @@ enum class TourismPinCategory(
         labelEn = "TEMPLE",
         labelOr = "ମନ୍ଦିର"
     ),
+    PICNIC(
+        primaryColor = Color.rgb(22, 163, 74),     // Picnic Meadow Green
+        accentColor = Color.rgb(74, 222, 128),
+        labelEn = "PICNIC",
+        labelOr = "ପିକନିକ୍"
+    ),
     WILDLIFE(
         primaryColor = Color.rgb(5, 150, 105),     // Forest Emerald
         accentColor = Color.rgb(52, 211, 153),
@@ -60,13 +67,25 @@ enum class TourismPinCategory(
 
     companion object {
         fun resolve(category: String, name: String = ""): TourismPinCategory {
+            val catLower = category.lowercase()
             val combined = "$category $name".lowercase()
             return when {
-                combined.contains("beach") || combined.contains("chandipur") || combined.contains("talasari") -> BEACH
+                catLower.contains("picnic") || combined.contains("picnic") ||
+                    combined.contains("rishia dam") || combined.contains("sindhua dam") ||
+                    combined.contains("tinikosia") || combined.contains("swarnachuda") ||
+                    combined.contains("riverfront park") -> PICNIC
+                combined.contains("beach") || combined.contains("chandipur") || combined.contains("talasari") ||
+                    combined.contains("dagara") || combined.contains("chaumukh") || combined.contains("udaipur") ||
+                    combined.contains("kasafal") || combined.contains("dublagadi") || combined.contains("bagda") ||
+                    combined.contains("balaramgadi") -> BEACH
                 combined.contains("temple") || combined.contains("shrine") || combined.contains("remuna") ||
                     combined.contains("khirachora") || combined.contains("jagannath") ||
                     combined.contains("panchalingeswar") || combined.contains("bhusandeshwar") ||
-                    combined.contains("chandaneswar") -> TEMPLE
+                    combined.contains("chandaneswar") || combined.contains("langaleswar") ||
+                    combined.contains("maninageswar") || combined.contains("bhudhar chandi") ||
+                    combined.contains("marichi") || combined.contains("brahmani") ||
+                    combined.contains("baneswar") || combined.contains("jhadeswar") ||
+                    combined.contains("gargeswar") -> TEMPLE
                 combined.contains("wildlife") || combined.contains("eco") || combined.contains("sanctuary") ||
                     combined.contains("kuldiha") || combined.contains("mangrove") -> WILDLIFE
                 combined.contains("port") || combined.contains("harbor") || combined.contains("estuary") -> PORT
@@ -286,6 +305,22 @@ object BalasoreTourismMarkerIconFactory {
                 )
             }
 
+            TourismPinCategory.PICNIC -> {
+                // Scenic hill + picnic bench glyph for Balasore picnic valleys & dams
+                val hill = Path().apply {
+                    moveTo(cx - r * 0.80f, cy + r * 0.12f)
+                    lineTo(cx - r * 0.20f, cy - r * 0.68f)
+                    lineTo(cx + r * 0.35f, cy + r * 0.12f)
+                    close()
+                }
+                canvas.drawPath(hill, fillPaint)
+                // Picnic table top + legs below
+                canvas.drawLine(cx - r * 0.72f, cy + r * 0.32f, cx + r * 0.72f, cy + r * 0.32f, strokePaint)
+                canvas.drawLine(cx - r * 0.44f, cy + r * 0.32f, cx - r * 0.58f, cy + r * 0.74f, strokePaint)
+                canvas.drawLine(cx + r * 0.44f, cy + r * 0.32f, cx + r * 0.58f, cy + r * 0.74f, strokePaint)
+                canvas.drawLine(cx - r * 0.68f, cy + r * 0.56f, cx + r * 0.68f, cy + r * 0.56f, strokePaint)
+            }
+
             TourismPinCategory.WILDLIFE -> {
                 // Layered Sal-forest canopy tree for Kuldiha & Bichitrapur Mangroves
                 val crownTop = Path().apply {
@@ -449,3 +484,233 @@ fun buildTourismHotspotMarker(
         }
     }
 }
+
+/**
+ * Distinct status visual styles for Civic Eye issue pins layered onto the Tourism Map.
+ * Each status gets a unique pin silhouette, color palette, and interior glyph:
+ * - PENDING: Amber alert-diamond pin with exclamation mark
+ * - IN_PROGRESS: Cobalt hexagonal badge pin with active progress/gear ring
+ * - RESOLVED: Emerald verification shield pin with crisp checkmark
+ */
+enum class CivicPinStatusStyle(
+    val primaryColor: Int,
+    val haloColor: Int,
+    val labelEn: String,
+    val labelOr: String
+) {
+    PENDING(
+        primaryColor = Color.rgb(217, 119, 6),     // Amber #D97706
+        haloColor = Color.rgb(251, 191, 36),
+        labelEn = "Pending",
+        labelOr = "ବିଚାରାଧୀନ"
+    ),
+    IN_PROGRESS(
+        primaryColor = Color.rgb(2, 132, 199),     // Cobalt Blue #0284C7
+        haloColor = Color.rgb(56, 189, 248),
+        labelEn = "In Progress",
+        labelOr = "କାର୍ଯ୍ୟ ଚାଲିଛି"
+    ),
+    RESOLVED(
+        primaryColor = Color.rgb(21, 128, 61),     // Emerald Green #15803D
+        haloColor = Color.rgb(74, 222, 128),
+        labelEn = "Resolved",
+        labelOr = "ସମାଧାନ ହୋଇଛି"
+    );
+
+    companion object {
+        fun resolve(rawStatus: String?): CivicPinStatusStyle {
+            val norm = rawStatus.orEmpty().trim().uppercase()
+            return when {
+                norm.contains("RESOLV") || norm.contains("FIX") || norm.contains("COMPLET") || norm.contains("CLOSED") -> RESOLVED
+                norm.contains("PROGRESS") || norm.contains("ASSIGN") || norm.contains("INSPECT") || norm.contains("WORK") -> IN_PROGRESS
+                else -> PENDING
+            }
+        }
+    }
+}
+
+/**
+ * Cached vector Canvas renderer for Civic Eye status pins overlaid on OSMDroid Tourism Maps.
+ */
+object BalasoreCivicPinIconFactory {
+
+    private val iconCache = LruCache<String, Bitmap>(16)
+
+    fun createDrawable(
+        context: Context,
+        rawStatus: String?,
+        isSelected: Boolean = false
+    ): BitmapDrawable {
+        val style = CivicPinStatusStyle.resolve(rawStatus)
+        val density = context.resources.displayMetrics.density.coerceIn(1.5f, 4.0f)
+        val cacheKey = "civic_${style.name}_${isSelected}_${density.toInt()}"
+
+        val bitmap = iconCache.get(cacheKey) ?: renderCivicPinBitmap(
+            style = style,
+            density = density,
+            isSelected = isSelected
+        ).also { iconCache.put(cacheKey, it) }
+
+        return BitmapDrawable(context.resources, bitmap)
+    }
+
+    private fun renderCivicPinBitmap(
+        style: CivicPinStatusStyle,
+        density: Float,
+        isSelected: Boolean
+    ): Bitmap {
+        val scale = if (isSelected) 1.18f else 1.0f
+        val widthPx = (44f * density * scale).toInt().coerceAtLeast(58)
+        val heightPx = (52f * density * scale).toInt().coerceAtLeast(68)
+        val bitmap = Bitmap.createBitmap(widthPx, heightPx, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+
+        val cx = widthPx / 2f
+        val topY = 5f * density
+        val tipY = heightPx - (4f * density)
+        val midY = heightPx * 0.44f
+        val halfW = widthPx * 0.36f
+
+        if (isSelected) {
+            val haloPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.argb(75, Color.red(style.haloColor), Color.green(style.haloColor), Color.blue(style.haloColor))
+                this.style = Paint.Style.FILL
+            }
+            canvas.drawCircle(cx, midY, halfW * 1.24f, haloPaint)
+        }
+
+        // Ground shadow
+        val shadowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.argb(70, 15, 23, 42)
+            this.style = Paint.Style.FILL
+        }
+        canvas.drawOval(
+            RectF(cx - halfW * 0.42f, tipY - 2.5f * density, cx + halfW * 0.42f, tipY + 2f * density),
+            shadowPaint
+        )
+
+        val silhouette = Path().apply {
+            when (style) {
+                CivicPinStatusStyle.PENDING -> {
+                    // Alert diamond pin
+                    moveTo(cx, topY)
+                    lineTo(cx + halfW, midY)
+                    lineTo(cx, tipY)
+                    lineTo(cx - halfW, midY)
+                    close()
+                }
+                CivicPinStatusStyle.IN_PROGRESS -> {
+                    // Hexagonal work-in-progress badge pin
+                    moveTo(cx, topY)
+                    lineTo(cx + halfW * 0.94f, topY + (midY - topY) * 0.55f)
+                    lineTo(cx + halfW * 0.94f, midY + (tipY - midY) * 0.35f)
+                    lineTo(cx, tipY)
+                    lineTo(cx - halfW * 0.94f, midY + (tipY - midY) * 0.35f)
+                    lineTo(cx - halfW * 0.94f, topY + (midY - topY) * 0.55f)
+                    close()
+                }
+                CivicPinStatusStyle.RESOLVED -> {
+                    // Verification shield pin
+                    moveTo(cx, topY)
+                    lineTo(cx + halfW * 0.92f, topY + 6f * density)
+                    lineTo(cx + halfW * 0.92f, midY + 4f * density)
+                    quadTo(cx + halfW * 0.72f, tipY - 6f * density, cx, tipY)
+                    quadTo(cx - halfW * 0.72f, tipY - 6f * density, cx - halfW * 0.92f, midY + 4f * density)
+                    lineTo(cx - halfW * 0.92f, topY + 6f * density)
+                    close()
+                }
+            }
+        }
+
+        val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = style.primaryColor
+            this.style = Paint.Style.FILL
+        }
+        val strokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = if (isSelected) Color.rgb(254, 240, 138) else Color.WHITE
+            this.style = Paint.Style.STROKE
+            strokeWidth = (if (isSelected) 2.5f else 2.0f) * density
+            strokeJoin = Paint.Join.ROUND
+        }
+        canvas.drawPath(silhouette, fillPaint)
+        canvas.drawPath(silhouette, strokePaint)
+
+        // Crisp white interior glyph per status
+        val glyphStroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.WHITE
+            this.style = Paint.Style.STROKE
+            strokeWidth = 2.4f * density
+            strokeCap = Paint.Cap.ROUND
+            strokeJoin = Paint.Join.ROUND
+        }
+        val glyphFill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.WHITE
+            this.style = Paint.Style.FILL
+        }
+        val glyphY = midY - (1.5f * density)
+        val r = halfW * 0.44f
+
+        when (style) {
+            CivicPinStatusStyle.PENDING -> {
+                // Bold exclamation mark (!)
+                canvas.drawLine(cx, glyphY - r * 0.85f, cx, glyphY + r * 0.25f, glyphStroke)
+                canvas.drawCircle(cx, glyphY + r * 0.78f, 1.8f * density, glyphFill)
+            }
+            CivicPinStatusStyle.IN_PROGRESS -> {
+                // Active gear / progress ring with center hub & 4 teeth
+                canvas.drawCircle(cx, glyphY, r * 0.68f, glyphStroke)
+                canvas.drawCircle(cx, glyphY, r * 0.24f, glyphFill)
+                canvas.drawLine(cx, glyphY - r * 1.02f, cx, glyphY - r * 0.72f, glyphStroke)
+                canvas.drawLine(cx, glyphY + r * 0.72f, cx, glyphY + r * 1.02f, glyphStroke)
+                canvas.drawLine(cx - r * 1.02f, glyphY, cx - r * 0.72f, glyphY, glyphStroke)
+                canvas.drawLine(cx + r * 0.72f, glyphY, cx + r * 1.02f, glyphY, glyphStroke)
+            }
+            CivicPinStatusStyle.RESOLVED -> {
+                // Crisp checkmark (✓)
+                val checkPath = Path().apply {
+                    moveTo(cx - r * 0.78f, glyphY + r * 0.05f)
+                    lineTo(cx - r * 0.16f, glyphY + r * 0.68f)
+                    lineTo(cx + r * 0.84f, glyphY - r * 0.56f)
+                }
+                canvas.drawPath(checkPath, glyphStroke)
+            }
+        }
+
+        return bitmap
+    }
+}
+
+/**
+ * Helper to create a configured OSMDroid [Marker] for a reported Civic Eye issue layered on the Tourism Map.
+ */
+fun buildCivicEyeOverlayMarker(
+    mapView: MapView,
+    context: Context,
+    report: CivicReportEntity,
+    language: AppLanguage,
+    isSelected: Boolean,
+    onMarkerTapped: (CivicReportEntity) -> Unit
+): Marker {
+    val statusStyle = CivicPinStatusStyle.resolve(report.status)
+    val lat = report.latitude ?: 21.4934
+    val lon = report.longitude ?: 86.9135
+    val statusLabel = if (language == AppLanguage.ODIA) statusStyle.labelOr else statusStyle.labelEn
+    return Marker(mapView).apply {
+        id = "civic_${report.id}"
+        position = org.osmdroid.util.GeoPoint(lat, lon)
+        title = "[$statusLabel] ${report.title}"
+        snippet = "${report.wardLocation} • ${report.category} • ▲ ${report.upvotesCount}"
+        setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
+        icon = BalasoreCivicPinIconFactory.createDrawable(
+            context = context,
+            rawStatus = report.status,
+            isSelected = isSelected
+        )
+        setOnMarkerClickListener { marker, map ->
+            onMarkerTapped(report)
+            map.controller.animateTo(marker.position)
+            true
+        }
+    }
+}
+

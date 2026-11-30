@@ -43,7 +43,7 @@
                 android:layout_weight="1"
                 android:ellipsize="end"
                 android:maxLines="1"
-                android:text="16 km from Balasore"
+                android:text="16 km from Baleshwar"
                 android:textColor="#475569"
                 android:textSize="10.5sp"
                 android:textStyle="bold" />

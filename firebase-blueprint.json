@@ -2,7 +2,7 @@
   "entities": {
     "UserProfile": {
       "title": "UserProfile",
-      "description": "Registered user profile in Balasore 360",
+      "description": "Registered user profile in Baleshwar 360",
       "type": "object",
       "properties": {
         "userId": { "type": "string", "description": "Firebase Auth UID" },
@@ -10,7 +10,7 @@
         "email": { "type": "string", "format": "email", "description": "User email address" },
         "photoUrl": { "type": "string", "description": "User avatar profile image URL" },
         "bio": { "type": "string", "description": "Short bio or community status" },
-        "locality": { "type": "string", "description": "Locality or block in Balasore" },
+        "locality": { "type": "string", "description": "Locality or block in Baleshwar" },
         "phoneNumber": { "type": "string", "description": "Contact phone number" },
         "createdAt": { "type": "integer", "description": "Profile creation timestamp" },
         "updatedAt": { "type": "integer", "description": "Profile last update timestamp" }

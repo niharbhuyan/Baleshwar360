@@ -922,7 +922,7 @@ fun AutoUpdateCenterSheet(
                             Spacer(modifier = Modifier.height(10.dp))
 
                             Text(
-                                text = "Signed release bundle: Balasore360-v1.0.7-release.aab with 100% Android 15+ Play Store compliance and real-time offline caching.",
+                                text = "Signed release bundle: Baleshwar360-release.aab with 100% Android 15+ Play Store compliance and real-time offline caching.",
                                 style = MaterialTheme.typography.bodySmall.copy(
                                     color = Color(0xFF14532D),
                                     lineHeight = 17.sp
@@ -984,14 +984,14 @@ fun AutoUpdateCenterSheet(
                                         type = "text/plain"
                                         putExtra(
                                             Intent.EXTRA_SUBJECT,
-                                            "Download Balasore 360 App"
+                                            "Download Baleshwar 360 App"
                                         )
                                         putExtra(
                                             Intent.EXTRA_TEXT,
-                                            "Explore Balasore with live beach tides, tourism itineraries, offline maps, weather alerts & temple darshan timings! Download the official Balasore 360 app here: https://ais-pre-honzkaxc7yscu2h42zeagl-613265325843.asia-east1.run.app"
+                                            "Explore Baleshwar with live beach tides, tourism itineraries, offline maps, weather alerts & temple darshan timings! Download the official Baleshwar 360 app here: https://ais-pre-honzkaxc7yscu2h42zeagl-613265325843.asia-east1.run.app"
                                         )
                                     }
-                                    val chooser = Intent.createChooser(shareIntent, "Share Balasore 360 App")
+                                    val chooser = Intent.createChooser(shareIntent, "Share Baleshwar 360 App")
                                     context.startActivity(chooser)
                                 },
                                 colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0F766E)),

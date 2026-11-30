@@ -1,0 +1,201 @@
+import React from 'react';
+import {
+  Image,
+  Linking,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { NativeStackScreenProps } from '@react-navigation/native-stack';
+import { HotspotsStackParamList } from '../navigation/RootNavigator';
+import { CoastalColors, platformCardShadow, Radii, Spacing } from '../theme/theme';
+
+type Props = NativeStackScreenProps<HotspotsStackParamList, 'HotspotDetail'>;
+
+export function HotspotDetailScreen({ route }: Props) {
+  const { hotspot } = route.params;
+
+  const openNativeMaps = () => {
+    const label = encodeURIComponent(hotspot.name);
+    const url =
+      Platform.OS === 'ios'
+        ? `maps://?ll=${hotspot.latitude},${hotspot.longitude}&q=${label}`
+        : `geo:${hotspot.latitude},${hotspot.longitude}?q=${hotspot.latitude},${hotspot.longitude}(${label})`;
+    Linking.openURL(url).catch(() => {
+      Linking.openURL(
+        `https://www.google.com/maps/search/?api=1&query=${hotspot.latitude},${hotspot.longitude}`
+      );
+    });
+  };
+
+  return (
+    <ScrollView
+      style={styles.container}
+      contentContainerStyle={styles.content}
+      showsVerticalScrollIndicator={false}
+    >
+      <View style={[styles.heroWrap, platformCardShadow(4)]}>
+        <Image source={{ uri: hotspot.imageUrl }} style={styles.heroImage} resizeMode="cover" />
+        <View style={[styles.badge, { backgroundColor: hotspot.accentColor }]}>
+          <Text style={styles.badgeText}>{hotspot.category.toUpperCase()}</Text>
+        </View>
+      </View>
+
+      <View style={[styles.detailCard, platformCardShadow(3)]}>
+        <Text style={styles.title}>{hotspot.name}</Text>
+        {Boolean(hotspot.odiaName) && <Text style={styles.odiaName}>{hotspot.odiaName}</Text>}
+
+        <View style={styles.infoGrid}>
+          <View style={styles.infoTile}>
+            <Ionicons name="navigate-outline" size={16} color={CoastalColors.primary} />
+            <Text style={styles.infoLabel}>Distance</Text>
+            <Text style={styles.infoValue}>{hotspot.distanceKm} km</Text>
+          </View>
+          <View style={styles.infoTile}>
+            <Ionicons name="ticket-outline" size={16} color={CoastalColors.emerald} />
+            <Text style={styles.infoLabel}>Entry Fee</Text>
+            <Text style={styles.infoValue}>{hotspot.entryFee}</Text>
+          </View>
+          <View style={styles.infoTile}>
+            <Ionicons name="star" size={16} color={CoastalColors.amber} />
+            <Text style={styles.infoLabel}>Rating</Text>
+            <Text style={styles.infoValue}>{hotspot.rating.toFixed(1)} / 5</Text>
+          </View>
+        </View>
+
+        <View style={styles.timingBanner}>
+          <Ionicons name="time-outline" size={18} color={CoastalColors.primaryDeep} />
+          <Text style={styles.timingText}>Timings: {hotspot.timings}</Text>
+        </View>
+
+        <Text style={styles.description}>{hotspot.fullDescription}</Text>
+
+        <Pressable
+          onPress={openNativeMaps}
+          android_ripple={{ color: 'rgba(255,255,255,0.25)' }}
+          style={({ pressed }) => [styles.navBtn, pressed && { opacity: 0.88 }]}
+        >
+          <Ionicons name="map-outline" size={18} color={CoastalColors.white} />
+          <Text style={styles.navBtnText}>
+            Open in {Platform.OS === 'ios' ? 'Apple Maps' : 'Google Maps'}
+          </Text>
+        </Pressable>
+      </View>
+    </ScrollView>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: CoastalColors.background,
+  },
+  content: {
+    padding: Spacing.lg,
+    paddingBottom: Spacing.xxl,
+    gap: Spacing.lg,
+  },
+  heroWrap: {
+    height: 230,
+    borderRadius: Radii.lg,
+    overflow: 'hidden',
+    backgroundColor: CoastalColors.surfaceSubtle,
+  },
+  heroImage: {
+    width: '100%',
+    height: '100%',
+  },
+  badge: {
+    position: 'absolute',
+    left: 14,
+    bottom: 14,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: Radii.pill,
+  },
+  badgeText: {
+    color: CoastalColors.white,
+    fontSize: 11,
+    fontWeight: '800',
+    letterSpacing: 0.6,
+  },
+  detailCard: {
+    backgroundColor: CoastalColors.surface,
+    borderRadius: Radii.lg,
+    borderWidth: 1,
+    borderColor: CoastalColors.border,
+    padding: Spacing.xl,
+    gap: Spacing.md,
+  },
+  title: {
+    fontSize: 22,
+    fontWeight: '800',
+    color: CoastalColors.textPrimary,
+  },
+  odiaName: {
+    fontSize: 14.5,
+    fontWeight: '600',
+    color: CoastalColors.primary,
+    marginTop: -6,
+  },
+  infoGrid: {
+    flexDirection: 'row',
+    gap: Spacing.sm,
+  },
+  infoTile: {
+    flex: 1,
+    backgroundColor: CoastalColors.surfaceSubtle,
+    borderRadius: Radii.sm,
+    padding: Spacing.md,
+    alignItems: 'center',
+    gap: 3,
+  },
+  infoLabel: {
+    fontSize: 11,
+    color: CoastalColors.textMuted,
+    fontWeight: '600',
+  },
+  infoValue: {
+    fontSize: 13.5,
+    fontWeight: '800',
+    color: CoastalColors.textPrimary,
+  },
+  timingBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: CoastalColors.primarySoft,
+    padding: Spacing.md,
+    borderRadius: Radii.sm,
+  },
+  timingText: {
+    flex: 1,
+    fontSize: 13.5,
+    fontWeight: '700',
+    color: CoastalColors.primaryDeep,
+  },
+  description: {
+    fontSize: 15,
+    lineHeight: 23,
+    color: CoastalColors.textSecondary,
+  },
+  navBtn: {
+    marginTop: Spacing.xs,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    backgroundColor: CoastalColors.primary,
+    borderRadius: Radii.md,
+    minHeight: 48,
+  },
+  navBtnText: {
+    color: CoastalColors.white,
+    fontSize: 15,
+    fontWeight: '700',
+  },
+});

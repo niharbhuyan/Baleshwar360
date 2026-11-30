@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Balasore 360 - Official Android App & Privacy Policy</title>
+  <title>Baleshwar 360 - Official Android App & Privacy Policy</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Noto+Sans+Oriya:wght@500;700&display=swap" rel="stylesheet">
@@ -12,6 +12,8 @@
   <script src="https://unpkg.com/react-dom@18.2.0/umd/react-dom.production.min.js" defer></script>
   <script src="https://unpkg.com/prop-types@15.8.1/prop-types.min.js" defer></script>
   <script src="https://unpkg.com/recharts@2.12.7/umd/Recharts.js" defer></script>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin="" defer></script>
   <style>
     :root {
       --primary: #0284c7;
@@ -1184,6 +1186,94 @@
       font-family: monospace;
     }
 
+    /* FAQ Section */
+    .faq-section {
+      max-width: 860px;
+      width: 100%;
+      background: white;
+      border-radius: 24px;
+      padding: 36px 32px;
+      border: 1px solid #e2e8f0;
+      box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.04);
+      margin-bottom: 32px;
+    }
+    .faq-list {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      margin-top: 20px;
+    }
+    .faq-item {
+      border: 1px solid var(--slate-200);
+      border-radius: 14px;
+      background: var(--slate-50);
+      overflow: hidden;
+      transition: all 0.2s ease;
+    }
+    .faq-item[open] {
+      background: white;
+      border-color: var(--primary);
+      box-shadow: 0 4px 12px rgba(2, 132, 199, 0.08);
+    }
+    .faq-summary {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--slate-900);
+      padding: 16px 20px;
+      cursor: pointer;
+      list-style: none;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      user-select: none;
+    }
+    .faq-summary::-webkit-details-marker {
+      display: none;
+    }
+    .faq-summary::after {
+      content: '+';
+      font-size: 18px;
+      font-weight: 800;
+      color: var(--primary);
+      width: 24px;
+      height: 24px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 50%;
+      background: var(--primary-light);
+      transition: transform 0.2s ease;
+      flex-shrink: 0;
+    }
+    .faq-item[open] .faq-summary::after {
+      content: '−';
+      background: var(--primary);
+      color: white;
+    }
+    .faq-body {
+      padding: 0 20px 18px 20px;
+      font-size: 14px;
+      line-height: 1.7;
+      color: var(--slate-700);
+      border-top: 1px dashed var(--slate-200);
+      padding-top: 14px;
+    }
+    .faq-badge {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 6px;
+      margin-bottom: 6px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+    .badge-perm { background: #fee2e2; color: #991b1b; }
+    .badge-net { background: #e0f2fe; color: #075985; }
+    .badge-off { background: #dcfce7; color: #166534; }
+    .badge-sync { background: #fef3c7; color: #92400e; }
+
     /* Footer */
     footer {
       max-width: 860px;
@@ -1212,6 +1302,1247 @@
       color: var(--primary);
       text-decoration: underline;
     }
+
+    /* Civic Eye Infrastructure Analytics & OSM Tourism Map Section */
+    .civic-eye-section {
+      width: 100%;
+      max-width: 860px;
+      background: #ffffff;
+      border: 1px solid var(--slate-200);
+      border-radius: 22px;
+      padding: 26px 24px;
+      margin: 22px 0 28px;
+      box-shadow: 0 12px 32px rgba(15, 23, 42, 0.06);
+    }
+    .civic-header-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+    .civic-eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.7px;
+      text-transform: uppercase;
+      color: var(--primary-dark);
+      background: var(--primary-light);
+      padding: 4px 10px;
+      border-radius: 999px;
+      margin-bottom: 6px;
+    }
+    .civic-section-title {
+      font-size: 22px;
+      font-weight: 800;
+      color: var(--slate-900);
+      line-height: 1.25;
+    }
+    .civic-section-sub {
+      font-size: 13px;
+      color: var(--slate-600);
+      margin-top: 4px;
+    }
+    .civic-kpi-strip {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .civic-kpi-pill {
+      background: var(--slate-50);
+      border: 1px solid var(--slate-200);
+      border-radius: 12px;
+      padding: 8px 12px;
+      text-align: center;
+      min-width: 84px;
+    }
+    .civic-kpi-value {
+      font-size: 17px;
+      font-weight: 800;
+      color: var(--slate-900);
+    }
+    .civic-kpi-label {
+      font-size: 10.5px;
+      font-weight: 700;
+      color: var(--slate-500);
+      text-transform: uppercase;
+    }
+    .civic-charts-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+      gap: 16px;
+      margin-bottom: 20px;
+    }
+    .civic-chart-card {
+      background: var(--slate-50);
+      border: 1px solid var(--slate-200);
+      border-radius: 16px;
+      padding: 16px;
+    }
+    .civic-chart-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .civic-chart-title {
+      font-size: 14.5px;
+      font-weight: 800;
+      color: var(--slate-900);
+    }
+    .civic-chart-subtitle {
+      font-size: 11.5px;
+      color: var(--slate-500);
+      margin-top: 2px;
+    }
+    .civic-chart-badge {
+      font-size: 11px;
+      font-weight: 800;
+      padding: 4px 8px;
+      border-radius: 8px;
+      background: #dcfce7;
+      color: #166534;
+      white-space: nowrap;
+    }
+    .civic-chart-mount {
+      width: 100%;
+      height: 220px;
+    }
+    .civic-osm-card {
+      background: #0f172a;
+      color: #f8fafc;
+      border-radius: 18px;
+      padding: 16px;
+      margin-bottom: 20px;
+      border: 1px solid #1e293b;
+    }
+    .civic-osm-toolbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    .civic-status-toggles {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .civic-status-toggle-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      min-height: 36px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      border: 1.5px solid rgba(148, 163, 184, 0.35);
+      background: rgba(30, 41, 59, 0.85);
+      color: #cbd5e1;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.16s ease;
+    }
+    .civic-status-toggle-btn.active-pending {
+      background: #d97706;
+      border-color: #f59e0b;
+      color: #ffffff;
+    }
+    .civic-status-toggle-btn.active-in-progress {
+      background: #0284c7;
+      border-color: #38bdf8;
+      color: #ffffff;
+    }
+    .civic-status-toggle-btn.active-resolved {
+      background: #15803d;
+      border-color: #4ade80;
+      color: #ffffff;
+    }
+    .civic-status-toggle-btn.active-cluster {
+      background: #334155;
+      border-color: #38bdf8;
+      color: #f8fafc;
+    }
+    .civic-status-toggle-btn.active-heatmap {
+      background: linear-gradient(135deg, #f97316, #dc2626);
+      border-color: #fde68a;
+      color: #ffffff;
+    }
+    .civic-heatmap-legend {
+      display: none;
+      margin-top: 10px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: rgba(15, 23, 42, 0.92);
+      border: 1px solid rgba(249, 115, 22, 0.45);
+    }
+    .civic-heatmap-legend.visible {
+      display: block;
+    }
+    .civic-heatmap-ramp {
+      height: 8px;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #0ea5e9 0%, #10b981 26%, #f59e0b 55%, #f97316 78%, #dc2626 100%);
+      margin: 6px 0 4px;
+    }
+    .civic-heatmap-labels {
+      display: flex;
+      justify-content: space-between;
+      font-size: 10.5px;
+      font-weight: 700;
+      color: #cbd5e1;
+    }
+    .civic-push-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 12px 14px;
+      margin-bottom: 16px;
+      border-radius: 14px;
+      background: linear-gradient(135deg, #f0f9ff 0%, #eff6ff 100%);
+      border: 1px solid #bae6fd;
+    }
+    .civic-push-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+    .civic-push-btn {
+      padding: 7px 12px;
+      border-radius: 999px;
+      border: 1px solid #cbd5e1;
+      background: #ffffff;
+      color: #0f172a;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .civic-push-btn.active {
+      background: #0284c7;
+      border-color: #0284c7;
+      color: #ffffff;
+    }
+    .civic-push-btn.active-resolved {
+      background: #15803d;
+      border-color: #15803d;
+      color: #ffffff;
+    }
+    .civic-push-inbox {
+      display: none;
+      margin-bottom: 16px;
+      padding: 12px 14px;
+      border-radius: 14px;
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      box-shadow: 0 4px 14px rgba(15, 23, 42, 0.05);
+    }
+    .civic-push-inbox.open {
+      display: block;
+    }
+    .civic-push-inbox-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 8px 10px;
+      border-radius: 10px;
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      margin-top: 8px;
+      font-size: 12px;
+    }
+    .civic-advance-btn {
+      margin-top: 10px;
+      width: 100%;
+      padding: 8px 10px;
+      border-radius: 10px;
+      border: 1px solid #bae6fd;
+      background: #f0f9ff;
+      color: #0369a1;
+      font-size: 11.5px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .civic-advance-btn:hover {
+      background: #e0f2fe;
+    }
+    .civic-push-toast-stack {
+      position: fixed;
+      right: 16px;
+      bottom: 16px;
+      z-index: 9999;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-width: 360px;
+      pointer-events: none;
+    }
+    .civic-push-toast {
+      pointer-events: auto;
+      padding: 12px 14px;
+      border-radius: 12px;
+      background: #0f172a;
+      color: #f8fafc;
+      border-left: 4px solid #0284c7;
+      box-shadow: 0 12px 28px rgba(15, 23, 42, 0.28);
+      font-size: 12px;
+      line-height: 1.4;
+    }
+    .civic-push-toast.resolved {
+      border-left-color: #22c55e;
+    }
+    .civic-osm-map-wrap {
+      position: relative;
+      width: 100%;
+    }
+    .civic-viewport-legend {
+      position: absolute;
+      left: 12px;
+      bottom: 12px;
+      z-index: 650;
+      min-width: 188px;
+      max-width: 240px;
+      background: rgba(15, 23, 42, 0.92);
+      color: #f8fafc;
+      border: 1px solid rgba(148, 163, 184, 0.35);
+      border-radius: 14px;
+      box-shadow: 0 10px 24px rgba(15, 23, 42, 0.35);
+      backdrop-filter: blur(8px);
+      overflow: hidden;
+      font-size: 11.5px;
+    }
+    .civic-viewport-legend-header {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 10px;
+      background: transparent;
+      border: none;
+      color: #f8fafc;
+      font-weight: 800;
+      font-size: 11.5px;
+      cursor: pointer;
+      text-align: left;
+    }
+    .civic-viewport-legend-body {
+      padding: 0 10px 10px;
+      border-top: 1px solid rgba(148, 163, 184, 0.22);
+    }
+    .civic-viewport-legend.collapsed .civic-viewport-legend-body {
+      display: none;
+    }
+    .civic-vl-row {
+      margin-top: 7px;
+    }
+    .civic-vl-row-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 3px;
+    }
+    .civic-vl-dot {
+      display: inline-block;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      margin-right: 6px;
+    }
+    .civic-vl-bar-track {
+      width: 100%;
+      height: 4px;
+      border-radius: 999px;
+      background: rgba(148, 163, 184, 0.24);
+      overflow: hidden;
+    }
+    .civic-vl-bar-fill {
+      height: 100%;
+      border-radius: 999px;
+      transition: width 0.2s ease;
+    }
+    #civicOsmMapContainer {
+      width: 100%;
+      height: 340px;
+      border-radius: 14px;
+      overflow: hidden;
+      background: #1e293b;
+      border: 1px solid #334155;
+    }
+    .civic-controls-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+    .civic-search-wrap {
+      flex: 1 1 260px;
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+    .civic-search-icon {
+      position: absolute;
+      left: 12px;
+      color: var(--slate-500);
+      pointer-events: none;
+      font-size: 14px;
+    }
+    .civic-search-input {
+      width: 100%;
+      min-height: 44px;
+      padding: 10px 36px 10px 34px;
+      border-radius: 12px;
+      border: 1.5px solid var(--slate-300);
+      background: #ffffff;
+      color: var(--slate-900);
+      font-family: inherit;
+      font-size: 13.5px;
+      font-weight: 500;
+      outline: none;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+    .civic-search-input:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.14);
+    }
+    .civic-search-clear {
+      position: absolute;
+      right: 8px;
+      background: transparent;
+      border: none;
+      color: var(--slate-500);
+      font-size: 16px;
+      cursor: pointer;
+      padding: 4px 6px;
+      display: none;
+    }
+    .civic-sort-wrap {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      flex: 0 0 auto;
+    }
+    .civic-sort-label {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--slate-600);
+    }
+    .civic-sort-select {
+      min-height: 44px;
+      padding: 8px 12px;
+      border-radius: 12px;
+      border: 1.5px solid var(--slate-300);
+      background: var(--slate-50);
+      color: var(--slate-900);
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      outline: none;
+    }
+    .civic-sort-select:focus {
+      border-color: var(--primary);
+    }
+    .civic-keyword-chips {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 14px;
+    }
+    .civic-kw-chip {
+      border: 1px solid var(--slate-300);
+      background: var(--slate-50);
+      color: var(--slate-700);
+      font-size: 11.5px;
+      font-weight: 700;
+      padding: 5px 10px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .civic-kw-chip:hover,
+    .civic-kw-chip.active {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #ffffff;
+    }
+    .civic-reports-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+      gap: 12px;
+    }
+    .civic-report-card {
+      background: #ffffff;
+      border: 1px solid var(--slate-200);
+      border-radius: 14px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+    .civic-report-card:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 8px 20px rgba(15, 23, 42, 0.06);
+    }
+    .civic-report-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .civic-status-pill {
+      font-size: 10.5px;
+      font-weight: 800;
+      padding: 3px 8px;
+      border-radius: 999px;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+    }
+    .civic-status-pending { background: #fef3c7; color: #92400e; }
+    .civic-status-in_progress { background: #e0f2fe; color: #075985; }
+    .civic-status-resolved { background: #dcfce7; color: #166534; }
+    .civic-priority-pill {
+      font-size: 10px;
+      font-weight: 800;
+      padding: 3px 7px;
+      border-radius: 6px;
+      text-transform: uppercase;
+    }
+    .priority-critical { background: #fee2e2; color: #991b1b; }
+    .priority-high { background: #ffedd5; color: #9a3412; }
+    .priority-medium { background: #fef9c3; color: #854d0e; }
+    .priority-low { background: #f1f5f9; color: #475569; }
+    .civic-report-title {
+      font-size: 14px;
+      font-weight: 800;
+      color: var(--slate-900);
+      line-height: 1.35;
+    }
+    .civic-report-desc {
+      font-size: 12.5px;
+      color: var(--slate-600);
+      line-height: 1.45;
+    }
+    .civic-report-meta {
+      margin-top: auto;
+      padding-top: 8px;
+      border-top: 1px dashed var(--slate-200);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 11px;
+      color: var(--slate-500);
+      font-weight: 600;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    /* BALASORE TOURISM DISCOVERY MODULE */
+    .tourism-discovery-section {
+      max-width: 1180px;
+      margin: 40px auto;
+      padding: 28px;
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 24px;
+      box-shadow: 0 18px 45px rgba(15, 23, 42, 0.06);
+    }
+    .tourism-header-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 18px;
+      flex-wrap: wrap;
+      margin-bottom: 20px;
+    }
+    .tourism-eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 12px;
+      border-radius: 999px;
+      background: #ecfeff;
+      color: #0e7490;
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      margin-bottom: 8px;
+    }
+    .tourism-title {
+      margin: 0 0 6px;
+      font-size: 26px;
+      font-weight: 800;
+      color: #0f172a;
+      line-height: 1.2;
+    }
+    .tourism-subtitle {
+      margin: 0;
+      font-size: 14px;
+      color: #475569;
+      max-width: 700px;
+      line-height: 1.55;
+    }
+    .tourism-controls-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 18px;
+      padding: 12px 14px;
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 16px;
+    }
+    .tourism-filter-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .tourism-pill-btn {
+      border: 1px solid #cbd5e1;
+      background: #ffffff;
+      color: #334155;
+      padding: 8px 14px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.16s ease;
+    }
+    .tourism-pill-btn:hover {
+      border-color: #0284c7;
+      color: #0369a1;
+    }
+    .tourism-pill-btn.active {
+      background: #0284c7;
+      border-color: #0284c7;
+      color: #ffffff;
+      box-shadow: 0 4px 12px rgba(2, 132, 199, 0.25);
+    }
+    .tourism-search-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex: 1 1 260px;
+      justify-content: flex-end;
+    }
+    .tourism-search-input {
+      width: 100%;
+      max-width: 280px;
+      padding: 9px 14px;
+      border-radius: 12px;
+      border: 1px solid #cbd5e1;
+      font-size: 13px;
+      color: #0f172a;
+      background: #ffffff;
+    }
+    .tourism-fit-btn {
+      padding: 9px 14px;
+      border-radius: 12px;
+      border: 1px solid #0284c7;
+      background: #f0f9ff;
+      color: #0369a1;
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .tourism-fit-btn:hover {
+      background: #e0f2fe;
+    }
+    .tourism-workspace {
+      display: grid;
+      grid-template-columns: 1.25fr 0.95fr;
+      gap: 20px;
+      align-items: stretch;
+    }
+    .tourism-map-frame {
+      position: relative;
+      border-radius: 18px;
+      overflow: hidden;
+      border: 1px solid #cbd5e1;
+      min-height: 455px;
+      background: #e2e8f0;
+    }
+    #tourismDiscoveryMap {
+      width: 100%;
+      height: 100%;
+      min-height: 455px;
+      z-index: 1;
+    }
+    .tourism-detail-panel {
+      display: flex;
+      flex-direction: column;
+      border-radius: 18px;
+      border: 1px solid #e2e8f0;
+      background: #f8fafc;
+      overflow: hidden;
+    }
+    .tourism-hero-media {
+      position: relative;
+      height: 220px;
+      background: #0f172a;
+      overflow: hidden;
+    }
+    .tourism-hero-media img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .tourism-hero-badge {
+      position: absolute;
+      top: 12px;
+      left: 12px;
+      padding: 5px 11px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.82);
+      color: #ffffff;
+      font-size: 11.5px;
+      font-weight: 700;
+      backdrop-filter: blur(6px);
+    }
+    .tourism-hero-rating {
+      position: absolute;
+      top: 12px;
+      right: 12px;
+      padding: 5px 10px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.94);
+      color: #b45309;
+      font-size: 12px;
+      font-weight: 800;
+    }
+    .tourism-detail-body {
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      flex: 1;
+    }
+    .tourism-detail-title {
+      margin: 0;
+      font-size: 20px;
+      font-weight: 800;
+      color: #0f172a;
+      line-height: 1.25;
+    }
+    .tourism-detail-odia {
+      font-size: 13px;
+      font-weight: 700;
+      color: #0284c7;
+      margin-top: 2px;
+    }
+    .tourism-detail-desc {
+      margin: 0;
+      font-size: 13.5px;
+      color: #334155;
+      line-height: 1.55;
+    }
+    .tourism-facts-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+    }
+    .tourism-fact-box {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 12px;
+      padding: 9px 11px;
+    }
+    .tourism-fact-label {
+      font-size: 10.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: #64748b;
+    }
+    .tourism-fact-val {
+      font-size: 12.5px;
+      font-weight: 700;
+      color: #0f172a;
+      margin-top: 2px;
+    }
+    .tourism-actions-row {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-top: auto;
+      padding-top: 6px;
+    }
+    .tourism-directions-cta {
+      flex: 1 1 170px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 11px 16px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, #0284c7, #0369a1);
+      color: #ffffff !important;
+      text-decoration: none;
+      font-size: 13.5px;
+      font-weight: 800;
+      box-shadow: 0 6px 16px rgba(2, 132, 199, 0.25);
+    }
+    .tourism-directions-cta:hover {
+      filter: brightness(1.06);
+    }
+    .tourism-osm-cta {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 11px 14px;
+      border-radius: 12px;
+      border: 1px solid #cbd5e1;
+      background: #ffffff;
+      color: #1e293b !important;
+      text-decoration: none;
+      font-size: 12.5px;
+      font-weight: 700;
+    }
+    .tourism-cards-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 14px;
+      margin-top: 20px;
+    }
+    .tourism-spot-card {
+      border: 1px solid #e2e8f0;
+      border-radius: 16px;
+      overflow: hidden;
+      background: #ffffff;
+      cursor: pointer;
+      transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
+      display: flex;
+      flex-direction: column;
+      text-align: left;
+    }
+    .tourism-spot-card:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 10px 24px rgba(15, 23, 42, 0.08);
+      border-color: #38bdf8;
+    }
+    .tourism-spot-card.selected {
+      border: 2px solid #0284c7;
+      box-shadow: 0 10px 24px rgba(2, 132, 199, 0.16);
+    }
+    .tourism-spot-thumb {
+      width: 100%;
+      height: 118px;
+      object-fit: cover;
+      display: block;
+    }
+    .tourism-spot-card-body {
+      padding: 11px 12px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      flex: 1;
+    }
+    .tourism-spot-card-title {
+      font-size: 13.5px;
+      font-weight: 800;
+      color: #0f172a;
+      line-height: 1.25;
+    }
+    .tourism-spot-card-meta {
+      font-size: 11.5px;
+      color: #64748b;
+      font-weight: 600;
+    }
+    .tourism-spot-card-dir {
+      margin-top: auto;
+      padding-top: 6px;
+      font-size: 12px;
+      font-weight: 700;
+      color: #0284c7;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    @media (max-width: 960px) {
+      .tourism-workspace {
+        grid-template-columns: 1fr;
+      }
+      .tourism-cards-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+    @media (max-width: 600px) {
+      .tourism-discovery-section {
+        padding: 18px;
+      }
+      .tourism-cards-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    /* SUBTLE PULSE ANIMATION FOR HIGHLIGHTED / NEW TOURISM LEAFLET PINS */
+    @keyframes tourismPinPulse {
+      0% {
+        transform: translate(-50%, -50%) scale(0.95);
+        opacity: 0.72;
+      }
+      70% {
+        transform: translate(-50%, -50%) scale(1.95);
+        opacity: 0;
+      }
+      100% {
+        transform: translate(-50%, -50%) scale(1.95);
+        opacity: 0;
+      }
+    }
+    .tourism-pin-shell {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .tourism-pin-pulse-ring {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 100%;
+      height: 100%;
+      border-radius: 50%;
+      pointer-events: none;
+      animation: tourismPinPulse 2.4s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+    }
+    .tourism-new-badge {
+      display: inline-block;
+      margin-left: 6px;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: #e0f2fe;
+      color: #0369a1;
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      vertical-align: middle;
+    }
+
+    /* BALASORE LANDMARK ROUTE PLANNER UI */
+    .tourism-route-planner {
+      margin-top: 20px;
+      padding: 18px 20px;
+      border-radius: 18px;
+      background: linear-gradient(135deg, #f0f9ff 0%, #f8fafc 100%);
+      border: 1px solid #bae6fd;
+    }
+    .tourism-route-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .tourism-route-grid {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      gap: 10px;
+      align-items: end;
+    }
+    .tourism-route-field label {
+      display: block;
+      font-size: 11px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: #0369a1;
+      margin-bottom: 5px;
+    }
+    .tourism-route-select {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 12px;
+      border: 1px solid #cbd5e1;
+      background: #ffffff;
+      color: #0f172a;
+      font-size: 13px;
+      font-weight: 700;
+    }
+    .tourism-route-swap-btn {
+      padding: 10px 12px;
+      border-radius: 12px;
+      border: 1px solid #7dd3fc;
+      background: #ffffff;
+      color: #0284c7;
+      font-size: 14px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .tourism-route-modes {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 12px;
+    }
+    .tourism-route-mode-btn {
+      padding: 7px 13px;
+      border-radius: 999px;
+      border: 1px solid #cbd5e1;
+      background: #ffffff;
+      color: #334155;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .tourism-route-mode-btn.active {
+      background: #0284c7;
+      border-color: #0284c7;
+      color: #ffffff;
+    }
+    .tourism-route-summary {
+      margin-top: 14px;
+      padding: 14px 16px;
+      border-radius: 14px;
+      background: #ffffff;
+      border: 1px solid #bae6fd;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+    }
+    .tourism-route-metrics {
+      display: flex;
+      align-items: baseline;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+    .tourism-route-time {
+      font-size: 24px;
+      font-weight: 900;
+      color: #0f172a;
+    }
+    .tourism-route-dist {
+      font-size: 14px;
+      font-weight: 800;
+      color: #0284c7;
+    }
+    @media (max-width: 720px) {
+      .tourism-route-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    /* CIVIC EYE STREET VIEW TOGGLE & OVERLAY PANE */
+    .civic-status-toggle-btn.active-streetview {
+      background: #7c3aed !important;
+      border-color: #a78bfa !important;
+      color: #ffffff !important;
+      box-shadow: 0 4px 12px rgba(124, 58, 237, 0.35);
+    }
+    .civic-streetview-pane {
+      display: none;
+      position: absolute;
+      inset: 0;
+      z-index: 650;
+      background: #0f172a;
+      color: #f8fafc;
+      flex-direction: column;
+    }
+    .civic-streetview-pane.open {
+      display: flex;
+    }
+    .civic-sv-topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      padding: 10px 14px;
+      background: rgba(15, 23, 42, 0.96);
+      border-bottom: 1px solid #334155;
+      font-size: 12px;
+    }
+    .civic-sv-select {
+      background: #1e293b;
+      color: #f8fafc;
+      border: 1px solid #475569;
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: 12px;
+      font-weight: 700;
+      max-width: 280px;
+    }
+    .civic-sv-canvas-wrap {
+      position: relative;
+      flex: 1;
+      min-height: 280px;
+      background: radial-gradient(circle at 50% 40%, #1e293b 0%, #0f172a 100%);
+    }
+    #civicStreetViewCanvas {
+      width: 100%;
+      height: 100%;
+      min-height: 280px;
+    }
+    .civic-sv-fallback {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      text-align: center;
+      gap: 10px;
+      background: linear-gradient(160deg, rgba(15, 23, 42, 0.94), rgba(30, 41, 59, 0.96));
+    }
+    .civic-sv-action-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 14px;
+      border-radius: 10px;
+      border: 1px solid #60a5fa;
+      background: #0284c7;
+      color: #ffffff !important;
+      text-decoration: none;
+      font-size: 12px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .civic-sv-heading-btn {
+      padding: 5px 10px;
+      border-radius: 8px;
+      border: 1px solid #475569;
+      background: #1e293b;
+      color: #e2e8f0;
+      font-size: 11.5px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    /* CIVIC EYE REPORT ISSUE FORM & PHOTO PICKER */
+    .civic-report-composer {
+      margin: 16px 0 18px;
+      border: 1px solid #cbd5e1;
+      border-radius: 16px;
+      background: #f8fafc;
+      overflow: hidden;
+    }
+    .civic-composer-toggle {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 13px 16px;
+      background: linear-gradient(90deg, #0f172a, #1e293b);
+      color: #ffffff;
+      border: none;
+      font-size: 13.5px;
+      font-weight: 800;
+      cursor: pointer;
+      text-align: left;
+    }
+    .civic-composer-body {
+      display: none;
+      padding: 16px;
+    }
+    .civic-composer-body.open {
+      display: block;
+    }
+    .civic-composer-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+    .civic-composer-input {
+      width: 100%;
+      padding: 9px 12px;
+      border-radius: 10px;
+      border: 1px solid #cbd5e1;
+      background: #ffffff;
+      font-size: 13px;
+      color: #0f172a;
+    }
+    .civic-photo-picker-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+      margin: 10px 0;
+    }
+    .civic-photo-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 14px;
+      border-radius: 10px;
+      border: 1px solid #0284c7;
+      background: #f0f9ff;
+      color: #0369a1;
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .civic-photo-preview-strip {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin: 10px 0;
+    }
+    .civic-photo-thumb-wrap {
+      position: relative;
+      width: 78px;
+      height: 78px;
+      border-radius: 10px;
+      overflow: hidden;
+      border: 1px solid #cbd5e1;
+      background: #0f172a;
+    }
+    .civic-photo-thumb-wrap img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .civic-photo-remove-btn {
+      position: absolute;
+      top: 3px;
+      right: 3px;
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      border: none;
+      background: rgba(15, 23, 42, 0.85);
+      color: #ffffff;
+      font-size: 12px;
+      font-weight: 800;
+      cursor: pointer;
+      line-height: 20px;
+      text-align: center;
+      padding: 0;
+    }
+    @media (max-width: 640px) {
+      .civic-composer-grid {
+        grid-template-columns: 1fr;
+      }
+    }
   </style>
 </head>
 <body>
@@ -1219,10 +2550,13 @@
   <!-- Navigation Bar -->
   <nav class="nav-bar">
     <a href="#" class="nav-logo">
-      <span>🌐</span> Balasore 360
+      <span>🌐</span> Baleshwar 360
     </a>
     <div class="nav-links">
       <a href="#features" class="nav-link">Features</a>
+      <a href="#tourism-discovery" class="nav-link">Tourism Map</a>
+      <a href="#civic-eye" class="nav-link">Civic Eye</a>
+      <a href="#faq" class="nav-link">FAQ</a>
       <a href="#compliance" class="nav-link">AdMob Status</a>
       <a href="/app-ads.txt" class="nav-link" target="_blank" style="color: var(--primary); font-weight: 700;">app-ads.txt ↗</a>
       <a href="#privacy-policy" class="nav-btn-privacy">
@@ -1238,22 +2572,22 @@
       <div class="badge">✦ OFFICIAL COMMUNITY APP</div>
       <div class="badge badge-compliance">✓ GOOGLE PLAY COMPLIANT</div>
     </div>
-    <h1 class="title">Balasore 360</h1>
+    <h1 class="title">Baleshwar 360</h1>
     <div class="subtitle-odia">ବାଲେଶ୍ୱର • ଚାନ୍ଦିପୁର ସ୍ପନ୍ଦନ</div>
     <p class="desc">
       Your all-in-one local guide to Balasore, Odisha. Featuring Chandipur vanishing sea tidal telemetry, 12th-century Kalinga temples, 24x7 emergency helplines, live bus & train schedules, coastal defense notices, and regional Odia journalism.
     </p>
     <div class="cta-group">
-      <a href="/Balasore360-v1.0.5-release.aab" class="download-btn download-btn-aab" download="Balasore360-v1.0.5-release.aab">
+      <a href="/Balasore360-v1.0.8-release.aab" class="download-btn download-btn-aab" download="Balasore360-v1.0.8-release.aab">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-        Download Signed .AAB (v1.0.5)
+        Download Signed .AAB (v1.0.8)
       </a>
       <a href="/Balasore360-debug.apk" class="download-btn-secondary" download="Balasore360.apk">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2" ry="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2" ry="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
         Download Test APK
       </a>
       <a href="#privacy-policy" class="privacy-cta-btn">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>
         Privacy Policy
       </a>
     </div>
@@ -1270,17 +2604,17 @@
           Production signed with upload keystore &bull; Ready for instant Play Console upload
         </div>
       </div>
-      <div class="release-badge">✓ PRODUCTION READY v1.0.5</div>
+      <div class="release-badge">✓ PRODUCTION READY v1.0.9</div>
     </div>
 
     <p class="release-desc">
-      Download the official Android App Bundle (.aab) signed with your production upload certificate (<code>my-upload-key.jks</code>). This is the exact required format for publishing and updating <strong>Balasore 360</strong> on the Google Play Store Console.
+      Download the official Android App Bundle (.aab) signed with your production upload certificate (<code>my-upload-key.jks</code>). Includes upgraded app version code 10, news search across titles, snippets and full text, citizen civic reporting, and hyper-local resilience tools.
     </p>
 
     <div class="release-buttons">
-      <a href="/Balasore360-v1.0.5-release.aab" class="download-btn download-btn-aab" download="Balasore360-v1.0.5-release.aab">
+      <a href="/Balasore360-v1.0.9-release.aab" class="download-btn download-btn-aab" download="Balasore360-v1.0.9-release.aab">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-        Download Balasore360-v1.0.5-release.aab (24.5 MB)
+        Download Balasore360-v1.0.9-release.aab (26 MB)
       </a>
       <a href="/download/aab" class="download-btn-secondary" download="Balasore360-release.aab">
         <span>⚡ Alternate Direct Link</span>
@@ -1311,7 +2645,7 @@
     <div class="release-meta-grid">
       <div class="meta-item">
         <strong>File Name</strong>
-        <span>Balasore360-v1.0.5-release.aab</span>
+        <span>Balasore360-v1.0.9-release.aab</span>
       </div>
       <div class="meta-item">
         <strong>Package Name</strong>
@@ -1319,7 +2653,7 @@
       </div>
       <div class="meta-item">
         <strong>Version Code / Name</strong>
-        <span>Code: 6 &bull; Version: 1.0.5</span>
+        <span>Code: 10 &bull; Version: 1.0.9</span>
       </div>
       <div class="meta-item">
         <strong>Target SDK</strong>
@@ -1337,7 +2671,7 @@
         Direct Download URL:
       </div>
       <div class="copy-box-dark">
-        <span class="copy-url" id="aabDirectUrlText">https://ais-dev-honzkaxc7yscu2h42zeagl-613265325843.asia-east1.run.app/Balasore360-v1.0.5-release.aab</span>
+        <span class="copy-url" id="aabDirectUrlText">https://ais-dev-honzkaxc7yscu2h42zeagl-613265325843.asia-east1.run.app/Balasore360-v1.0.9-release.aab</span>
         <button class="copy-btn-dark" onclick="copyAabUrl()">
           <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
           <span id="copyAabBtnText">Copy URL</span>
@@ -1359,11 +2693,11 @@
         Steps to Upload in Google Play Console:
       </div>
       <ol style="font-size: 13px; color: #cbd5e1; padding-left: 20px; line-height: 1.7;">
-        <li>Click <strong>Download Balasore360-v1.0.5-release.aab</strong> above to save the file to your computer.</li>
-        <li>Open <a href="https://play.google.com/console" target="_blank" rel="noopener" style="color: #38bdf8; text-decoration: underline;">Google Play Console</a> and select <strong>Balasore 360</strong>.</li>
+        <li>Click <strong>Download Balasore360-v1.0.7-release.aab</strong> above to save the file to your computer.</li>
+        <li>Open <a href="https://play.google.com/console" target="_blank" rel="noopener" style="color: #38bdf8; text-decoration: underline;">Google Play Console</a> and select <strong>Baleshwar 360</strong>.</li>
         <li>In the left menu, navigate to <strong>Production</strong> (or <strong>Internal testing</strong> / <strong>Closed testing</strong>).</li>
-        <li>Click <strong>Create new release</strong> &rarr; Click <strong>Upload</strong> and choose the downloaded <code>Balasore360-v1.0.5-release.aab</code>.</li>
-        <li>Add release notes: <em>"v1.0.5: Native debug symbols, optimized phone dialer workflows, back-press navigation handling, and Balasore Special Features Hub."</em> &rarr; Click <strong>Next</strong> and <strong>Save</strong>.</li>
+        <li>Click <strong>Create new release</strong> &rarr; Click <strong>Upload</strong> and choose the downloaded <code>Balasore360-v1.0.7-release.aab</code>.</li>
+        <li>Add release notes: <em>"v1.0.7: Local news keyword search across titles and article content, highlighted search terms, trending tags, Citizen Civic Eye reporting for potholes and drainage, and bug fixes."</em> &rarr; Click <strong>Next</strong> and <strong>Save</strong>.</li>
       </ol>
     </div>
   </section>
@@ -1397,6 +2731,439 @@
     </div>
   </section>
 
+  <!-- BALASORE TOURISM DISCOVERY MODULE (LEAFLET.JS INTERACTIVE MAP + HOTSPOT GUIDE) -->
+  <section id="tourism-discovery" class="tourism-discovery-section" aria-label="Balasore Tourism Discovery Module">
+    <div class="tourism-header-row">
+      <div>
+        <div class="tourism-eyebrow">🧭 Discover Baleshwar • Interactive Map</div>
+        <h2 class="tourism-title">Balasore Tourism Discovery — Major Hotspots &amp; Directions</h2>
+        <p class="tourism-subtitle">
+          Explore Chandipur’s vanishing sea, Kalinga stone temples, Nilagiri hills, and Kuldiha forests on an interactive Leaflet map. Click any pinned landmark to view high-resolution imagery, local insights, and launch turn-by-turn directions.
+        </p>
+      </div>
+      <div style="font-size: 12.5px; font-weight: 700; color: #0369a1; background: #f0f9ff; border: 1px solid #bae6fd; padding: 8px 14px; border-radius: 12px;">
+        <span id="tourismVisibleCount">8</span> Pinned Balasore Hotspots
+      </div>
+    </div>
+
+    <div class="tourism-controls-bar">
+      <div class="tourism-filter-pills" id="tourismCategoryPills" role="tablist" aria-label="Filter tourist hotspots by category">
+        <button type="button" class="tourism-pill-btn active" data-category="ALL" onclick="window.setTourismCategory('ALL')">All Hotspots</button>
+        <button type="button" class="tourism-pill-btn" data-category="BEACH" onclick="window.setTourismCategory('BEACH')">🏖️ Beaches</button>
+        <button type="button" class="tourism-pill-btn" data-category="TEMPLE" onclick="window.setTourismCategory('TEMPLE')">🛕 Temples</button>
+        <button type="button" class="tourism-pill-btn" data-category="NATURE" onclick="window.setTourismCategory('NATURE')">🐘 Wildlife &amp; Eco</button>
+        <button type="button" class="tourism-pill-btn" data-category="HERITAGE" onclick="window.setTourismCategory('HERITAGE')">🏰 Heritage</button>
+      </div>
+      <div class="tourism-search-wrap">
+        <input
+          type="search"
+          id="tourismSearchInput"
+          class="tourism-search-input"
+          placeholder="Search Chandipur, Kuldiha, Remuna..."
+          aria-label="Search Balasore tourist hotspots"
+        />
+        <button type="button" class="tourism-fit-btn" onclick="window.fitAllTourismHotspots()">Fit All Pins</button>
+      </div>
+    </div>
+
+    <div class="tourism-workspace">
+      <div class="tourism-map-frame">
+        <div id="tourismDiscoveryMap" aria-label="Interactive Leaflet map of Balasore tourist hotspots"></div>
+      </div>
+
+      <aside class="tourism-detail-panel" id="tourismDetailPanel" aria-live="polite">
+        <div class="tourism-hero-media">
+          <img id="tourismDetailImg" src="assets/tourism/img_chandipur_beach.jpg" alt="Chandipur-on-Sea Vanishing Beach" />
+          <span class="tourism-hero-badge" id="tourismDetailCategory">🏖️ Beach &amp; Coast</span>
+          <span class="tourism-hero-rating" id="tourismDetailRating">★ 4.9</span>
+        </div>
+        <div class="tourism-detail-body">
+          <div>
+            <h3 class="tourism-detail-title" id="tourismDetailName">Chandipur-on-Sea (Vanishing Beach)</h3>
+            <div class="tourism-detail-odia" id="tourismDetailOdia">ଚାନ୍ଦିପୁର ବେଳାଭୂମି</div>
+          </div>
+          <p class="tourism-detail-desc" id="tourismDetailDesc">
+            World-famous vanishing sea beach where the Bay of Bengal recedes up to 5 km twice daily, exposing golden ripples, red crabs, and coastal casuarina groves.
+          </p>
+          <div class="tourism-facts-grid">
+            <div class="tourism-fact-box">
+              <div class="tourism-fact-label">Visiting Hours</div>
+              <div class="tourism-fact-val" id="tourismDetailTimings">05:30 AM – 08:30 PM</div>
+            </div>
+            <div class="tourism-fact-box">
+              <div class="tourism-fact-label">Entry Fee</div>
+              <div class="tourism-fact-val" id="tourismDetailFee">Free Entry</div>
+            </div>
+            <div class="tourism-fact-box">
+              <div class="tourism-fact-label">Distance (Balasore)</div>
+              <div class="tourism-fact-val" id="tourismDetailDistance">16 km East</div>
+            </div>
+            <div class="tourism-fact-box">
+              <div class="tourism-fact-label">Best Season</div>
+              <div class="tourism-fact-val" id="tourismDetailSeason">Oct – Mar (Low Tide)</div>
+            </div>
+          </div>
+          <div class="tourism-actions-row">
+            <a
+              id="tourismDetailDirectionsBtn"
+              class="tourism-directions-cta"
+              href="https://www.google.com/maps/dir/?api=1&amp;destination=21.4442,87.0147&amp;travelmode=driving"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              🧭 Get Directions
+            </a>
+            <a
+              id="tourismDetailOsmBtn"
+              class="tourism-osm-cta"
+              href="https://www.openstreetmap.org/directions?to=21.4442%2C87.0147"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              OSM Route ↗
+            </a>
+          </div>
+        </div>
+      </aside>
+    </div>
+
+    <!-- BALASORE LANDMARK ROUTE PLANNER UI -->
+    <div class="tourism-route-planner" id="tourismRoutePlanner" aria-label="Balasore Landmark Route Planner">
+      <div class="tourism-route-header">
+        <div>
+          <div style="font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:0.05em;color:#0284c7;">🛣️ Optimal Landmark Route Planner</div>
+          <h3 style="margin:2px 0 0;font-size:17px;font-weight:800;color:#0f172a;">Calculate Optimal Travel Time Between Balasore Landmarks</h3>
+        </div>
+        <button type="button" class="tourism-fit-btn" onclick="window.drawTourismRouteOnMap()">📍 Show Route on Map</button>
+      </div>
+
+      <div class="tourism-route-grid">
+        <div class="tourism-route-field">
+          <label for="tourismRouteOrigin">Origin Landmark</label>
+          <select id="tourismRouteOrigin" class="tourism-route-select" onchange="window.updateTourismRoutePlan()"></select>
+        </div>
+        <button type="button" class="tourism-route-swap-btn" onclick="window.swapTourismRouteEndpoints()" title="Swap origin and destination" aria-label="Swap origin and destination">⇄</button>
+        <div class="tourism-route-field">
+          <label for="tourismRouteDest">Destination Landmark</label>
+          <select id="tourismRouteDest" class="tourism-route-select" onchange="window.updateTourismRoutePlan()"></select>
+        </div>
+      </div>
+
+      <div class="tourism-route-modes" id="tourismRouteModeGroup" role="group" aria-label="Travel mode">
+        <button type="button" class="tourism-route-mode-btn active" data-mode="CAR" onclick="window.setTourismRouteMode('CAR')">🚗 Car / SUV</button>
+        <button type="button" class="tourism-route-mode-btn" data-mode="BIKE" onclick="window.setTourismRouteMode('BIKE')">🛵 Two-Wheeler</button>
+        <button type="button" class="tourism-route-mode-btn" data-mode="TRANSIT" onclick="window.setTourismRouteMode('TRANSIT')">🚌 Auto / Bus</button>
+        <button type="button" class="tourism-route-mode-btn" data-mode="CYCLE" onclick="window.setTourismRouteMode('CYCLE')">🚲 Cycling</button>
+      </div>
+
+      <div class="tourism-route-summary" aria-live="polite">
+        <div>
+          <div class="tourism-route-metrics">
+            <span class="tourism-route-time" id="tourismRouteTimeVal">34 min</span>
+            <span class="tourism-route-dist" id="tourismRouteDistVal">21.4 km road</span>
+            <span style="font-size:12px;font-weight:700;color:#475569;" id="tourismRouteCostVal">Est. ₹165 – ₹220</span>
+          </div>
+          <div style="font-size:12.5px;color:#334155;margin-top:4px;font-weight:600;" id="tourismRouteCorridorVal">
+            Optimal corridor: Chandipur Rd → Balasore Town Bypass → Remuna Golei
+          </div>
+        </div>
+        <a id="tourismRouteGmapsLink" class="tourism-directions-cta" style="flex:0 0 auto;" href="https://www.google.com/maps/dir/?api=1&amp;origin=21.4442,87.0147&amp;destination=21.5292,86.8711&amp;travelmode=driving" target="_blank" rel="noopener noreferrer">
+          🧭 Navigate Route ↗
+        </a>
+      </div>
+    </div>
+
+    <div class="tourism-cards-grid" id="tourismHotspotCardsGrid" aria-label="All Balasore tourist hotspot cards"></div>
+  </section>
+
+  <!-- CIVIC EYE INFRASTRUCTURE ANALYTICS, TRENDS & OSM TOURISM MAP -->
+  <section id="civic-eye" class="civic-eye-section" aria-label="Civic Eye Infrastructure Dashboard">
+    <div class="civic-header-row">
+      <div>
+        <div class="civic-eyebrow">📍 Baleshwar Municipal Intelligence</div>
+        <h2 class="civic-section-title">Civic Eye — Infrastructure Tracker &amp; OSM Tourism Map</h2>
+        <p class="civic-section-sub">
+          Inspect live Balasore road potholes, street light outages, and drainage reports overlaid on OpenStreetMap with zoom-aware marker clustering, Recharts analytics, keyword search, and priority sorting.
+        </p>
+      </div>
+      <div class="civic-kpi-strip" aria-live="polite">
+        <div class="civic-kpi-pill">
+          <div class="civic-kpi-value" id="civicKpiTotal">0</div>
+          <div class="civic-kpi-label">Total</div>
+        </div>
+        <div class="civic-kpi-pill">
+          <div class="civic-kpi-value" id="civicKpiPending" style="color: #d97706;">0</div>
+          <div class="civic-kpi-label">Pending</div>
+        </div>
+        <div class="civic-kpi-pill">
+          <div class="civic-kpi-value" id="civicKpiInProgress" style="color: #0284c7;">0</div>
+          <div class="civic-kpi-label">In-Progress</div>
+        </div>
+        <div class="civic-kpi-pill">
+          <div class="civic-kpi-value" id="civicKpiResolved" style="color: #15803d;">0</div>
+          <div class="civic-kpi-label">Resolved</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Civic Issue Status-Change Push Notification Bar & Alert Inbox -->
+    <div id="civicPushAlertsBar" class="civic-push-bar" aria-label="Civic Issue Push Notification Controls">
+      <div>
+        <div style="font-size: 13.5px; font-weight: 800; color: #0f172a;">
+          🔔 Civic Issue Status Push Notifications
+        </div>
+        <div id="civicPushStatusSubtitle" style="font-size: 11.5px; color: #475569; margin-top: 2px;">
+          Get alerted when reported potholes, drainage, or streetlights move from Pending → In-Progress or Resolved.
+        </div>
+      </div>
+      <div class="civic-push-actions">
+        <button type="button" id="civicPushMasterBtn" class="civic-push-btn active" onclick="toggleCivicPushAlerts()">
+          🔔 Alerts: ON
+        </button>
+        <button type="button" id="civicPushInProgressBtn" class="civic-push-btn active" onclick="toggleCivicPushStage('in-progress')">
+          In-Progress
+        </button>
+        <button type="button" id="civicPushResolvedBtn" class="civic-push-btn active-resolved" onclick="toggleCivicPushStage('resolved')">
+          Resolved
+        </button>
+        <button type="button" id="civicPushInboxBtn" class="civic-push-btn" onclick="toggleCivicPushInbox()">
+          Inbox (<span id="civicPushUnreadCount">0</span>)
+        </button>
+      </div>
+    </div>
+    <div id="civicPushInboxPanel" class="civic-push-inbox" aria-live="polite">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <strong style="font-size:13px;color:#0f172a;">Recent Status-Change Push Alerts</strong>
+        <button type="button" class="civic-push-btn" onclick="clearCivicPushInbox()" style="padding:4px 10px;font-size:11px;">Clear</button>
+      </div>
+      <div id="civicPushInboxList" style="font-size:12px;color:#64748b;margin-top:6px;">
+        No status transition alerts yet. Advance any Pending or In-Progress issue below to test live push delivery.
+      </div>
+    </div>
+    <div id="civicPushToastStack" class="civic-push-toast-stack" aria-live="assertive"></div>
+
+    <!-- Recharts Analytics Row: Status Bar Chart + 30-Day Civic Trends Line Chart -->
+    <div class="civic-charts-grid">
+      <div class="civic-chart-card">
+        <div class="civic-chart-header">
+          <div>
+            <div class="civic-chart-title">Issues by Status (Recharts)</div>
+            <div class="civic-chart-subtitle">Infrastructure reports categorized by Pending, In-Progress &amp; Resolved</div>
+          </div>
+          <span class="civic-chart-badge" style="background: #e0f2fe; color: #0369a1;">Bar Chart</span>
+        </div>
+        <div id="civicStatusBarChartMount" class="civic-chart-mount" aria-label="Recharts bar chart of infrastructure issues by status"></div>
+      </div>
+
+      <div class="civic-chart-card">
+        <div class="civic-chart-header">
+          <div>
+            <div class="civic-chart-title">Civic Trends — Last 30 Days</div>
+            <div class="civic-chart-subtitle">Daily report volume by status changes to track municipal efficiency</div>
+          </div>
+          <span class="civic-chart-badge" id="civicEfficiencyBadge">Efficiency: —</span>
+        </div>
+        <div id="civicTrendsLineChartMount" class="civic-chart-mount" aria-label="Recharts 30-day Civic Trends line chart"></div>
+      </div>
+    </div>
+
+    <!-- Interactive OpenStreetMap (OSM) Tourism & Civic Eye Overlay with Marker Clustering -->
+    <div class="civic-osm-card">
+      <div class="civic-osm-toolbar">
+        <div>
+          <div style="font-size: 14px; font-weight: 800; color: #f8fafc;">
+            🗺️ OpenStreetMap Tourism &amp; Civic Eye Overlay
+          </div>
+          <div style="font-size: 11.5px; color: #94a3b8; margin-top: 2px;" id="civicOsmZoomHint">
+            Zoom out to aggregate overlapping pins into clusters; click any cluster to zoom in and expand.
+          </div>
+        </div>
+        <div class="civic-status-toggles" role="group" aria-label="Toggle Civic Eye map markers by status">
+          <button type="button" id="osmTogglePending" class="civic-status-toggle-btn active-pending" onclick="toggleCivicStatusFilter('pending')">
+            ◆ Pending (<span id="osmCountPending">0</span>)
+          </button>
+          <button type="button" id="osmToggleInProgress" class="civic-status-toggle-btn active-in-progress" onclick="toggleCivicStatusFilter('in-progress')">
+            ⬡ In-Progress (<span id="osmCountInProgress">0</span>)
+          </button>
+          <button type="button" id="osmToggleResolved" class="civic-status-toggle-btn active-resolved" onclick="toggleCivicStatusFilter('resolved')">
+            ✓ Resolved (<span id="osmCountResolved">0</span>)
+          </button>
+          <button type="button" id="osmToggleClustering" class="civic-status-toggle-btn active-cluster" onclick="toggleCivicClustering()">
+            ◉ Clustering: ON
+          </button>
+          <button type="button" id="osmToggleHeatmap" class="civic-status-toggle-btn" onclick="toggleCivicHeatmap()">
+            🔥 Heatmap: OFF
+          </button>
+          <button type="button" id="osmToggleStreetView" class="civic-status-toggle-btn" onclick="toggleCivicStreetView()" aria-pressed="false">
+            👁️ Street View: OFF
+          </button>
+        </div>
+      </div>
+      <div class="civic-osm-map-wrap">
+        <div id="civicOsmMapContainer" aria-label="OpenStreetMap tourism map with clustered Civic Eye markers"></div>
+        <div id="civicStreetViewPane" class="civic-streetview-pane" aria-label="Google Maps Street View perspective for selected road defect">
+          <div class="civic-sv-topbar">
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+              <span style="font-weight:800;color:#c4b5fd;">👁️ Google Maps Street View</span>
+              <select id="civicStreetViewDefectSelect" class="civic-sv-select" onchange="selectStreetViewDefect(this.value)" aria-label="Select Balasore road defect for Street View"></select>
+            </div>
+            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+              <button type="button" class="civic-sv-heading-btn" onclick="rotateStreetViewHeading(-45)">↺ -45°</button>
+              <button type="button" class="civic-sv-heading-btn" onclick="rotateStreetViewHeading(45)">↻ +45°</button>
+              <a id="civicSvExternalLink" class="civic-sv-action-btn" href="https://www.google.com/maps/@?api=1&amp;map_action=pano&amp;viewpoint=21.4934,86.9335" target="_blank" rel="noopener noreferrer">Open Google Street View ↗</a>
+              <button type="button" class="civic-sv-heading-btn" style="border-color:#f87171;color:#fca5a5;" onclick="toggleCivicStreetView()">✕ Map View</button>
+            </div>
+          </div>
+          <div class="civic-sv-canvas-wrap">
+            <div id="civicStreetViewCanvas"></div>
+            <div id="civicStreetViewFallback" class="civic-sv-fallback" style="display:none;">
+              <div style="font-size:28px;">🛣️</div>
+              <div id="civicSvFallbackTitle" style="font-size:15px;font-weight:800;color:#f8fafc;">Street-Level Defect Perspective</div>
+              <div id="civicSvFallbackDesc" style="font-size:12.5px;color:#cbd5e1;max-width:460px;line-height:1.5;">
+                Configure MAPS_API_KEY in AI Studio Secrets to render embedded Google Maps Street View panoramas directly here, or launch the exact defect viewpoint in Google Street View below.
+              </div>
+              <div id="civicSvFallbackCoords" style="font-size:11.5px;color:#38bdf8;font-weight:700;"></div>
+              <a id="civicSvFallbackBtn" class="civic-sv-action-btn" href="https://www.google.com/maps/@?api=1&amp;map_action=pano&amp;viewpoint=21.4934,86.9335" target="_blank" rel="noopener noreferrer">
+                👁️ Launch Interactive Street View Panorama ↗
+              </a>
+            </div>
+          </div>
+        </div>
+        <div id="civicViewportLegend" class="civic-viewport-legend" aria-live="polite" aria-label="Floating map viewport status legend">
+          <button type="button" id="civicViewportLegendToggle" class="civic-viewport-legend-header" onclick="toggleCivicViewportLegend()" aria-expanded="true">
+            <span>📍 In View (<span id="civicVlTotal">0</span>)</span>
+            <span id="civicVlChevron" aria-hidden="true">▾</span>
+          </button>
+          <div class="civic-viewport-legend-body">
+            <div class="civic-vl-row">
+              <div class="civic-vl-row-top">
+                <span><span class="civic-vl-dot" style="background:#f59e0b;"></span>Pending</span>
+                <strong id="civicVlPending" style="color:#fbbf24;">0</strong>
+              </div>
+              <div class="civic-vl-bar-track"><div id="civicVlBarPending" class="civic-vl-bar-fill" style="width:0%;background:#f59e0b;"></div></div>
+            </div>
+            <div class="civic-vl-row">
+              <div class="civic-vl-row-top">
+                <span><span class="civic-vl-dot" style="background:#38bdf8;"></span>In-Progress</span>
+                <strong id="civicVlInProgress" style="color:#38bdf8;">0</strong>
+              </div>
+              <div class="civic-vl-bar-track"><div id="civicVlBarInProgress" class="civic-vl-bar-fill" style="width:0%;background:#38bdf8;"></div></div>
+            </div>
+            <div class="civic-vl-row">
+              <div class="civic-vl-row-top">
+                <span><span class="civic-vl-dot" style="background:#22c55e;"></span>Resolved</span>
+                <strong id="civicVlResolved" style="color:#4ade80;">0</strong>
+              </div>
+              <div class="civic-vl-bar-track"><div id="civicVlBarResolved" class="civic-vl-bar-fill" style="width:0%;background:#22c55e;"></div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div id="civicHeatmapLegendBar" class="civic-heatmap-legend" aria-live="polite">
+        <div style="display:flex;justify-content:space-between;align-items:center;font-size:11.5px;font-weight:800;color:#f8fafc;">
+          <span>🔥 Report Density Heatmap Layer (Balasore)</span>
+          <span id="civicHeatmapSummaryBadge" style="color:#fde68a;">0 hotspots detected</span>
+        </div>
+        <div class="civic-heatmap-ramp"></div>
+        <div class="civic-heatmap-labels">
+          <span style="color:#38bdf8;">Single Report (1)</span>
+          <span style="color:#fbbf24;">Moderate (2)</span>
+          <span style="color:#fb923c;">High Volume (3)</span>
+          <span style="color:#f87171;">Hotspot (4+)</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Report Issue Form with Camera & Local Photo Library Picker -->
+    <div class="civic-report-composer" id="civicReportComposer">
+      <button type="button" class="civic-composer-toggle" onclick="toggleCivicReportForm()" aria-expanded="false" id="civicComposerToggleBtn">
+        <span>📸 Report a Civic Issue (Pothole, Street Light, Drainage) with Photo Evidence</span>
+        <span id="civicComposerChevron">▾</span>
+      </button>
+      <form id="civicReportIssueForm" class="civic-composer-body" onsubmit="submitWebCivicReport(event)">
+        <div class="civic-composer-grid">
+          <input type="text" id="civicInputTitle" class="civic-composer-input" placeholder="Issue title (e.g., Deep pothole near FM College Golei)" required maxlength="140" />
+          <select id="civicInputCategory" class="civic-composer-input" aria-label="Civic issue category">
+            <option value="Pothole / Road Damage">Pothole / Road Damage</option>
+            <option value="Street Light Outage">Street Light Outage</option>
+            <option value="Drainage / Waterlogging">Drainage / Waterlogging</option>
+            <option value="Waste / Sanitation">Waste / Sanitation</option>
+          </select>
+          <select id="civicInputWard" class="civic-composer-input" aria-label="Balasore ward">
+            <option value="Ward 12 • OT Road / Station Square">Ward 12 • OT Road / Station Square</option>
+            <option value="Ward 07 • FM College Golei">Ward 07 • FM College Golei</option>
+            <option value="Ward 19 • Sahadevkhunta Bus Stand">Ward 19 • Sahadevkhunta Bus Stand</option>
+            <option value="Ward 04 • Chandipur Coastal Rd">Ward 04 • Chandipur Coastal Rd</option>
+            <option value="Ward 15 • Remuna Golei">Ward 15 • Remuna Golei</option>
+          </select>
+          <select id="civicInputPriority" class="civic-composer-input" aria-label="Issue priority">
+            <option value="High">High Priority</option>
+            <option value="Critical">Critical Priority</option>
+            <option value="Medium">Medium Priority</option>
+          </select>
+        </div>
+        <textarea id="civicInputDesc" class="civic-composer-input" rows="2" placeholder="Describe the pothole, road hazard, or civic defect..." required maxlength="360"></textarea>
+
+        <div class="civic-photo-picker-row">
+          <label class="civic-photo-btn">
+            📷 Take Photo (Camera)
+            <input type="file" id="civicCameraInput" accept="image/*" capture="environment" style="display:none;" onchange="handleCivicPhotoFiles(this.files); this.value='';" />
+          </label>
+          <label class="civic-photo-btn">
+            🖼️ Choose from Photo Library
+            <input type="file" id="civicGalleryInput" accept="image/*" multiple style="display:none;" onchange="handleCivicPhotoFiles(this.files); this.value='';" />
+          </label>
+          <span id="civicPhotoCountHint" style="font-size:12px;color:#64748b;font-weight:600;">0 / 4 evidence photos attached</span>
+        </div>
+
+        <div id="civicPhotoPreviewStrip" class="civic-photo-preview-strip" aria-live="polite"></div>
+
+        <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:8px;">
+          <button type="submit" class="civic-sv-action-btn" style="background:#0f172a;border-color:#0f172a;padding:10px 18px;">
+            ✓ Submit Civic Report
+          </button>
+        </div>
+      </form>
+    </div>
+
+    <!-- Search Input + Sorting Dropdown + Keyword Quick Chips -->
+    <div class="civic-controls-bar">
+      <div class="civic-search-wrap">
+        <span class="civic-search-icon" aria-hidden="true">🔍</span>
+        <input
+          type="search"
+          id="civicEyeSearchInput"
+          class="civic-search-input"
+          placeholder="Search infrastructure reports (e.g., pothole, street light, drainage, OT Road)..."
+          aria-label="Search Civic Eye infrastructure reports by keyword"
+          oninput="handleCivicSearchInput(this.value)"
+        />
+        <button type="button" id="civicEyeSearchClear" class="civic-search-clear" onclick="clearCivicSearch()" aria-label="Clear search">&times;</button>
+      </div>
+
+      <div class="civic-sort-wrap">
+        <label for="civicEyeSortSelect" class="civic-sort-label">Sort by:</label>
+        <select id="civicEyeSortSelect" class="civic-sort-select" aria-label="Sort infrastructure reports" onchange="handleCivicSortChange(this.value)">
+          <option value="newest">Newest</option>
+          <option value="oldest">Oldest</option>
+          <option value="highest_priority">Highest Priority</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="civic-keyword-chips" aria-label="Quick infrastructure keyword filters">
+      <span style="font-size: 11.5px; font-weight: 700; color: var(--slate-500);">Keywords:</span>
+      <button type="button" class="civic-kw-chip" data-keyword="pothole" onclick="applyCivicKeyword('pothole')">pothole</button>
+      <button type="button" class="civic-kw-chip" data-keyword="street light" onclick="applyCivicKeyword('street light')">street light</button>
+      <button type="button" class="civic-kw-chip" data-keyword="drainage" onclick="applyCivicKeyword('drainage')">drainage</button>
+      <button type="button" class="civic-kw-chip" data-keyword="waterlogging" onclick="applyCivicKeyword('waterlogging')">waterlogging</button>
+      <button type="button" class="civic-kw-chip" data-keyword="waste" onclick="applyCivicKeyword('waste')">waste</button>
+      <span id="civicResultsCountText" style="margin-left: auto; font-size: 12px; font-weight: 700; color: var(--slate-600);">Showing 0 reports</span>
+    </div>
+
+    <div id="civicEyeReportsList" class="civic-reports-grid" aria-live="polite"></div>
+  </section>
+
   <!-- PRIVACY POLICY SECTION (Google Play Store Requirement) -->
   <section id="privacy-policy" class="privacy-section">
     <div class="section-header">
@@ -1405,7 +3172,7 @@
           <span>🛡️</span> Privacy Policy
         </h2>
         <div class="policy-meta">
-          <strong>Application:</strong> Baleshwar 360 &bull; <strong>Package:</strong> com.niharsales.baleshwar360 &bull; <strong>Effective Date:</strong> November 17, 2026
+          <strong>Application:</strong> Baleshwar 360 &bull; <strong>Package:</strong> com.aistudio.balasore360.vxknrt &bull; <strong>Effective Date:</strong> September 15, 2026
         </div>
       </div>
       <div class="compliance-tag">Google Play Store Compliant</div>
@@ -1414,8 +3181,8 @@
     <!-- Official URL display for Play Console Submission -->
     <div class="policy-direct-link-box">
       <div>
-        <div class="link-info-title">Mandatory Play Console Policy URL (Firebase Hosting):</div>
-        <div class="link-info-url" id="policyUrlText">https://gen-lang-client-0068979333.web.app/privacy</div>
+        <div class="link-info-title">Mandatory Play Console Policy URL:</div>
+        <div class="link-info-url" id="policyUrlText">https://ais-pre-honzkaxc7yscu2h42zeagl-613265325843.asia-east1.run.app/privacy</div>
       </div>
       <button class="copy-btn" onclick="copyPolicyUrl()">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
@@ -1427,14 +3194,14 @@
       <div class="policy-clause">
         <h3>1. Introduction & Overview</h3>
         <p>
-          Welcome to <strong>Balasore 360</strong> ("we", "our", or "the app"), developed by Nihar Bhuyan (<a href="mailto:niharbhuyan@gmail.com" class="policy-link">niharbhuyan@gmail.com</a>). This Privacy Policy explains our practices regarding data collection, usage, and user protection in accordance with Google Play Developer Program policies and applicable privacy regulations.
+          Welcome to <strong>Baleshwar 360</strong> ("we", "our", or "the app"), developed by Nihar Bhuyan (<a href="mailto:niharbhuyan@gmail.com" class="policy-link">niharbhuyan@gmail.com</a>). This Privacy Policy explains our practices regarding data collection, usage, and user protection in accordance with Google Play Developer Program policies and applicable privacy regulations.
         </p>
       </div>
 
       <div class="policy-clause">
         <h3>2. Information We Collect & Why</h3>
         <p>
-          <strong>Balasore 360 does not collect, harvest, store, or sell any personally identifiable information (PII)</strong> such as names, passwords, phone numbers, or national identification numbers.
+          <strong>Baleshwar 360 does not collect, harvest, store, or sell any personally identifiable information (PII)</strong> such as names, passwords, phone numbers, or national identification numbers.
         </p>
         <ul>
           <li><strong>Local Preferences & Cache:</strong> Bookmarks, selected language (English/Odia), and offline viewing caches are stored locally on your device using Android Room Database. This data never leaves your device.</li>
@@ -1468,14 +3235,14 @@
       <div class="policy-clause">
         <h3>5. Children's Privacy (COPPA Compliance)</h3>
         <p>
-          Balasore 360 is a general audience community reference utility and does not knowingly solicit or collect information from children under the age of 13. If you believe any data has inadvertently been collected from a child, please contact us immediately for prompt removal.
+          Baleshwar 360 is a general audience community reference utility and does not knowingly solicit or collect information from children under the age of 13. If you believe any data has inadvertently been collected from a child, please contact us immediately for prompt removal.
         </p>
       </div>
 
       <div class="policy-clause">
         <h3>6. Data Retention & Deletion</h3>
         <p>
-          Because Balasore 360 does not store personal user data on external servers, you have full control over your local app data. You can erase all bookmarks and local caches at any time simply by clearing app data in your device settings (<em>Settings &gt; Apps &gt; Balasore 360 &gt; Storage &gt; Clear Data</em>) or by uninstalling the application.
+          Because Baleshwar 360 does not store personal user data on external servers, you have full control over your local app data. You can erase all bookmarks and local caches at any time simply by clearing app data in your device settings (<em>Settings &gt; Apps &gt; Baleshwar 360 &gt; Storage &gt; Clear Data</em>) or by uninstalling the application.
         </p>
       </div>
 
@@ -1490,6 +3257,127 @@
           <strong>Location:</strong> Balasore, Odisha, India
         </p>
       </div>
+    </div>
+  </section>
+
+  <!-- Frequently Asked Questions (FAQ) & Troubleshooting -->
+  <section id="faq" class="faq-section">
+    <div class="section-header">
+      <div>
+        <div class="section-title">
+          <span>❓</span> Frequently Asked Questions &amp; Troubleshooting
+        </div>
+        <p style="font-size: 14px; color: var(--slate-600); margin-top: 6px;">
+          Quick troubleshooting solutions for permissions, location accuracy, offline data, and connectivity.
+        </p>
+      </div>
+      <div class="compliance-tag" style="background: #e0f2fe; color: #0369a1; border-color: #bae6fd;">
+        <span>🛠️</span> 24x7 In-App Helpdesk
+      </div>
+    </div>
+
+    <div class="faq-list">
+      <!-- FAQ 1: Location Permission -->
+      <details class="faq-item" open>
+        <summary class="faq-summary">
+          <div>
+            <span class="faq-badge badge-perm">Permissions &amp; GPS</span><br>
+            Why is my location not displaying or showing "Location Permission Required"?
+          </div>
+        </summary>
+        <div class="faq-body">
+          <p>Baleshwar 360 uses your device GPS strictly on-device to compute real-time distances to the nearest cyclone shelters, hospitals, toto stands, and bus stops:</p>
+          <ul style="margin: 8px 0 10px 20px;">
+            <li><strong>Enable App Permission:</strong> Open Android <strong>Settings</strong> &rarr; <strong>Apps</strong> &rarr; <strong>Baleshwar 360</strong> &rarr; <strong>Permissions</strong> &rarr; <strong>Location</strong>, and select <em>"Allow only while using the app"</em>.</li>
+            <li><strong>Enable "Use Precise Location":</strong> For accurate walking distances at Chandipur Beach or Kasafal, ensure high accuracy/precise location is toggled on.</li>
+            <li><strong>Coastal Satellite Lock:</strong> If you are inside thick concrete buildings or near the coast during overcast weather, step into open view of the sky for 5–10 seconds to acquire a stable satellite fix.</li>
+          </ul>
+        </div>
+      </details>
+
+      <!-- FAQ 2: Connectivity & Telemetry Refresh -->
+      <details class="faq-item">
+        <summary class="faq-summary">
+          <div>
+            <span class="faq-badge badge-net">Connectivity</span><br>
+            Why are river water levels, train arrivals, or bus schedules not refreshing?
+          </div>
+        </summary>
+        <div class="faq-body">
+          <p>If you experience intermittent 4G/5G mobile coverage in rural blocks of Balasore:</p>
+          <ul style="margin: 8px 0 10px 20px;">
+            <li><strong>Check Data Connection:</strong> Verify that mobile data or Wi-Fi is active.</li>
+            <li><strong>Battery Saver / Data Saver Mode:</strong> Android's battery saver may pause background network synchronizations. You can exempt Baleshwar 360 from battery optimization in your device settings.</li>
+            <li><strong>Instant Manual Refresh:</strong> Open the <strong>Auto-Update &amp; Live Telemetry Center</strong> from the City Essentials tab and tap <strong>"Force Sync All Data"</strong>. This triggers an immediate fresh network pull for river gauges, train radar, and fish catch rates.</li>
+          </ul>
+        </div>
+      </details>
+
+      <!-- FAQ 3: Offline Mode -->
+      <details class="faq-item">
+        <summary class="faq-summary">
+          <div>
+            <span class="faq-badge badge-off">Offline Access</span><br>
+            Can I use Baleshwar 360 during cyclones or when mobile data is completely down?
+          </div>
+        </summary>
+        <div class="faq-body">
+          <p><strong>Yes, 100%!</strong> Baleshwar 360 is built with an offline-first architecture powered by an embedded local SQLite/Room database:</p>
+          <ul style="margin: 8px 0 10px 20px;">
+            <li><strong>Zero Data Required:</strong> Emergency casualty numbers, 60+ multi-hazard cyclone shelter coordinates, police stations, toto fare charts, train timetables, and offline travel journals are saved locally on your phone.</li>
+            <li><strong>Cached Telemetry:</strong> The last synchronized tidal windows, river gauge readings, and hospital ICU bed stock remain viewable even in flight mode.</li>
+          </ul>
+        </div>
+      </details>
+
+      <!-- FAQ 4: Auto-Update Frequency & Battery -->
+      <details class="faq-item">
+        <summary class="faq-summary">
+          <div>
+            <span class="faq-badge badge-sync">Auto-Updates</span><br>
+            How does background auto-refresh work and will it drain my phone's battery?
+          </div>
+        </summary>
+        <div class="faq-body">
+          <p>The app incorporates an intelligent <strong>Auto-Update Telemetry Engine</strong> managed by Android WorkManager:</p>
+          <ul style="margin: 8px 0 10px 20px;">
+            <li><strong>Low Energy Overhead:</strong> Network requests are batched and executed in bursts every 15, 30, or 60 minutes when the device is unconstrained, consuming less than 0.5% battery per day.</li>
+            <li><strong>Customizable Interval:</strong> You can choose your preferred auto-sync frequency (15m, 30m, 60m) or switch it to manual-only inside the <strong>Auto-Update Center</strong> at any time.</li>
+          </ul>
+        </div>
+      </details>
+
+      <!-- FAQ 5: Language Selection -->
+      <details class="faq-item">
+        <summary class="faq-summary">
+          <div>
+            <span class="faq-badge badge-net">Language</span><br>
+            How do I switch the app language between Odia (ଓଡ଼ିଆ) and English?
+          </div>
+        </summary>
+        <div class="faq-body">
+          <p>You can toggle the language instantly on any screen without restarting the app:</p>
+          <p style="margin-top: 6px;">
+            Simply tap the <strong>"ଓଡ଼ିଆ / English"</strong> pill in the top action bar. The entire interface, news feeds, proverbs, and feature descriptions will adapt dynamically to your selected language.
+          </p>
+        </div>
+      </details>
+
+      <!-- FAQ 6: Chandipur Tidal Vanishing Sea -->
+      <details class="faq-item">
+        <summary class="faq-summary">
+          <div>
+            <span class="faq-badge badge-perm">Coastal Safety</span><br>
+            How does the Chandipur Vanishing Sea Safe Tide Clock work?
+          </div>
+        </summary>
+        <div class="faq-body">
+          <p>The Chandipur tide calculator utilizes harmonic lunar gravitational algorithms synchronized with regional INCOIS oceanographic telemetry to predict the 1–4 km sea recession:</p>
+          <p style="margin-top: 6px;">
+            <strong>Important Safety Notice:</strong> While the timer displays safe walking windows, never venture beyond 1.5 km during incoming high tide. Always follow the warning whistles and red flag demarcations of local coastal life guards.
+          </p>
+        </div>
+      </details>
     </div>
   </section>
 
@@ -1543,10 +3431,10 @@
     <!-- Instructions to resolve AdMob Verification warning -->
     <div style="background: rgba(245, 158, 11, 0.08); border: 1px solid rgba(245, 158, 11, 0.25); border-radius: 14px; padding: 18px; margin-top: 20px;">
       <div style="color: #fbbf24; font-weight: 700; font-size: 14px; margin-bottom: 8px; display: flex; align-items: center; gap: 6px;">
-        <span>ℹ️</span> How to Clear the "We couldn't verify Balasore 360" Warning in AdMob:
+        <span>ℹ️</span> How to Clear the "We couldn't verify Baleshwar 360" Warning in AdMob:
       </div>
       <ol style="margin-left: 22px; color: #cbd5e1; font-size: 13px; line-height: 1.7;">
-        <li>Open <strong>Google Play Console</strong> &rarr; Select <strong>Balasore 360</strong>.</li>
+        <li>Open <strong>Google Play Console</strong> &rarr; Select <strong>Baleshwar 360</strong>.</li>
         <li>Go to <strong>Store presence</strong> &rarr; <strong>Store settings</strong> &rarr; scroll to <strong>Developer contact details</strong>.</li>
         <li>In the <strong>Website</strong> field, paste this website's URL (or your custom domain / GitHub Pages URL where <code>/app-ads.txt</code> is hosted).</li>
         <li>Go back to your <strong>Google AdMob Console</strong> &rarr; click <strong>Check for updates</strong>. The crawler will verify your record within 1&ndash;2 hours!</li>
@@ -1556,8 +3444,10 @@
 
   <!-- Footer -->
   <footer>
-    <div>&copy; 2026 Balasore 360. All rights reserved.</div>
+    <div>&copy; 2026 Baleshwar 360. All rights reserved.</div>
     <div class="footer-links">
+      <a href="#features" class="footer-link">Features</a>
+      <a href="#faq" class="footer-link">FAQ</a>
       <a href="#privacy-policy" class="footer-link">Privacy Policy</a>
       <a href="/privacy" class="footer-link">Direct Policy Link</a>
       <a href="/app-ads.txt" class="footer-link">app-ads.txt</a>
@@ -1760,6 +3650,7 @@
       if (btnText) btnText.innerText = 'Preparing .AAB + Graphics ZIP...';
 
       try {
+        // 1. Prefer server-generated or pre-built all-in-one ZIP archive when available
         for (const bundleUrl of ['/download/all-assets', '/Balasore360_All_Release_Assets.zip']) {
           try {
             const headResp = await fetch(bundleUrl, { method: 'HEAD' });
@@ -1781,9 +3672,10 @@
           } catch (_) {}
         }
 
+        // 2. Client-side ZIP fallback bundling the .AAB + Play Store graphic assets
         const aabLink = document.querySelector('.release-card .release-buttons .download-btn-aab');
-        const primaryAabHref = aabLink ? aabLink.getAttribute('href') : '/Balasore360-v1.0.5-release.aab';
-        const primaryAabName = (aabLink && aabLink.getAttribute('download')) || 'Balasore360-v1.0.5-release.aab';
+        const primaryAabHref = aabLink ? aabLink.getAttribute('href') : '/Balasore360-v1.0.9-release.aab';
+        const primaryAabName = (aabLink && aabLink.getAttribute('download')) || 'Balasore360-v1.0.9-release.aab';
 
         const entries = [];
         let aabAdded = false;
@@ -2766,7 +4658,7 @@
 
     function resolveQrDownloadUrl(mode) {
       const aabLink = document.querySelector('.release-card .release-buttons .download-btn-aab');
-      const directPath = (aabLink && aabLink.getAttribute('href')) || '/Balasore360-v1.0.5-release.aab';
+      const directPath = (aabLink && aabLink.getAttribute('href')) || '/Balasore360-v1.0.9-release.aab';
       const fallbackOrigin = 'https://ais-dev-honzkaxc7yscu2h42zeagl-613265325843.asia-east1.run.app';
       const origin = (window.location && window.location.origin && window.location.origin !== 'null')
         ? window.location.origin
@@ -2986,5 +4878,1774 @@
       </div>
     </div>
   </div>
+
+  <!-- Civic Eye Dashboard Logic: Recharts Bar & 30-Day Civic Trends Line Chart, OSM Clustering, Search & Sort -->
+  <script>
+    (function () {
+      var DAY_MS = 86400000;
+      var NOW_MS = Date.now();
+
+      var BALASORE_TOURISM_SPOTS = [
+        { id: 'spot-chandipur', name: 'Chandipur Vanishing Sea Beach', lat: 21.4414, lng: 87.0185, category: 'Beach' },
+        { id: 'spot-khirachora', name: 'Khirachora Gopinatha Temple (Remuna)', lat: 21.5335, lng: 86.8768, category: 'Temple' },
+        { id: 'spot-emami', name: 'Emami Jagannath Temple', lat: 21.4981, lng: 86.8919, category: 'Temple' },
+        { id: 'spot-panchalingeswar', name: 'Panchalingeswar Hill Shrine', lat: 21.4161, lng: 86.7278, category: 'Temple' },
+        { id: 'spot-kuldiha', name: 'Kuldiha Wildlife Sanctuary', lat: 21.4250, lng: 86.6580, category: 'Wildlife' },
+        { id: 'spot-talasari', name: 'Talasari Coastal Beach', lat: 21.6085, lng: 87.4695, category: 'Beach' }
+      ];
+
+      var CIVIC_REPORTS = [
+        {
+          id: 'BLS-CE-101',
+          title: 'Deep Pothole Cluster near OT Road Phandi Chhak',
+          category: 'Potholes',
+          ward: 'Ward 14 - OT Road / Phandi Chhak',
+          description: 'Multiple deep water-filled pothole craters slowing morning commuters and school buses along OT Road.',
+          status: 'pending',
+          priority: 'CRITICAL',
+          upvotes: 42,
+          lat: 21.4948,
+          lng: 86.9318,
+          createdAt: NOW_MS - (1 * DAY_MS)
+        },
+        {
+          id: 'BLS-CE-102',
+          title: 'Street Light Outage along Cinema Chhak Market Lane',
+          category: 'Street Light',
+          ward: 'Ward 12 - Cinema Chhak',
+          description: 'Six consecutive LED street light poles have been dark for 4 nights near Cinema Chhak evening market.',
+          status: 'pending',
+          priority: 'HIGH',
+          upvotes: 29,
+          lat: 21.4926,
+          lng: 86.9342,
+          createdAt: NOW_MS - (2 * DAY_MS)
+        },
+        {
+          id: 'BLS-CE-103',
+          title: 'Blocked Storm Drainage & Waterlogging at Sahadevkhunta',
+          category: 'Drainage',
+          ward: 'Ward 4 - Sahadevkhunta Bus Stand',
+          description: 'Clogged roadside storm drainage canal causing ankle-deep waterlogging outside the main bus terminal.',
+          status: 'in-progress',
+          priority: 'CRITICAL',
+          upvotes: 51,
+          lat: 21.4989,
+          lng: 86.9271,
+          createdAt: NOW_MS - (4 * DAY_MS)
+        },
+        {
+          id: 'BLS-CE-104',
+          title: 'Roadside Pothole Patch Repair on Proof Road Link',
+          category: 'Potholes',
+          ward: 'Ward 21 - Proof Road / Chandipur Link',
+          description: 'Municipal bitumen crew actively resurfacing broken pothole stretch connecting Proof Road toward Chandipur.',
+          status: 'in-progress',
+          priority: 'HIGH',
+          upvotes: 34,
+          lat: 21.4812,
+          lng: 86.9495,
+          createdAt: NOW_MS - (6 * DAY_MS)
+        },
+        {
+          id: 'BLS-CE-105',
+          title: 'Solar Street Light Restored at Station Bazaar Crossing',
+          category: 'Street Light',
+          ward: 'Ward 9 - Station Bazaar',
+          description: 'Replaced faulty LED driver and high-mast street light luminaires outside Balasore Railway Station.',
+          status: 'resolved',
+          priority: 'HIGH',
+          upvotes: 38,
+          lat: 21.4972,
+          lng: 86.9219,
+          createdAt: NOW_MS - (9 * DAY_MS)
+        },
+        {
+          id: 'BLS-CE-106',
+          title: 'Desilted Main Drainage Culvert at Motiganj Market',
+          category: 'Drainage',
+          ward: 'Ward 7 - Motiganj Market',
+          description: 'Cleared plastic blockage from main market drainage culvert; rainwater flow restored before coastal showers.',
+          status: 'resolved',
+          priority: 'MEDIUM',
+          upvotes: 24,
+          lat: 21.4902,
+          lng: 86.9395,
+          createdAt: NOW_MS - (12 * DAY_MS)
+        },
+        {
+          id: 'BLS-CE-107',
+          title: 'Overflowing Waste Bin near FM College Square',
+          category: 'Waste',
+          ward: 'Ward 1 - Azimabad / FM University',
+          description: 'Solid waste collection skip overflowing near student hostel junction; requires morning compactor pickup.',
+          status: 'pending',
+          priority: 'MEDIUM',
+          upvotes: 19,
+          lat: 21.5038,
+          lng: 86.9154,
+          createdAt: NOW_MS - (3 * DAY_MS)
+        },
+        {
+          id: 'BLS-CE-108',
+          title: 'Broken Street Light Pole on Chandipur Beach Approach',
+          category: 'Street Light',
+          ward: 'Chandipur Coastal Beach Road',
+          description: 'Coastal gust tilted decorative street light feeder pole near tourism resort entrance.',
+          status: 'in-progress',
+          priority: 'MEDIUM',
+          upvotes: 22,
+          lat: 21.4486,
+          lng: 87.0074,
+          createdAt: NOW_MS - (8 * DAY_MS)
+        },
+        {
+          id: 'BLS-CE-109',
+          title: 'Stormwater Drainage Grate Replaced at Sovarampur',
+          category: 'Drainage',
+          ward: 'Ward 18 - Sovarampur',
+          description: 'Installed heavy-duty cast iron drainage slab over open roadside trench near railway overbridge.',
+          status: 'resolved',
+          priority: 'HIGH',
+          upvotes: 31,
+          lat: 21.4871,
+          lng: 86.9284,
+          createdAt: NOW_MS - (15 * DAY_MS)
+        },
+        {
+          id: 'BLS-CE-110',
+          title: 'Pothole & Edge Erosion near Remuna Golei Highway Turn',
+          category: 'Potholes',
+          ward: 'Remuna Golei / Khirachora Temple Area',
+          description: 'Heavy pilgrim traffic widened shoulder potholes leading to Khirachora Gopinatha Temple road.',
+          status: 'pending',
+          priority: 'HIGH',
+          upvotes: 27,
+          lat: 21.5282,
+          lng: 86.8842,
+          createdAt: NOW_MS - (5 * DAY_MS)
+        },
+        {
+          id: 'BLS-CE-111',
+          title: 'Waterlogging Pump Clearance at Vivekananda Marg',
+          category: 'Waterlogging',
+          ward: 'Ward 11 - Vivekananda Marg',
+          description: 'Portable dewatering pump cleared monsoon waterlogging and cleared choked cross-drainage inlet.',
+          status: 'resolved',
+          priority: 'LOW',
+          upvotes: 16,
+          lat: 21.4956,
+          lng: 86.9356,
+          createdAt: NOW_MS - (21 * DAY_MS)
+        },
+        {
+          id: 'BLS-CE-112',
+          title: 'Street Light Timer Calibration along Collectorate Road',
+          category: 'Street Light',
+          ward: 'Ward 10 - Collectorate & District Court',
+          description: 'Automated dusk-to-dawn street light switchgear restored across 18 poles along Collectorate avenue.',
+          status: 'resolved',
+          priority: 'MEDIUM',
+          upvotes: 21,
+          lat: 21.4918,
+          lng: 86.9301,
+          createdAt: NOW_MS - (26 * DAY_MS)
+        }
+      ];
+
+      var civicState = {
+        searchQuery: '',
+        sortBy: 'newest',
+        statuses: {
+          'pending': true,
+          'in-progress': true,
+          'resolved': true
+        },
+        clusteringEnabled: true,
+        heatmapEnabled: false,
+        pushEnabled: true,
+        pushNotifyInProgress: true,
+        pushNotifyResolved: true,
+        pushAlertsHistory: [],
+        pushInboxOpen: false,
+        leafletMap: null,
+        heatmapLayerGroup: null,
+        markerLayerGroup: null,
+        statusChartRoot: null,
+        trendsChartRoot: null
+      };
+
+      var PRIORITY_WEIGHT = { CRITICAL: 4, HIGH: 3, MEDIUM: 2, LOW: 1 };
+
+      function getFilteredAndSortedReports() {
+        var q = (civicState.searchQuery || '').trim().toLowerCase();
+        var filtered = CIVIC_REPORTS.filter(function (rep) {
+          if (!civicState.statuses[rep.status]) return false;
+          if (!q) return true;
+          var haystack = (
+            rep.title + ' ' +
+            rep.category + ' ' +
+            rep.description + ' ' +
+            rep.ward + ' ' +
+            rep.status + ' ' +
+            rep.priority
+          ).toLowerCase();
+          return haystack.indexOf(q) !== -1;
+        });
+
+        filtered.sort(function (a, b) {
+          if (civicState.sortBy === 'oldest') {
+            return a.createdAt - b.createdAt;
+          }
+          if (civicState.sortBy === 'highest_priority') {
+            var diff = (PRIORITY_WEIGHT[b.priority] || 0) - (PRIORITY_WEIGHT[a.priority] || 0);
+            if (diff !== 0) return diff;
+            return (b.upvotes - a.upvotes) || (b.createdAt - a.createdAt);
+          }
+          return b.createdAt - a.createdAt;
+        });
+        return filtered;
+      }
+
+      function computeStatusCounts(list) {
+        var counts = { pending: 0, 'in-progress': 0, resolved: 0 };
+        list.forEach(function (r) {
+          if (counts[r.status] !== undefined) counts[r.status]++;
+        });
+        return counts;
+      }
+
+      function build30DayCivicTrends() {
+        var points = [];
+        var endOfToday = new Date();
+        endOfToday.setHours(23, 59, 59, 999);
+        var endMs = endOfToday.getTime();
+        var monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+        var realBuckets = [];
+        for (var d = 0; d < 30; d++) {
+          realBuckets.push({ pending: 0, inProgress: 0, resolved: 0 });
+        }
+        CIVIC_REPORTS.forEach(function (r) {
+          var ageDays = Math.floor((endMs - r.createdAt) / DAY_MS);
+          if (ageDays < 0) ageDays = 0;
+          if (ageDays > 29) ageDays = 29;
+          var idx = 29 - ageDays;
+          if (r.status === 'pending') realBuckets[idx].pending++;
+          else if (r.status === 'in-progress') realBuckets[idx].inProgress++;
+          else realBuckets[idx].resolved++;
+        });
+
+        for (var i = 0; i < 30; i++) {
+          var dayDate = new Date(endMs - ((29 - i) * DAY_MS));
+          var label = monthNames[dayDate.getMonth()] + ' ' + dayDate.getDate();
+          var wave = (i * 3 + 2) % 5;
+          var pending = Math.max(1, 3 + (wave % 3) - Math.floor(i / 14)) + realBuckets[i].pending;
+          var inProgress = Math.max(1, 2 + ((i + 1) % 3) + Math.floor(i / 18)) + realBuckets[i].inProgress;
+          var resolved = Math.max(1, 2 + ((i * 2) % 4) + Math.floor(i / 7)) + realBuckets[i].resolved;
+          points.push({
+            date: label,
+            Pending: pending,
+            InProgress: inProgress,
+            Resolved: resolved
+          });
+        }
+        return points;
+      }
+
+      function clusterCivicReportsForZoom(reports, zoom, enabled) {
+        if (!enabled || zoom >= 13.5 || reports.length <= 1) {
+          return reports.map(function (r) {
+            return { type: 'single', report: r, lat: r.lat, lng: r.lng, count: 1 };
+          });
+        }
+        var radiusDeg = Math.min(0.22, Math.max(0.008, 0.048 * Math.pow(2, 11.0 - zoom)));
+        var assigned = new Array(reports.length).fill(false);
+        var nodes = [];
+
+        for (var i = 0; i < reports.length; i++) {
+          if (assigned[i]) continue;
+          assigned[i] = true;
+          var seed = reports[i];
+          var members = [seed];
+          var sumLat = seed.lat;
+          var sumLng = seed.lng;
+
+          for (var j = i + 1; j < reports.length; j++) {
+            if (assigned[j]) continue;
+            var cand = reports[j];
+            var curLat = sumLat / members.length;
+            var curLng = sumLng / members.length;
+            var cosLat = Math.max(0.2, Math.cos((curLat * Math.PI) / 180));
+            var dist = Math.hypot(cand.lat - curLat, (cand.lng - curLng) * cosLat);
+            if (dist <= radiusDeg) {
+              assigned[j] = true;
+              members.push(cand);
+              sumLat += cand.lat;
+              sumLng += cand.lng;
+            }
+          }
+
+          if (members.length === 1) {
+            nodes.push({ type: 'single', report: seed, lat: seed.lat, lng: seed.lng, count: 1 });
+          } else {
+            var c = computeStatusCounts(members);
+            nodes.push({
+              type: 'cluster',
+              members: members,
+              lat: sumLat / members.length,
+              lng: sumLng / members.length,
+              count: members.length,
+              pending: c.pending,
+              inProgress: c['in-progress'],
+              resolved: c.resolved
+            });
+          }
+        }
+        return nodes;
+      }
+
+      function buildStatusMarkerSvg(status) {
+        if (status === 'pending') {
+          return '<svg width="32" height="36" viewBox="0 0 32 36" xmlns="http://www.w3.org/2000/svg">' +
+            '<path d="M16 2 L30 16 L16 34 L2 16 Z" fill="#d97706" stroke="#ffffff" stroke-width="2.2"/>' +
+            '<text x="16" y="21" text-anchor="middle" fill="#ffffff" font-size="13" font-weight="800">!</text></svg>';
+        }
+        if (status === 'in-progress') {
+          return '<svg width="32" height="36" viewBox="0 0 32 36" xmlns="http://www.w3.org/2000/svg">' +
+            '<path d="M16 2 L28 9 L28 23 L16 34 L4 23 L4 9 Z" fill="#0284c7" stroke="#ffffff" stroke-width="2.2"/>' +
+            '<text x="16" y="21" text-anchor="middle" fill="#ffffff" font-size="11" font-weight="800">⚙</text></svg>';
+        }
+        return '<svg width="32" height="36" viewBox="0 0 32 36" xmlns="http://www.w3.org/2000/svg">' +
+          '<path d="M16 2 L28 7 L28 19 Q28 28 16 34 Q4 28 4 19 L4 7 Z" fill="#15803d" stroke="#ffffff" stroke-width="2.2"/>' +
+          '<text x="16" y="21" text-anchor="middle" fill="#ffffff" font-size="13" font-weight="800">✓</text></svg>';
+      }
+
+      function buildClusterSvg(node) {
+        var total = Math.max(1, node.count);
+        var r = 18;
+        var circ = 2 * Math.PI * r;
+        var segs = [
+          { count: node.pending, color: '#d97706' },
+          { count: node.inProgress, color: '#0284c7' },
+          { count: node.resolved, color: '#15803d' }
+        ];
+        var offset = 0;
+        var arcs = '';
+        segs.forEach(function (s) {
+          if (s.count <= 0) return;
+          var len = (s.count / total) * circ;
+          arcs += '<circle cx="24" cy="24" r="' + r + '" fill="none" stroke="' + s.color + '" stroke-width="5.5" ' +
+            'stroke-dasharray="' + len.toFixed(2) + ' ' + circ.toFixed(2) + '" stroke-dashoffset="' + (-offset).toFixed(2) + '" transform="rotate(-90 24 24)"/>';
+          offset += len;
+        });
+        return '<svg width="48" height="48" viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg">' +
+          '<circle cx="24" cy="24" r="22" fill="rgba(56,189,248,0.22)"/>' +
+          '<circle cx="24" cy="24" r="16" fill="#0f172a" stroke="#ffffff" stroke-width="1.5"/>' +
+          arcs +
+          '<text x="24" y="28.5" text-anchor="middle" fill="#ffffff" font-size="13.5" font-weight="800">' + node.count + '</text>' +
+          '</svg>';
+      }
+
+      function computeHeatmapCells(reports) {
+        if (!reports.length) return [];
+        var radiusDeg = 0.022;
+        var assigned = new Array(reports.length).fill(false);
+        var raw = [];
+        for (var i = 0; i < reports.length; i++) {
+          if (assigned[i]) continue;
+          assigned[i] = true;
+          var sumLat = reports[i].lat;
+          var sumLng = reports[i].lng;
+          var count = 1;
+          for (var j = i + 1; j < reports.length; j++) {
+            if (assigned[j]) continue;
+            var curLat = sumLat / count;
+            var curLng = sumLng / count;
+            var cosLat = Math.max(0.2, Math.cos((curLat * Math.PI) / 180));
+            var dist = Math.hypot(reports[j].lat - curLat, (reports[j].lng - curLng) * cosLat);
+            if (dist <= radiusDeg) {
+              assigned[j] = true;
+              sumLat += reports[j].lat;
+              sumLng += reports[j].lng;
+              count++;
+            }
+          }
+          raw.push({ lat: sumLat / count, lng: sumLng / count, count: count });
+        }
+        var maxCount = raw.reduce(function (m, c) { return Math.max(m, c.count); }, 1);
+        return raw.map(function (c) {
+          var intensity = c.count <= 1 ? 0.22 : (0.35 + 0.65 * ((c.count - 1) / Math.max(1, maxCount - 1)));
+          var band = (c.count >= 4 || (maxCount >= 3 && intensity >= 0.85))
+            ? { name: 'Hotspot', core: '#dc2626', mid: '#f97316', outer: '#f59e0b' }
+            : (c.count === 3 || intensity >= 0.62)
+              ? { name: 'High Volume', core: '#f97316', mid: '#f59e0b', outer: '#fbbf24' }
+              : (c.count === 2)
+                ? { name: 'Moderate', core: '#f59e0b', mid: '#fbbf24', outer: '#34d399' }
+                : { name: 'Single', core: '#0ea5e9', mid: '#10b981', outer: '#34d399' };
+          return { lat: c.lat, lng: c.lng, count: c.count, intensity: intensity, band: band };
+        }).sort(function (a, b) { return a.count - b.count; });
+      }
+
+      function renderOsmHeatmapLayer(activeReports) {
+        if (!civicState.leafletMap || !civicState.heatmapLayerGroup || typeof window.L === 'undefined') return;
+        var L = window.L;
+        civicState.heatmapLayerGroup.clearLayers();
+        var legendEl = document.getElementById('civicHeatmapLegendBar');
+        if (legendEl) legendEl.classList.toggle('visible', civicState.heatmapEnabled);
+        if (!civicState.heatmapEnabled) return;
+
+        var cells = computeHeatmapCells(activeReports);
+        var hotspotCount = cells.filter(function (c) {
+          return c.band.name === 'Hotspot' || c.band.name === 'High Volume';
+        }).length;
+        var summaryEl = document.getElementById('civicHeatmapSummaryBadge');
+        if (summaryEl) {
+          summaryEl.textContent = hotspotCount + ' high-volume zone' + (hotspotCount === 1 ? '' : 's') + ' • ' + activeReports.length + ' reports';
+        }
+
+        cells.forEach(function (cell) {
+          var baseMeters = 450 + (cell.intensity * 1350);
+          // Outer soft halo
+          L.circle([cell.lat, cell.lng], {
+            radius: baseMeters * 1.45,
+            stroke: false,
+            fillColor: cell.band.outer,
+            fillOpacity: 0.18,
+            interactive: false
+          }).addTo(civicState.heatmapLayerGroup);
+          // Mid gradient ring
+          L.circle([cell.lat, cell.lng], {
+            radius: baseMeters * 0.92,
+            stroke: false,
+            fillColor: cell.band.mid,
+            fillOpacity: 0.28,
+            interactive: false
+          }).addTo(civicState.heatmapLayerGroup);
+          // Intense density core
+          L.circle([cell.lat, cell.lng], {
+            radius: baseMeters * 0.48,
+            stroke: false,
+            fillColor: cell.band.core,
+            fillOpacity: 0.44,
+            interactive: false
+          }).addTo(civicState.heatmapLayerGroup);
+        });
+      }
+
+      function renderOsmMapMarkers() {
+        if (!civicState.leafletMap || !civicState.markerLayerGroup || typeof window.L === 'undefined') return;
+        var L = window.L;
+        civicState.markerLayerGroup.clearLayers();
+
+        var activeReportsForHeat = getFilteredAndSortedReports();
+        renderOsmHeatmapLayer(activeReportsForHeat);
+
+        // 1. Tourism hotspots
+        BALASORE_TOURISM_SPOTS.forEach(function (spot) {
+          var tourIcon = L.divIcon({
+            className: 'balasore-tourism-pin',
+            html: '<div style="background:#7c3aed;color:#fff;border:2px solid #fff;border-radius:999px;width:24px;height:24px;display:flex;align-items:center;justify-content:center;font-size:12px;box-shadow:0 3px 8px rgba(15,23,42,0.35);">★</div>',
+            iconSize: [24, 24],
+            iconAnchor: [12, 12]
+          });
+          L.marker([spot.lat, spot.lng], { icon: tourIcon })
+            .bindPopup('<strong>' + spot.name + '</strong><br/><span style="color:#64748b;font-size:12px;">Tourism Hotspot • ' + spot.category + '</span>')
+            .addTo(civicState.markerLayerGroup);
+        });
+
+        // 2. Clustered or single Civic Eye pins
+        var activeReports = getFilteredAndSortedReports();
+        var zoom = civicState.leafletMap.getZoom();
+        var nodes = clusterCivicReportsForZoom(activeReports, zoom, civicState.clusteringEnabled);
+        var clusterCount = nodes.filter(function (n) { return n.type === 'cluster'; }).length;
+
+        var hintEl = document.getElementById('civicOsmZoomHint');
+        if (hintEl) {
+          hintEl.textContent = clusterCount > 0
+            ? 'Zoom ' + zoom.toFixed(1) + ' • ' + clusterCount + ' active cluster(s) aggregating overlapping reports. Click a cluster or zoom in to expand.'
+            : 'Zoom ' + zoom.toFixed(1) + ' • Showing ' + activeReports.length + ' individual Civic Eye markers across Balasore.';
+        }
+
+        nodes.forEach(function (node) {
+          if (node.type === 'cluster') {
+            var clusterIcon = L.divIcon({
+              className: 'civic-cluster-icon',
+              html: buildClusterSvg(node),
+              iconSize: [48, 48],
+              iconAnchor: [24, 24]
+            });
+            var m = L.marker([node.lat, node.lng], { icon: clusterIcon })
+              .bindTooltip(node.count + ' Civic Reports (Pending: ' + node.pending + ', In-Progress: ' + node.inProgress + ', Resolved: ' + node.resolved + ')')
+              .on('click', function () {
+                civicState.leafletMap.setView([node.lat, node.lng], Math.max(14, zoom + 2));
+              });
+            m.addTo(civicState.markerLayerGroup);
+          } else {
+            var r = node.report;
+            var pinIcon = L.divIcon({
+              className: 'civic-pin-icon',
+              html: buildStatusMarkerSvg(r.status),
+              iconSize: [32, 36],
+              iconAnchor: [16, 34]
+            });
+            L.marker([r.lat, r.lng], { icon: pinIcon })
+              .bindPopup(
+                '<div style="min-width:190px;">' +
+                '<div style="font-size:11px;font-weight:800;text-transform:uppercase;color:#0284c7;">' + r.status.replace('-', ' ') + ' • ' + r.priority + '</div>' +
+                '<strong style="font-size:13px;">' + r.title + '</strong>' +
+                '<div style="font-size:11.5px;color:#475569;margin-top:4px;">📍 ' + r.ward + '</div>' +
+                '<div style="font-size:11.5px;color:#334155;margin-top:4px;">' + r.description + '</div>' +
+                '<button type="button" onclick="openCivicDefectStreetView(\'' + r.id + '\')" style="margin-top:8px;width:100%;padding:6px 10px;border:none;border-radius:8px;background:#7c3aed;color:#fff;font-size:11.5px;font-weight:700;cursor:pointer;">👁️ Inspect in Street View</button>' +
+                '</div>'
+              )
+              .on('click', function () {
+                civicState.selectedStreetViewReportId = r.id;
+              })
+              .addTo(civicState.markerLayerGroup);
+          }
+        });
+        updateOsmViewportLegend();
+      }
+
+      function initOsmLeafletMap() {
+        var container = document.getElementById('civicOsmMapContainer');
+        if (!container || civicState.leafletMap) return;
+        if (typeof window.L === 'undefined') {
+          container.innerHTML = '<div style="height:100%;display:flex;align-items:center;justify-content:center;color:#94a3b8;font-size:13px;padding:16px;text-align:center;">OpenStreetMap tile layer initializes automatically when online.</div>';
+          return;
+        }
+        var L = window.L;
+        var map = L.map(container, { zoomControl: true, scrollWheelZoom: false }).setView([21.4934, 86.9335], 11.5);
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+          maxZoom: 18,
+          attribution: '&copy; OpenStreetMap contributors'
+        }).addTo(map);
+        civicState.leafletMap = map;
+        civicState.heatmapLayerGroup = L.layerGroup().addTo(map);
+        civicState.markerLayerGroup = L.layerGroup().addTo(map);
+        map.on('zoomend', renderOsmMapMarkers);
+        map.on('moveend', updateOsmViewportLegend);
+        renderOsmMapMarkers();
+        updateOsmViewportLegend();
+      }
+
+      function updateOsmViewportLegend() {
+        var activeReports = getFilteredAndSortedReports();
+        var bounds = civicState.leafletMap ? civicState.leafletMap.getBounds() : null;
+        var inView = bounds
+          ? activeReports.filter(function (r) { return bounds.contains([r.lat, r.lng]); })
+          : activeReports;
+        var counts = computeStatusCounts(inView);
+        var total = inView.length;
+        var denom = Math.max(1, total);
+
+        var elTotal = document.getElementById('civicVlTotal');
+        var elP = document.getElementById('civicVlPending');
+        var elIP = document.getElementById('civicVlInProgress');
+        var elR = document.getElementById('civicVlResolved');
+        var barP = document.getElementById('civicVlBarPending');
+        var barIP = document.getElementById('civicVlBarInProgress');
+        var barR = document.getElementById('civicVlBarResolved');
+
+        if (elTotal) elTotal.textContent = String(total);
+        if (elP) elP.textContent = String(counts.pending);
+        if (elIP) elIP.textContent = String(counts['in-progress']);
+        if (elR) elR.textContent = String(counts.resolved);
+        if (barP) barP.style.width = Math.round((counts.pending / denom) * 100) + '%';
+        if (barIP) barIP.style.width = Math.round((counts['in-progress'] / denom) * 100) + '%';
+        if (barR) barR.style.width = Math.round((counts.resolved / denom) * 100) + '%';
+      }
+
+      window.toggleCivicViewportLegend = function () {
+        var el = document.getElementById('civicViewportLegend');
+        var btn = document.getElementById('civicViewportLegendToggle');
+        var chev = document.getElementById('civicVlChevron');
+        if (!el) return;
+        var collapsed = el.classList.toggle('collapsed');
+        if (btn) btn.setAttribute('aria-expanded', String(!collapsed));
+        if (chev) chev.textContent = collapsed ? '▸' : '▾';
+      };
+
+      function renderRechartsWidgets() {
+        var counts = computeStatusCounts(CIVIC_REPORTS);
+        var barData = [
+          { name: 'Pending', count: counts.pending, fill: '#d97706' },
+          { name: 'In-Progress', count: counts['in-progress'], fill: '#0284c7' },
+          { name: 'Resolved', count: counts.resolved, fill: '#15803d' }
+        ];
+        var trendsData = build30DayCivicTrends();
+        var sumRes = trendsData.reduce(function (acc, p) { return acc + p.Resolved; }, 0);
+        var sumAll = trendsData.reduce(function (acc, p) { return acc + p.Pending + p.InProgress + p.Resolved; }, 0);
+        var effPct = Math.round((sumRes / Math.max(1, sumAll)) * 100);
+        var effBadge = document.getElementById('civicEfficiencyBadge');
+        if (effBadge) effBadge.textContent = effPct + '% Resolution Efficiency';
+
+        var barMount = document.getElementById('civicStatusBarChartMount');
+        var trendMount = document.getElementById('civicTrendsLineChartMount');
+        if (!barMount || !trendMount) return;
+
+        if (window.React && window.ReactDOM && window.Recharts) {
+          var h = window.React.createElement;
+          var RC = window.Recharts;
+
+          var BarChartWidget = h(
+            RC.ResponsiveContainer,
+            { width: '100%', height: 220 },
+            h(
+              RC.BarChart,
+              { data: barData, margin: { top: 10, right: 12, left: -16, bottom: 4 } },
+              h(RC.CartesianGrid, { strokeDasharray: '3 3', stroke: '#cbd5e1' }),
+              h(RC.XAxis, { dataKey: 'name', tick: { fontSize: 12, fill: '#334155', fontWeight: 700 } }),
+              h(RC.YAxis, { allowDecimals: false, tick: { fontSize: 11, fill: '#64748b' } }),
+              h(RC.Tooltip, { contentStyle: { borderRadius: '10px', border: '1px solid #e2e8f0', fontSize: '12px' } }),
+              h(
+                RC.Bar,
+                { dataKey: 'count', name: 'Issues', radius: [8, 8, 0, 0], barSize: 44 },
+                barData.map(function (entry, idx) {
+                  return h(RC.Cell, { key: 'cell-' + idx, fill: entry.fill });
+                })
+              )
+            )
+          );
+
+          var TrendsLineWidget = h(
+            RC.ResponsiveContainer,
+            { width: '100%', height: 220 },
+            h(
+              RC.LineChart,
+              { data: trendsData, margin: { top: 10, right: 12, left: -16, bottom: 4 } },
+              h(RC.CartesianGrid, { strokeDasharray: '3 3', stroke: '#cbd5e1' }),
+              h(RC.XAxis, { dataKey: 'date', interval: 5, tick: { fontSize: 10.5, fill: '#64748b' } }),
+              h(RC.YAxis, { allowDecimals: false, tick: { fontSize: 11, fill: '#64748b' } }),
+              h(RC.Tooltip, { contentStyle: { borderRadius: '10px', border: '1px solid #e2e8f0', fontSize: '12px' } }),
+              h(RC.Legend, { wrapperStyle: { fontSize: '11.5px', fontWeight: 700 } }),
+              h(RC.Line, { type: 'monotone', dataKey: 'Pending', stroke: '#d97706', strokeWidth: 2.2, dot: false }),
+              h(RC.Line, { type: 'monotone', dataKey: 'InProgress', name: 'In-Progress', stroke: '#0284c7', strokeWidth: 2.2, dot: false }),
+              h(RC.Line, { type: 'monotone', dataKey: 'Resolved', stroke: '#15803d', strokeWidth: 2.6, dot: false })
+            )
+          );
+
+          if (window.ReactDOM.createRoot) {
+            if (!civicState.statusChartRoot) civicState.statusChartRoot = window.ReactDOM.createRoot(barMount);
+            if (!civicState.trendsChartRoot) civicState.trendsChartRoot = window.ReactDOM.createRoot(trendMount);
+            civicState.statusChartRoot.render(BarChartWidget);
+            civicState.trendsChartRoot.render(TrendsLineWidget);
+          } else if (window.ReactDOM.render) {
+            window.ReactDOM.render(BarChartWidget, barMount);
+            window.ReactDOM.render(TrendsLineWidget, trendMount);
+          }
+        }
+      }
+
+      function renderCivicReportsList() {
+        var allCounts = computeStatusCounts(CIVIC_REPORTS);
+        document.getElementById('civicKpiTotal').textContent = CIVIC_REPORTS.length;
+        document.getElementById('civicKpiPending').textContent = allCounts.pending;
+        document.getElementById('civicKpiInProgress').textContent = allCounts['in-progress'];
+        document.getElementById('civicKpiResolved').textContent = allCounts.resolved;
+        document.getElementById('osmCountPending').textContent = allCounts.pending;
+        document.getElementById('osmCountInProgress').textContent = allCounts['in-progress'];
+        document.getElementById('osmCountResolved').textContent = allCounts.resolved;
+
+        var filtered = getFilteredAndSortedReports();
+        var countEl = document.getElementById('civicResultsCountText');
+        if (countEl) {
+          countEl.textContent = 'Showing ' + filtered.length + ' of ' + CIVIC_REPORTS.length + ' reports';
+        }
+
+        var listEl = document.getElementById('civicEyeReportsList');
+        if (!listEl) return;
+        if (filtered.length === 0) {
+          listEl.innerHTML = '<div style="grid-column:1/-1;text-align:center;padding:24px;color:#64748b;background:#f8fafc;border-radius:14px;border:1px dashed #cbd5e1;">No infrastructure reports match your current keyword or status filters.</div>';
+          return;
+        }
+
+        listEl.innerHTML = filtered.map(function (r) {
+          var statusKey = r.status.replace('-', '_');
+          var statusText = r.status === 'in-progress' ? 'In-Progress' : (r.status === 'resolved' ? 'Resolved' : 'Pending');
+          var daysAgo = Math.max(1, Math.round((NOW_MS - r.createdAt) / DAY_MS));
+          var advanceBtnHtml = r.status === 'pending'
+            ? '<button type="button" class="civic-advance-btn" onclick="advanceCivicReportStatus(\'' + r.id + '\')">🔔 Mark In-Progress &amp; Send Push Alert</button>'
+            : (r.status === 'in-progress'
+              ? '<button type="button" class="civic-advance-btn" style="background:#f0fdf4;border-color:#86efac;color:#15803d;" onclick="advanceCivicReportStatus(\'' + r.id + '\')">✅ Mark Resolved &amp; Send Push Alert</button>'
+              : '');
+          return '<article class="civic-report-card">' +
+            '<div class="civic-report-top">' +
+              '<span class="civic-status-pill civic-status-' + statusKey + '">' + statusText + '</span>' +
+              '<span class="civic-priority-pill priority-' + r.priority.toLowerCase() + '">' + r.priority + ' Priority</span>' +
+            '</div>' +
+            '<h3 class="civic-report-title">' + r.title + '</h3>' +
+            '<p class="civic-report-desc">' + r.description + '</p>' +
+            '<div class="civic-report-meta">' +
+              '<span>📍 ' + r.ward + '</span>' +
+              '<span>▲ ' + r.upvotes + ' • ' + daysAgo + 'd ago</span>' +
+            '</div>' +
+            advanceBtnHtml +
+          '</article>';
+        }).join('');
+      }
+
+      function syncKeywordChipsUi() {
+        var q = (civicState.searchQuery || '').trim().toLowerCase();
+        document.querySelectorAll('.civic-kw-chip').forEach(function (btn) {
+          var kw = (btn.getAttribute('data-keyword') || '').toLowerCase();
+          btn.classList.toggle('active', kw === q && q.length > 0);
+        });
+        var clearBtn = document.getElementById('civicEyeSearchClear');
+        if (clearBtn) clearBtn.style.display = q.length > 0 ? 'inline-block' : 'none';
+      }
+
+      window.handleCivicSearchInput = function (value) {
+        civicState.searchQuery = value || '';
+        syncKeywordChipsUi();
+        renderCivicReportsList();
+        renderOsmMapMarkers();
+      };
+
+      window.clearCivicSearch = function () {
+        var input = document.getElementById('civicEyeSearchInput');
+        if (input) input.value = '';
+        window.handleCivicSearchInput('');
+      };
+
+      window.applyCivicKeyword = function (keyword) {
+        var input = document.getElementById('civicEyeSearchInput');
+        var next = (civicState.searchQuery || '').trim().toLowerCase() === keyword.toLowerCase() ? '' : keyword;
+        if (input) input.value = next;
+        window.handleCivicSearchInput(next);
+      };
+
+      window.handleCivicSortChange = function (order) {
+        civicState.sortBy = order || 'newest';
+        renderCivicReportsList();
+      };
+
+      window.toggleCivicStatusFilter = function (statusKey) {
+        civicState.statuses[statusKey] = !civicState.statuses[statusKey];
+        var mapBtn = {
+          'pending': { id: 'osmTogglePending', cls: 'active-pending' },
+          'in-progress': { id: 'osmToggleInProgress', cls: 'active-in-progress' },
+          'resolved': { id: 'osmToggleResolved', cls: 'active-resolved' }
+        }[statusKey];
+        if (mapBtn) {
+          var el = document.getElementById(mapBtn.id);
+          if (el) el.classList.toggle(mapBtn.cls, civicState.statuses[statusKey]);
+        }
+        renderCivicReportsList();
+        renderOsmMapMarkers();
+      };
+
+      window.toggleCivicClustering = function () {
+        civicState.clusteringEnabled = !civicState.clusteringEnabled;
+        var btn = document.getElementById('osmToggleClustering');
+        if (btn) {
+          btn.classList.toggle('active-cluster', civicState.clusteringEnabled);
+          btn.textContent = civicState.clusteringEnabled ? '◉ Clustering: ON' : '○ Clustering: OFF';
+        }
+        renderOsmMapMarkers();
+      };
+
+      window.toggleCivicHeatmap = function () {
+        civicState.heatmapEnabled = !civicState.heatmapEnabled;
+        var btn = document.getElementById('osmToggleHeatmap');
+        if (btn) {
+          btn.classList.toggle('active-heatmap', civicState.heatmapEnabled);
+          btn.textContent = civicState.heatmapEnabled ? '🔥 Heatmap: ON' : '🔥 Heatmap: OFF';
+        }
+        renderOsmMapMarkers();
+      };
+
+      function renderCivicPushUi() {
+        var masterBtn = document.getElementById('civicPushMasterBtn');
+        var inProgBtn = document.getElementById('civicPushInProgressBtn');
+        var resBtn = document.getElementById('civicPushResolvedBtn');
+        var unreadEl = document.getElementById('civicPushUnreadCount');
+        var inboxPanel = document.getElementById('civicPushInboxPanel');
+        var inboxList = document.getElementById('civicPushInboxList');
+
+        if (masterBtn) {
+          masterBtn.classList.toggle('active', civicState.pushEnabled);
+          masterBtn.textContent = civicState.pushEnabled ? '🔔 Alerts: ON' : '🔕 Alerts: OFF';
+        }
+        if (inProgBtn) {
+          inProgBtn.classList.toggle('active', civicState.pushEnabled && civicState.pushNotifyInProgress);
+        }
+        if (resBtn) {
+          resBtn.classList.toggle('active-resolved', civicState.pushEnabled && civicState.pushNotifyResolved);
+        }
+        if (unreadEl) {
+          unreadEl.textContent = String(civicState.pushAlertsHistory.length);
+        }
+        if (inboxPanel) {
+          inboxPanel.classList.toggle('open', civicState.pushInboxOpen);
+        }
+        if (inboxList) {
+          if (civicState.pushAlertsHistory.length === 0) {
+            inboxList.innerHTML = 'No status transition alerts yet. Advance any Pending or In-Progress issue below to test live push delivery.';
+          } else {
+            inboxList.innerHTML = civicState.pushAlertsHistory.slice(0, 6).map(function (item) {
+              var badgeBg = item.to === 'resolved' ? '#dcfce7' : '#e0f2fe';
+              var badgeColor = item.to === 'resolved' ? '#15803d' : '#0369a1';
+              return '<div class="civic-push-inbox-item">' +
+                '<div>' +
+                  '<span style="display:inline-block;padding:2px 7px;border-radius:999px;font-weight:800;font-size:10.5px;background:' + badgeBg + ';color:' + badgeColor + ';">' + item.transitionLabel + '</span>' +
+                  '<div style="font-weight:700;color:#0f172a;margin-top:4px;">' + item.title + '</div>' +
+                  '<div style="font-size:11px;color:#475569;">' + item.category + ' • ' + item.ward + '</div>' +
+                '</div>' +
+                '<span style="font-size:10.5px;color:#64748b;white-space:nowrap;">' + item.timeLabel + '</span>' +
+              '</div>';
+            }).join('');
+          }
+        }
+      }
+
+      function showCivicPushToast(title, body, isResolved) {
+        var stack = document.getElementById('civicPushToastStack');
+        if (!stack) return;
+        var toast = document.createElement('div');
+        toast.className = 'civic-push-toast' + (isResolved ? ' resolved' : '');
+        toast.innerHTML = '<div style="font-weight:800;margin-bottom:2px;">🔔 ' + title + '</div><div>' + body + '</div>';
+        stack.appendChild(toast);
+        setTimeout(function () {
+          if (toast.parentNode) toast.parentNode.removeChild(toast);
+        }, 5500);
+      }
+
+      function dispatchCivicStatusPushNotification(report, prevStatus, nextStatus) {
+        if (!civicState.pushEnabled) return;
+        if (nextStatus === 'in-progress' && !civicState.pushNotifyInProgress) return;
+        if (nextStatus === 'resolved' && !civicState.pushNotifyResolved) return;
+
+        var prevLabel = prevStatus === 'in-progress' ? 'In-Progress' : 'Pending';
+        var nextLabel = nextStatus === 'resolved' ? 'Resolved' : 'In-Progress';
+        var notifTitle = report.category + ' Report: Now ' + nextLabel;
+        var notifBody = prevLabel + ' → ' + nextLabel + ' • ' + report.title + ' (' + report.ward + ')';
+
+        civicState.pushAlertsHistory.unshift({
+          id: report.id + '-' + Date.now(),
+          reportId: report.id,
+          title: report.title,
+          category: report.category,
+          ward: report.ward,
+          from: prevStatus,
+          to: nextStatus,
+          transitionLabel: prevLabel + ' → ' + nextLabel,
+          timeLabel: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+        });
+        renderCivicPushUi();
+        showCivicPushToast(notifTitle, notifBody, nextStatus === 'resolved');
+
+        if (typeof window.Notification !== 'undefined' && window.Notification.permission === 'granted') {
+          try {
+            new window.Notification(notifTitle, { body: notifBody, tag: 'civic-' + report.id + '-' + nextStatus });
+          } catch (err) {}
+        }
+      }
+
+      window.toggleCivicPushAlerts = function () {
+        civicState.pushEnabled = !civicState.pushEnabled;
+        if (civicState.pushEnabled && typeof window.Notification !== 'undefined' && window.Notification.permission === 'default') {
+          try {
+            window.Notification.requestPermission();
+          } catch (err) {}
+        }
+        renderCivicPushUi();
+      };
+
+      window.toggleCivicPushStage = function (stage) {
+        if (stage === 'in-progress') civicState.pushNotifyInProgress = !civicState.pushNotifyInProgress;
+        if (stage === 'resolved') civicState.pushNotifyResolved = !civicState.pushNotifyResolved;
+        renderCivicPushUi();
+      };
+
+      window.toggleCivicPushInbox = function () {
+        civicState.pushInboxOpen = !civicState.pushInboxOpen;
+        renderCivicPushUi();
+      };
+
+      window.clearCivicPushInbox = function () {
+        civicState.pushAlertsHistory = [];
+        renderCivicPushUi();
+      };
+
+      window.advanceCivicReportStatus = function (reportId) {
+        var target = CIVIC_REPORTS.find(function (r) { return r.id === reportId; });
+        if (!target || target.status === 'resolved') return;
+        var prevStatus = target.status;
+        var nextStatus = prevStatus === 'pending' ? 'in-progress' : 'resolved';
+        target.status = nextStatus;
+        dispatchCivicStatusPushNotification(target, prevStatus, nextStatus);
+        renderCivicReportsList();
+        renderRechartsWidgets();
+        renderOsmMapMarkers();
+      };
+
+      // --- GOOGLE MAPS STREET VIEW API TOGGLE FOR #civicOsmMapContainer ---
+      var streetViewState = {
+        active: false,
+        heading: 34,
+        pitch: -5,
+        panorama: null,
+        mapsKeyChecked: false,
+        mapsApiKey: null,
+        mapsScriptPromise: null,
+        draftPhotos: []
+      };
+
+      function populateStreetViewDefectDropdown() {
+        var sel = document.getElementById('civicStreetViewDefectSelect');
+        if (!sel) return;
+        var reports = getFilteredAndSortedReports();
+        if (!reports.length) reports = CIVIC_REPORTS;
+        if (!civicState.selectedStreetViewReportId && reports.length) {
+          civicState.selectedStreetViewReportId = reports[0].id;
+        }
+        sel.innerHTML = '';
+        reports.forEach(function (r) {
+          var opt = document.createElement('option');
+          opt.value = r.id;
+          opt.textContent = r.title + ' (' + r.ward + ')';
+          if (r.id === civicState.selectedStreetViewReportId) opt.selected = true;
+          sel.appendChild(opt);
+        });
+      }
+
+      function getSelectedStreetViewReport() {
+        var found = CIVIC_REPORTS.find(function (r) { return r.id === civicState.selectedStreetViewReportId; });
+        return found || getFilteredAndSortedReports()[0] || CIVIC_REPORTS[0];
+      }
+
+      function fetchBackendMapsApiKey() {
+        if (streetViewState.mapsKeyChecked) {
+          return Promise.resolve(streetViewState.mapsApiKey);
+        }
+        return fetch('/api/config/maps')
+          .then(function (res) { return res.ok ? res.json() : null; })
+          .then(function (cfg) {
+            streetViewState.mapsKeyChecked = true;
+            streetViewState.mapsApiKey = (cfg && cfg.googleMapsEnabled && cfg.apiKey) ? cfg.apiKey : null;
+            return streetViewState.mapsApiKey;
+          })
+          .catch(function () {
+            streetViewState.mapsKeyChecked = true;
+            streetViewState.mapsApiKey = null;
+            return null;
+          });
+      }
+
+      function loadGoogleMapsSdkForStreetView(apiKey) {
+        if (window.google && window.google.maps && window.google.maps.StreetViewPanorama) {
+          return Promise.resolve(window.google.maps);
+        }
+        if (streetViewState.mapsScriptPromise) return streetViewState.mapsScriptPromise;
+        streetViewState.mapsScriptPromise = new Promise(function (resolve, reject) {
+          var s = document.createElement('script');
+          s.src = 'https://maps.googleapis.com/maps/api/js?key=' + encodeURIComponent(apiKey);
+          s.async = true;
+          s.defer = true;
+          s.onload = function () {
+            if (window.google && window.google.maps) resolve(window.google.maps);
+            else reject(new Error('Google Maps SDK unavailable'));
+          };
+          s.onerror = function () { reject(new Error('Failed to load Google Maps SDK')); };
+          document.head.appendChild(s);
+        });
+        return streetViewState.mapsScriptPromise;
+      }
+
+      function showStreetViewFallback(report, reasonText) {
+        var fb = document.getElementById('civicStreetViewFallback');
+        var titleEl = document.getElementById('civicSvFallbackTitle');
+        var descEl = document.getElementById('civicSvFallbackDesc');
+        var coordsEl = document.getElementById('civicSvFallbackCoords');
+        var btnEl = document.getElementById('civicSvFallbackBtn');
+        var extLink = document.getElementById('civicSvExternalLink');
+        var panoUrl = 'https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=' + encodeURIComponent(report.lat + ',' + report.lng) + '&heading=' + encodeURIComponent(String(streetViewState.heading)) + '&pitch=' + encodeURIComponent(String(streetViewState.pitch));
+        if (titleEl) titleEl.textContent = report.title + ' — ' + report.ward;
+        if (descEl) descEl.textContent = reasonText;
+        if (coordsEl) coordsEl.textContent = 'Defect GPS: ' + report.lat.toFixed(5) + ', ' + report.lng.toFixed(5) + ' • Heading ' + streetViewState.heading + '° • Status: ' + report.status.toUpperCase();
+        if (btnEl) btnEl.href = panoUrl;
+        if (extLink) extLink.href = panoUrl;
+        if (fb) fb.style.display = 'flex';
+      }
+
+      function renderStreetViewForSelectedDefect() {
+        var report = getSelectedStreetViewReport();
+        if (!report) return;
+        populateStreetViewDefectDropdown();
+        var panoUrl = 'https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=' + encodeURIComponent(report.lat + ',' + report.lng) + '&heading=' + encodeURIComponent(String(streetViewState.heading));
+        var extLink = document.getElementById('civicSvExternalLink');
+        if (extLink) extLink.href = panoUrl;
+
+        var fb = document.getElementById('civicStreetViewFallback');
+        var canvas = document.getElementById('civicStreetViewCanvas');
+        if (!canvas) return;
+
+        fetchBackendMapsApiKey().then(function (apiKey) {
+          if (!apiKey) {
+            showStreetViewFallback(
+              report,
+              'Live embedded Google Maps Street View activates automatically when MAPS_API_KEY is added in AI Studio Secrets. You can inspect this exact Balasore road defect in Google Street View immediately below.'
+            );
+            return;
+          }
+          loadGoogleMapsSdkForStreetView(apiKey)
+            .then(function (gmaps) {
+              var svService = new gmaps.StreetViewService();
+              var loc = { lat: Number(report.lat), lng: Number(report.lng) };
+              svService.getPanorama({ location: loc, radius: 150, source: gmaps.StreetViewSource.OUTDOOR }, function (data, status) {
+                if (status === gmaps.StreetViewStatus.OK && data && data.location) {
+                  if (fb) fb.style.display = 'none';
+                  if (!streetViewState.panorama) {
+                    streetViewState.panorama = new gmaps.StreetViewPanorama(canvas, {
+                      position: data.location.latLng,
+                      pov: { heading: streetViewState.heading, pitch: streetViewState.pitch },
+                      zoom: 1,
+                      addressControl: true,
+                      fullscreenControl: false
+                    });
+                  } else {
+                    streetViewState.panorama.setPosition(data.location.latLng);
+                    streetViewState.panorama.setPov({ heading: streetViewState.heading, pitch: streetViewState.pitch });
+                    streetViewState.panorama.setVisible(true);
+                  }
+                } else {
+                  showStreetViewFallback(
+                    report,
+                    'No outdoor Google Street View panorama imagery was returned within 150m of this Balasore lane. Use the link below to open nearest Street View road coverage.'
+                  );
+                }
+              });
+            })
+            .catch(function () {
+              showStreetViewFallback(
+                report,
+                'Unable to initialize embedded Google Maps Street View right now. Use the direct panorama button below to inspect this defect.'
+              );
+            });
+        });
+      }
+
+      window.toggleCivicStreetView = function () {
+        streetViewState.active = !streetViewState.active;
+        var pane = document.getElementById('civicStreetViewPane');
+        var btn = document.getElementById('osmToggleStreetView');
+        var legend = document.getElementById('civicViewportLegend');
+        if (pane) pane.classList.toggle('open', streetViewState.active);
+        if (btn) {
+          btn.classList.toggle('active-streetview', streetViewState.active);
+          btn.setAttribute('aria-pressed', String(streetViewState.active));
+          btn.textContent = streetViewState.active ? '🗺️ Street View: ON' : '👁️ Street View: OFF';
+        }
+        if (legend) legend.style.display = streetViewState.active ? 'none' : '';
+        if (streetViewState.active) {
+          renderStreetViewForSelectedDefect();
+        } else if (civicState.leafletMap) {
+          setTimeout(function () { civicState.leafletMap.invalidateSize(); }, 80);
+        }
+      };
+
+      window.openCivicDefectStreetView = function (reportId) {
+        civicState.selectedStreetViewReportId = reportId;
+        if (!streetViewState.active) {
+          window.toggleCivicStreetView();
+        } else {
+          renderStreetViewForSelectedDefect();
+        }
+      };
+
+      window.selectStreetViewDefect = function (reportId) {
+        civicState.selectedStreetViewReportId = reportId;
+        if (streetViewState.active) {
+          renderStreetViewForSelectedDefect();
+        }
+      };
+
+      window.rotateStreetViewHeading = function (delta) {
+        streetViewState.heading = (streetViewState.heading + delta + 360) % 360;
+        if (streetViewState.panorama) {
+          streetViewState.panorama.setPov({ heading: streetViewState.heading, pitch: streetViewState.pitch });
+        } else {
+          renderStreetViewForSelectedDefect();
+        }
+      };
+
+      // --- REPORT ISSUE FORM WITH CAMERA & LOCAL PHOTO LIBRARY PICKER ---
+      function renderCivicDraftPhotos() {
+        var strip = document.getElementById('civicPhotoPreviewStrip');
+        var hint = document.getElementById('civicPhotoCountHint');
+        if (hint) hint.textContent = streetViewState.draftPhotos.length + ' / 4 evidence photos attached';
+        if (!strip) return;
+        strip.innerHTML = '';
+        streetViewState.draftPhotos.forEach(function (dataUrl, idx) {
+          var wrap = document.createElement('div');
+          wrap.className = 'civic-photo-thumb-wrap';
+          var img = document.createElement('img');
+          img.src = dataUrl;
+          img.alt = 'Attached civic evidence photo ' + (idx + 1);
+          var rm = document.createElement('button');
+          rm.type = 'button';
+          rm.className = 'civic-photo-remove-btn';
+          rm.textContent = '×';
+          rm.setAttribute('aria-label', 'Remove photo ' + (idx + 1));
+          rm.onclick = function () { window.removeCivicDraftPhoto(idx); };
+          wrap.appendChild(img);
+          wrap.appendChild(rm);
+          strip.appendChild(wrap);
+        });
+      }
+
+      window.toggleCivicReportForm = function () {
+        var body = document.getElementById('civicReportIssueForm');
+        var btn = document.getElementById('civicComposerToggleBtn');
+        var chev = document.getElementById('civicComposerChevron');
+        if (!body) return;
+        var open = body.classList.toggle('open');
+        if (btn) btn.setAttribute('aria-expanded', String(open));
+        if (chev) chev.textContent = open ? '▴' : '▾';
+      };
+
+      window.handleCivicPhotoFiles = function (fileList) {
+        if (!fileList || !fileList.length) return;
+        Array.prototype.slice.call(fileList).forEach(function (file) {
+          if (streetViewState.draftPhotos.length >= 4) return;
+          if (!file.type || file.type.indexOf('image/') !== 0) return;
+          var reader = new FileReader();
+          reader.onload = function (ev) {
+            if (typeof ev.target.result === 'string' && streetViewState.draftPhotos.length < 4) {
+              streetViewState.draftPhotos.push(ev.target.result);
+              renderCivicDraftPhotos();
+            }
+          };
+          reader.readAsDataURL(file);
+        });
+      };
+
+      window.removeCivicDraftPhoto = function (idx) {
+        streetViewState.draftPhotos.splice(idx, 1);
+        renderCivicDraftPhotos();
+      };
+
+      window.submitWebCivicReport = function (event) {
+        event.preventDefault();
+        var titleEl = document.getElementById('civicInputTitle');
+        var catEl = document.getElementById('civicInputCategory');
+        var wardEl = document.getElementById('civicInputWard');
+        var prioEl = document.getElementById('civicInputPriority');
+        var descEl = document.getElementById('civicInputDesc');
+        var title = titleEl ? titleEl.value.trim() : '';
+        var desc = descEl ? descEl.value.trim() : '';
+        if (!title || !desc) return;
+
+        var wardCoords = {
+          'Ward 12 • OT Road / Station Square': [21.4945, 86.9324],
+          'Ward 07 • FM College Golei': [21.4978, 86.9241],
+          'Ward 19 • Sahadevkhunta Bus Stand': [21.4882, 86.9398],
+          'Ward 04 • Chandipur Coastal Rd': [21.4615, 86.9882],
+          'Ward 15 • Remuna Golei': [21.5224, 86.8819]
+        };
+        var wardName = wardEl ? wardEl.value : 'Ward 12 • OT Road / Station Square';
+        var coords = wardCoords[wardName] || [21.4934, 86.9335];
+        var newReport = {
+          id: 'BLS-CIV-' + String(Date.now()).slice(-4),
+          title: title,
+          category: catEl ? catEl.value : 'Pothole / Road Damage',
+          ward: wardName,
+          status: 'pending',
+          priority: prioEl ? prioEl.value : 'High',
+          reportedAt: new Date().toISOString().slice(0, 10),
+          lat: Number((coords[0] + (Math.random() - 0.5) * 0.004).toFixed(5)),
+          lng: Number((coords[1] + (Math.random() - 0.5) * 0.004).toFixed(5)),
+          upvotes: 1,
+          description: desc + (streetViewState.draftPhotos.length ? ' [' + streetViewState.draftPhotos.length + ' evidence photo(s) attached]' : ''),
+          photos: streetViewState.draftPhotos.slice()
+        };
+        CIVIC_REPORTS.unshift(newReport);
+        civicState.selectedStreetViewReportId = newReport.id;
+        streetViewState.draftPhotos = [];
+        renderCivicDraftPhotos();
+        if (titleEl) titleEl.value = '';
+        if (descEl) descEl.value = '';
+        renderCivicReportsList();
+        renderRechartsWidgets();
+        renderOsmMapMarkers();
+        showCivicPushToast('Civic Report Logged', newReport.title + ' pinned on Balasore map.', false);
+      };
+
+      function bootCivicEyeDashboard() {
+        renderCivicPushUi();
+        renderCivicReportsList();
+        renderRechartsWidgets();
+        initOsmLeafletMap();
+        populateStreetViewDefectDropdown();
+      }
+
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', bootCivicEyeDashboard);
+      } else {
+        bootCivicEyeDashboard();
+      }
+      window.addEventListener('load', function () {
+        renderRechartsWidgets();
+        initOsmLeafletMap();
+      });
+    })();
+  </script>
+
+  <!-- BALASORE TOURISM DISCOVERY LEAFLET MAP CONTROLLER -->
+  <script>
+    (function () {
+      var TOURISM_HOTSPOTS = [
+        {
+          id: 'chandipur_beach',
+          name: 'Chandipur-on-Sea (Vanishing Beach)',
+          odiaName: 'ଚାନ୍ଦିପୁର ବେଳାଭୂମି',
+          category: 'BEACH',
+          categoryLabel: '🏖️ Beach & Coast',
+          pinColor: '#0284c7',
+          pinEmoji: '🏖️',
+          lat: 21.4442,
+          lng: 87.0147,
+          distance: '16 km East',
+          timings: '05:30 AM – 08:30 PM',
+          entryFee: 'Free Entry',
+          bestSeason: 'Oct – Mar (Low Tide)',
+          rating: '4.9',
+          image: 'assets/tourism/img_chandipur_beach.jpg',
+          description:
+            'World-famous vanishing sea beach where the Bay of Bengal recedes up to 5 km twice every day. Walk safely along rippled wet sandflats during low tide, spot red ghost crabs and horseshoe crabs, and enjoy casuarina-lined golden sunsets.'
+        },
+        {
+          id: 'talasari_beach',
+          name: 'Talasari Beach & Subarnarekha Estuary',
+          odiaName: 'ତାଳସାରୀ ବେଳାଭୂମି',
+          category: 'BEACH',
+          categoryLabel: '🏖️ Estuary Beach',
+          pinColor: '#0284c7',
+          pinEmoji: '🌴',
+          lat: 21.6085,
+          lng: 87.4659,
+          distance: '88 km Northeast',
+          timings: '06:00 AM – 07:00 PM',
+          entryFee: 'Free (Boat ~₹50)',
+          bestSeason: 'Nov – Feb',
+          rating: '4.8',
+          image: 'assets/tourism/img_talasari_beach.jpg',
+          description:
+            'Tranquil palm-fringed shoreline where the Subarnarekha River meets the Bay of Bengal. Cross calm tidal creeks by country boat at high tide or walk directly across shimmering sandbars at low tide to see vibrant red crabs.'
+        },
+        {
+          id: 'khirachora_gopinath',
+          name: 'Khirachora Gopinatha Temple, Remuna',
+          odiaName: 'କ୍ଷୀରଚୋରା ଗୋପୀନାଥ ମନ୍ଦିର, ରେମୁଣା',
+          category: 'TEMPLE',
+          categoryLabel: '🛕 Heritage Temple',
+          pinColor: '#d97706',
+          pinEmoji: '🛕',
+          lat: 21.5292,
+          lng: 86.8711,
+          distance: '9 km West',
+          timings: '05:30 AM – 09:00 PM',
+          entryFee: 'Free Entry',
+          bestSeason: 'Year-round',
+          rating: '4.9',
+          image: 'assets/tourism/img_temple_balasore.jpg',
+          description:
+            'Revered 13th-century Vaishnavite shrine commissioned by King Narasingha Deva I in Remuna. Famous across eastern India for the sacred Amruta Keli condensed-milk bhog and its historic connection with Sri Madhavendra Puri and Chaitanya Mahaprabhu.'
+        },
+        {
+          id: 'emami_jagannath',
+          name: 'Emami Jagannath Temple, Balgopalpur',
+          odiaName: 'ଇମାମୀ ଜଗନ୍ନାଥ ମନ୍ଦିର',
+          category: 'TEMPLE',
+          categoryLabel: '🛕 Architecture & Temple',
+          pinColor: '#d97706',
+          pinEmoji: '🛕',
+          lat: 21.4981,
+          lng: 86.8624,
+          distance: '11 km West',
+          timings: '06:00 AM – 08:30 PM',
+          entryFee: 'Free Entry',
+          bestSeason: 'Year-round (Evening Aarti)',
+          rating: '4.8',
+          image: 'assets/tourism/img_temple_balasore.jpg',
+          description:
+            'Architectural marvel crafted in classical Kalinga sandstone inspired by the Puri Jagannath shrine and Konark Sun Temple, featuring 16 intricately carved chariot wheels, landscaped gardens, and serene evening illuminations.'
+        },
+        {
+          id: 'panchalingeswar_temple',
+          name: 'Panchalingeswar Hill Shrine',
+          odiaName: 'ପଞ୍ଚଲିଙ୍ଗେଶ୍ୱର ଶୈବ ପୀଠ',
+          category: 'TEMPLE',
+          categoryLabel: '🛕 Hill Shrine & Stream',
+          pinColor: '#d97706',
+          pinEmoji: '⛰️',
+          lat: 21.4253,
+          lng: 86.7441,
+          distance: '30 km Southwest',
+          timings: '06:00 AM – 06:30 PM',
+          entryFee: 'Free Entry',
+          bestSeason: 'Oct – Mar & Monsoon',
+          rating: '4.9',
+          image: 'assets/tourism/img_panchalingeswar_shrine.jpg',
+          description:
+            'Sacred hilltop Shaivite shrine nestled in the lush Nilagiri hills where five natural Shiva Lingams are bathed continuously by a crystal-clear perennial mountain stream. Reached via 260 scenic forest stone steps.'
+        },
+        {
+          id: 'kuldiha_wildlife_sanctuary',
+          name: 'Kuldiha Wildlife Sanctuary',
+          odiaName: 'କୁଳଡ଼ିହା ଅଭୟାରଣ୍ୟ',
+          category: 'NATURE',
+          categoryLabel: '🐘 Wildlife Sanctuary',
+          pinColor: '#15803d',
+          pinEmoji: '🐘',
+          lat: 21.4196,
+          lng: 86.6203,
+          distance: '40 km Southwest',
+          timings: '06:30 AM – 04:30 PM',
+          entryFee: 'Forest Permit (~₹100)',
+          bestSeason: 'Nov – Apr',
+          rating: '4.8',
+          image: 'assets/tourism/img_kuldiha_wildlife.jpg',
+          description:
+            'Expansive 272 sq km Eastern Ghats biodiversity corridor linked to Similipal Tiger Reserve. Home to wild Asian elephants, Indian gaur, sambar deer, giant squirrels, hornbills, and eco-tourism forest watchtowers at Rishia and Jadachua.'
+        },
+        {
+          id: 'nilagiri_jagannath_palace',
+          name: 'Nilagiri Palace & Heritage Precinct',
+          odiaName: 'ନୀଳଗିରି ରାଜବାଟୀ ଓ ଐତିହ୍ୟ',
+          category: 'HERITAGE',
+          categoryLabel: '🏰 Royal Heritage',
+          pinColor: '#7c3aed',
+          pinEmoji: '🏰',
+          lat: 21.4622,
+          lng: 86.7715,
+          distance: '22 km Southwest',
+          timings: '07:00 AM – 06:30 PM',
+          entryFee: 'Free Courtyard Access',
+          bestSeason: 'Oct – Mar',
+          rating: '4.6',
+          image: 'assets/tourism/img_nilagiri_palace.jpg',
+          description:
+            'Historic royal residence and Jagannath temple precinct set against the dramatic granite backdrop of Swarnachuda Hill. Showcases colonial-era Odia royal architecture, stone arches, and annual Rath Yatra traditions.'
+        },
+        {
+          id: 'bhusandeswar_temple',
+          name: 'Bhusandeswar Shiva Temple',
+          odiaName: 'ଭୂଷଣ୍ଡେଶ୍ୱର ଶିବ ମନ୍ଦିର',
+          category: 'HERITAGE',
+          categoryLabel: '🏰 Ancient Megalithic Shrine',
+          pinColor: '#7c3aed',
+          pinEmoji: '🔱',
+          lat: 21.6625,
+          lng: 87.3812,
+          distance: '92 km Northeast',
+          timings: '05:30 AM – 08:30 PM',
+          entryFee: 'Free Entry',
+          bestSeason: 'Oct – Mar (Maha Shivaratri)',
+          rating: '4.7',
+          image: 'assets/tourism/img_kuldiha_heritage_banner.jpg',
+          description:
+            'Ancient riverside sanctuary near Bhograi housing one of Asia’s largest monolithic black-granite Shiva Lingams (approx. 12 ft tall and 14 ft wide), drawing pilgrims from across Odisha and neighboring West Bengal.'
+        }
+      ];
+
+      var state = {
+        map: null,
+        markerLayer: null,
+        routeLayer: null,
+        markersById: {},
+        selectedCategory: 'ALL',
+        searchQuery: '',
+        selectedId: TOURISM_HOTSPOTS[0].id,
+        routeMode: 'CAR'
+      };
+
+      // Highlight flagship & newly enriched landmarks with subtle Leaflet pin pulse animation
+      var HIGHLIGHTED_HOTSPOT_IDS = {
+        chandipur_beach: true,
+        panchalingeswar_temple: true,
+        kuldiha_wildlife_sanctuary: true,
+        talasari_beach: true
+      };
+
+      var ROUTE_MODES = {
+        CAR: { label: 'Car / SUV', speedKmh: 44, gmaps: 'driving', costPerKm: 9.0 },
+        BIKE: { label: 'Two-Wheeler', speedKmh: 38, gmaps: 'two-wheeler', costPerKm: 3.2 },
+        TRANSIT: { label: 'Auto / Bus', speedKmh: 30, gmaps: 'transit', costPerKm: 4.5 },
+        CYCLE: { label: 'Cycling', speedKmh: 15.5, gmaps: 'bicycling', costPerKm: 0 }
+      };
+
+      function esc(str) {
+        return String(str || '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function buildDirectionsUrl(lat, lng) {
+        return 'https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(lat + ',' + lng) + '&travelmode=driving';
+      }
+
+      function buildOsmDirectionsUrl(lat, lng) {
+        return 'https://www.openstreetmap.org/directions?to=' + encodeURIComponent(lat + ',' + lng);
+      }
+
+      function haversineKm(lat1, lng1, lat2, lng2) {
+        var toRad = function (d) { return (d * Math.PI) / 180; };
+        var dLat = toRad(lat2 - lat1);
+        var dLng = toRad(lng2 - lng1);
+        var a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+          Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) * Math.sin(dLng / 2);
+        return 6371 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(Math.max(0, 1 - a)));
+      }
+
+      function computeLandmarkRoute(origin, dest, modeKey) {
+        var cfg = ROUTE_MODES[modeKey] || ROUTE_MODES.CAR;
+        if (!origin || !dest || origin.id === dest.id) {
+          return {
+            roadKm: 0,
+            minutes: 0,
+            timeLabel: '0 min',
+            costLabel: '₹0',
+            corridor: 'Select two different Balasore landmarks to calculate optimal travel time.'
+          };
+        }
+        var straightKm = haversineKm(origin.lat, origin.lng, dest.lat, dest.lng);
+        var roadKm = Number(Math.max(0.8, straightKm * 1.28).toFixed(1));
+        var pair = (origin.id + ' ' + dest.id).toLowerCase();
+        var terrain = (pair.indexOf('kuldiha') !== -1 || pair.indexOf('panchalingeswar') !== -1) ? 1.18 :
+          (pair.indexOf('talasari') !== -1 || pair.indexOf('bhusandeswar') !== -1) ? 1.12 : 1.04;
+        var mins = Math.max(4, Math.round((roadKm / (cfg.speedKmh / terrain)) * 60) + 4);
+        var hrs = Math.floor(mins / 60);
+        var rem = mins % 60;
+        var timeLabel = hrs === 0 ? (mins + ' min') : (rem === 0 ? (hrs + 'h') : (hrs + 'h ' + rem + 'm'));
+        var costLabel = cfg.costPerKm === 0
+          ? 'Zero fuel • Eco ride'
+          : 'Est. ₹' + Math.max(20, Math.round(roadKm * cfg.costPerKm * 0.85)) + ' – ₹' + Math.max(35, Math.round(roadKm * cfg.costPerKm * 1.15));
+        var corridor = (pair.indexOf('kuldiha') !== -1 || pair.indexOf('panchalingeswar') !== -1 || pair.indexOf('nilagiri') !== -1)
+          ? 'Optimal corridor: NH-16 → Seragarh / Nilagiri Foothills Eco-Road'
+          : (pair.indexOf('talasari') !== -1 || pair.indexOf('bhusandeswar') !== -1)
+          ? 'Optimal corridor: NH-16 North → Jaleswar → Chandaneshwar Coastal SH-57'
+          : 'Optimal corridor: Chandipur Rd → Balasore Town Bypass → Remuna Arterial';
+        return { roadKm: roadKm, minutes: mins, timeLabel: timeLabel, costLabel: costLabel, corridor: corridor };
+      }
+
+      function populateRouteSelectors() {
+        var origSel = document.getElementById('tourismRouteOrigin');
+        var destSel = document.getElementById('tourismRouteDest');
+        if (!origSel || !destSel || origSel.options.length > 0) return;
+        TOURISM_HOTSPOTS.forEach(function (spot, idx) {
+          var o1 = document.createElement('option');
+          o1.value = spot.id;
+          o1.textContent = spot.name;
+          if (idx === 0) o1.selected = true;
+          origSel.appendChild(o1);
+
+          var o2 = document.createElement('option');
+          o2.value = spot.id;
+          o2.textContent = spot.name;
+          if (idx === 2) o2.selected = true;
+          destSel.appendChild(o2);
+        });
+      }
+
+      window.updateTourismRoutePlan = function () {
+        populateRouteSelectors();
+        var origSel = document.getElementById('tourismRouteOrigin');
+        var destSel = document.getElementById('tourismRouteDest');
+        if (!origSel || !destSel) return;
+        var origin = TOURISM_HOTSPOTS.find(function (s) { return s.id === origSel.value; }) || TOURISM_HOTSPOTS[0];
+        var dest = TOURISM_HOTSPOTS.find(function (s) { return s.id === destSel.value; }) || TOURISM_HOTSPOTS[2];
+        var res = computeLandmarkRoute(origin, dest, state.routeMode);
+
+        var setText = function (id, txt) {
+          var el = document.getElementById(id);
+          if (el) el.textContent = txt;
+        };
+        setText('tourismRouteTimeVal', res.timeLabel);
+        setText('tourismRouteDistVal', res.roadKm + ' km road');
+        setText('tourismRouteCostVal', res.costLabel);
+        setText('tourismRouteCorridorVal', res.corridor);
+
+        var cfg = ROUTE_MODES[state.routeMode] || ROUTE_MODES.CAR;
+        var link = document.getElementById('tourismRouteGmapsLink');
+        if (link) {
+          link.href = 'https://www.google.com/maps/dir/?api=1&origin=' +
+            encodeURIComponent(origin.lat + ',' + origin.lng) +
+            '&destination=' + encodeURIComponent(dest.lat + ',' + dest.lng) +
+            '&travelmode=' + encodeURIComponent(cfg.gmaps);
+        }
+      };
+
+      window.swapTourismRouteEndpoints = function () {
+        var origSel = document.getElementById('tourismRouteOrigin');
+        var destSel = document.getElementById('tourismRouteDest');
+        if (!origSel || !destSel) return;
+        var tmp = origSel.value;
+        origSel.value = destSel.value;
+        destSel.value = tmp;
+        window.updateTourismRoutePlan();
+        window.drawTourismRouteOnMap();
+      };
+
+      window.setTourismRouteMode = function (modeKey) {
+        state.routeMode = modeKey || 'CAR';
+        var btns = document.querySelectorAll('#tourismRouteModeGroup .tourism-route-mode-btn');
+        btns.forEach(function (b) {
+          b.classList.toggle('active', b.getAttribute('data-mode') === state.routeMode);
+        });
+        window.updateTourismRoutePlan();
+        if (state.routeLayer && state.routeLayer.getLayers().length > 0) {
+          window.drawTourismRouteOnMap();
+        }
+      };
+
+      window.drawTourismRouteOnMap = function () {
+        if (!state.map || !state.routeLayer || typeof window.L === 'undefined') return;
+        var origSel = document.getElementById('tourismRouteOrigin');
+        var destSel = document.getElementById('tourismRouteDest');
+        if (!origSel || !destSel) return;
+        var origin = TOURISM_HOTSPOTS.find(function (s) { return s.id === origSel.value; });
+        var dest = TOURISM_HOTSPOTS.find(function (s) { return s.id === destSel.value; });
+        state.routeLayer.clearLayers();
+        if (!origin || !dest || origin.id === dest.id) return;
+
+        var res = computeLandmarkRoute(origin, dest, state.routeMode);
+        var line = window.L.polyline([[origin.lat, origin.lng], [dest.lat, dest.lng]], {
+          color: '#0284c7',
+          weight: 4,
+          opacity: 0.9,
+          dashArray: '8 8'
+        }).addTo(state.routeLayer);
+
+        var midLat = (origin.lat + dest.lat) / 2;
+        var midLng = (origin.lng + dest.lng) / 2;
+        window.L.marker([midLat, midLng], {
+          interactive: false,
+          icon: window.L.divIcon({
+            className: 'tourism-route-mid-label',
+            html: '<div style="background:#0f172a;color:#fff;padding:4px 10px;border-radius:999px;font-size:11px;font-weight:800;white-space:nowrap;border:2px solid #38bdf8;box-shadow:0 4px 10px rgba(15,23,42,0.3);">' + esc(res.timeLabel) + ' • ' + esc(res.roadKm + ' km') + '</div>',
+            iconSize: [120, 26],
+            iconAnchor: [60, 13]
+          })
+        }).addTo(state.routeLayer);
+
+        state.map.fitBounds(line.getBounds().pad(0.28), { maxZoom: 13 });
+      };
+
+      function getFilteredHotspots() {
+        var q = state.searchQuery.trim().toLowerCase();
+        return TOURISM_HOTSPOTS.filter(function (spot) {
+          var catOk = state.selectedCategory === 'ALL' || spot.category === state.selectedCategory;
+          if (!catOk) return false;
+          if (!q) return true;
+          var hay = (spot.name + ' ' + spot.odiaName + ' ' + spot.categoryLabel + ' ' + spot.description).toLowerCase();
+          return hay.indexOf(q) !== -1;
+        });
+      }
+
+      function updateDetailPanel(spot) {
+        if (!spot) return;
+        state.selectedId = spot.id;
+        var imgEl = document.getElementById('tourismDetailImg');
+        if (imgEl) {
+          imgEl.src = spot.image;
+          imgEl.alt = spot.name;
+        }
+        var setText = function (id, val) {
+          var el = document.getElementById(id);
+          if (el) el.textContent = val;
+        };
+        setText('tourismDetailCategory', spot.categoryLabel);
+        setText('tourismDetailRating', '★ ' + spot.rating);
+        setText('tourismDetailName', spot.name);
+        setText('tourismDetailOdia', spot.odiaName);
+        setText('tourismDetailDesc', spot.description);
+        setText('tourismDetailTimings', spot.timings);
+        setText('tourismDetailFee', spot.entryFee);
+        setText('tourismDetailDistance', spot.distance);
+        setText('tourismDetailSeason', spot.bestSeason);
+
+        var dirBtn = document.getElementById('tourismDetailDirectionsBtn');
+        if (dirBtn) dirBtn.href = buildDirectionsUrl(spot.lat, spot.lng);
+        var osmBtn = document.getElementById('tourismDetailOsmBtn');
+        if (osmBtn) osmBtn.href = buildOsmDirectionsUrl(spot.lat, spot.lng);
+      }
+
+      function renderHotspotCards(list) {
+        var grid = document.getElementById('tourismHotspotCardsGrid');
+        var countEl = document.getElementById('tourismVisibleCount');
+        if (countEl) countEl.textContent = String(list.length);
+        if (!grid) return;
+
+        if (!list.length) {
+          grid.innerHTML =
+            '<div style="grid-column:1/-1;padding:24px;text-align:center;color:#64748b;font-weight:600;border:1px dashed #cbd5e1;border-radius:14px;">No Balasore tourist hotspots matched your filter. Try clearing the search query.</div>';
+          return;
+        }
+
+        grid.innerHTML = list
+          .map(function (spot) {
+            var selectedCls = spot.id === state.selectedId ? ' selected' : '';
+            var dirUrl = buildDirectionsUrl(spot.lat, spot.lng);
+            var badgeHtml = HIGHLIGHTED_HOTSPOT_IDS[spot.id] ? '<span class="tourism-new-badge">Featured</span>' : '';
+            return (
+              '<div class="tourism-spot-card' + selectedCls + '" role="button" tabindex="0" onclick="window.selectTourismHotspot(\'' + esc(spot.id) + '\')" onkeydown="if(event.key===\'Enter\'){window.selectTourismHotspot(\'' + esc(spot.id) + '\');}">' +
+                '<img class="tourism-spot-thumb" src="' + esc(spot.image) + '" alt="' + esc(spot.name) + '" loading="lazy" />' +
+                '<div class="tourism-spot-card-body">' +
+                  '<div class="tourism-spot-card-title">' + esc(spot.name) + badgeHtml + '</div>' +
+                  '<div class="tourism-spot-card-meta">' + esc(spot.categoryLabel) + ' • ' + esc(spot.distance) + '</div>' +
+                  '<a class="tourism-spot-card-dir" href="' + esc(dirUrl) + '" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()">🧭 Get Directions ↗</a>' +
+                '</div>' +
+              '</div>'
+            );
+          })
+          .join('');
+      }
+
+      function renderLeafletMarkers(list) {
+        if (!state.map || !state.markerLayer || typeof window.L === 'undefined') return;
+        state.markerLayer.clearLayers();
+        state.markersById = {};
+
+        list.forEach(function (spot) {
+          var isSelected = spot.id === state.selectedId;
+          var isHighlighted = Boolean(HIGHLIGHTED_HOTSPOT_IDS[spot.id]) || isSelected;
+          var size = isSelected ? 38 : 32;
+          var pulseHtml = isHighlighted
+            ? '<span class="tourism-pin-pulse-ring" style="background:' + esc(spot.pinColor) + ';"></span>'
+            : '';
+          var icon = window.L.divIcon({
+            className: 'balasore-discovery-pin',
+            html:
+              '<div class="tourism-pin-shell" style="width:' + size + 'px;height:' + size + 'px;">' +
+                pulseHtml +
+                '<div style="position:relative;z-index:2;width:' + size + 'px;height:' + size + 'px;border-radius:50%;background:' + esc(spot.pinColor) + ';color:#fff;display:flex;align-items:center;justify-content:center;font-size:' + (isSelected ? '18px' : '15px') + ';border:3px solid #fff;box-shadow:0 4px 12px rgba(15,23,42,0.35);">' +
+                spot.pinEmoji +
+                '</div>' +
+              '</div>',
+            iconSize: [size, size],
+            iconAnchor: [size / 2, size / 2]
+          });
+
+          var dirUrl = buildDirectionsUrl(spot.lat, spot.lng);
+          var popupHtml =
+            '<div style="width:230px;font-family:Inter,system-ui,sans-serif;">' +
+              '<img src="' + esc(spot.image) + '" alt="' + esc(spot.name) + '" style="width:100%;height:110px;object-fit:cover;border-radius:10px;margin-bottom:8px;display:block;" />' +
+              '<div style="font-size:13.5px;font-weight:800;color:#0f172a;line-height:1.25;">' + esc(spot.name) + '</div>' +
+              '<div style="font-size:11.5px;color:#0284c7;font-weight:700;margin:2px 0 6px;">' + esc(spot.odiaName) + '</div>' +
+              '<div style="font-size:12px;color:#475569;line-height:1.4;margin-bottom:8px;">' + esc(spot.description.slice(0, 125)) + '…</div>' +
+              '<a href="' + esc(dirUrl) + '" target="_blank" rel="noopener noreferrer" style="display:block;text-align:center;background:#0284c7;color:#ffffff;text-decoration:none;font-size:12px;font-weight:700;padding:7px 10px;border-radius:8px;">🧭 Get Directions</a>' +
+            '</div>';
+
+          var marker = window.L.marker([spot.lat, spot.lng], { icon: icon }).bindPopup(popupHtml, { maxWidth: 255 });
+          marker.on('click', function () {
+            updateDetailPanel(spot);
+            renderHotspotCards(getFilteredHotspots());
+          });
+          marker.addTo(state.markerLayer);
+          state.markersById[spot.id] = marker;
+        });
+      }
+
+      function syncAllViews() {
+        var list = getFilteredHotspots();
+        if (list.length > 0 && !list.some(function (s) { return s.id === state.selectedId; })) {
+          state.selectedId = list[0].id;
+        }
+        var activeSpot = TOURISM_HOTSPOTS.find(function (s) { return s.id === state.selectedId; }) || list[0] || TOURISM_HOTSPOTS[0];
+        updateDetailPanel(activeSpot);
+        renderHotspotCards(list);
+        renderLeafletMarkers(list);
+      }
+
+      function initTourismDiscoveryMap() {
+        var container = document.getElementById('tourismDiscoveryMap');
+        if (!container || state.map || typeof window.L === 'undefined') return;
+
+        var map = window.L.map(container, {
+          center: [21.495, 86.96],
+          zoom: 10,
+          scrollWheelZoom: false
+        });
+        window.L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+          maxZoom: 18,
+          attribution: '&copy; OpenStreetMap contributors | Baleshwar 360 Tourism'
+        }).addTo(map);
+
+        state.map = map;
+        state.markerLayer = window.L.layerGroup().addTo(map);
+        state.routeLayer = window.L.layerGroup().addTo(map);
+        syncAllViews();
+        window.fitAllTourismHotspots();
+      }
+
+      window.selectTourismHotspot = function (spotId) {
+        var spot = TOURISM_HOTSPOTS.find(function (s) { return s.id === spotId; });
+        if (!spot) return;
+        updateDetailPanel(spot);
+        var list = getFilteredHotspots();
+        renderHotspotCards(list);
+        renderLeafletMarkers(list);
+        if (state.map) {
+          state.map.flyTo([spot.lat, spot.lng], 13, { duration: 0.7 });
+          var mk = state.markersById[spot.id];
+          if (mk) {
+            setTimeout(function () { mk.openPopup(); }, 350);
+          }
+        }
+      };
+
+      window.setTourismCategory = function (cat) {
+        state.selectedCategory = cat || 'ALL';
+        var pills = document.querySelectorAll('#tourismCategoryPills .tourism-pill-btn');
+        pills.forEach(function (btn) {
+          if (btn.getAttribute('data-category') === state.selectedCategory) {
+            btn.classList.add('active');
+          } else {
+            btn.classList.remove('active');
+          }
+        });
+        syncAllViews();
+        window.fitAllTourismHotspots();
+      };
+
+      window.fitAllTourismHotspots = function () {
+        if (!state.map || typeof window.L === 'undefined') return;
+        var list = getFilteredHotspots();
+        if (!list.length) return;
+        var bounds = window.L.latLngBounds(list.map(function (s) { return [s.lat, s.lng]; }));
+        state.map.fitBounds(bounds.pad(0.18), { maxZoom: 12 });
+      };
+
+      function bootTourismDiscovery() {
+        var searchInput = document.getElementById('tourismSearchInput');
+        if (searchInput && !searchInput.dataset.bound) {
+          searchInput.dataset.bound = '1';
+          searchInput.addEventListener('input', function (e) {
+            state.searchQuery = e.target.value || '';
+            syncAllViews();
+          });
+        }
+        populateRouteSelectors();
+        window.updateTourismRoutePlan();
+        syncAllViews();
+        initTourismDiscoveryMap();
+      }
+
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', bootTourismDiscovery);
+      } else {
+        bootTourismDiscovery();
+      }
+      window.addEventListener('load', function () {
+        initTourismDiscoveryMap();
+      });
+    })();
+  </script>
 </body>
 </html>

@@ -74,7 +74,7 @@ class BalasoreWeatherWidgetProvider : AppWidgetProvider() {
                 var tempC = 31
                 var feelsLikeC = 34
                 var humidity = 74
-                var conditionDesc = "Partly Cloudy • Balasore District"
+                var conditionDesc = "Partly Cloudy • Baleshwar District"
                 var windInfo = "💨 Wind: 16 km/h SW • 1008 hPa"
 
                 weatherResult.getOrNull()?.let { current ->
@@ -85,7 +85,7 @@ class BalasoreWeatherWidgetProvider : AppWidgetProvider() {
                         ?.replaceFirstChar { if (it.isLowerCase()) it.titlecase() else it.toString() }
                         ?: "Partly Cloudy"
                     val pressure = current.main?.pressure ?: 1008
-                    conditionDesc = "$desc • Balasore District"
+                    conditionDesc = "$desc • Baleshwar District"
 
                     val windSpeedKmh = (current.wind?.speed ?: 4.5) * 3.6
                     windInfo = "💨 Wind: ${windSpeedKmh.roundToInt()} km/h • $pressure hPa"
@@ -121,7 +121,7 @@ class BalasoreWeatherWidgetProvider : AppWidgetProvider() {
                     alertText = "⚠️ ${first.title}: ${first.summary.take(85)}"
                     hasAlert = true
                 } else {
-                    alertText = "✅ Normal Coastal Weather: Sea calm at Chandipur & Talasari. No active severe alerts in Balasore."
+                    alertText = "✅ Normal Coastal Weather: Sea calm at Chandipur & Talasari. No active severe alerts in Baleshwar."
                     hasAlert = false
                 }
 
@@ -222,10 +222,10 @@ class BalasoreWeatherWidgetProvider : AppWidgetProvider() {
                 tempC = temp,
                 feelsLikeC = prefs.getInt(KEY_FEELS_LIKE, temp + 3),
                 humidity = prefs.getInt(KEY_HUMIDITY, 74),
-                conditionDesc = prefs.getString(KEY_DESC, "Partly Cloudy • Balasore District") ?: "Partly Cloudy • Balasore District",
+                conditionDesc = prefs.getString(KEY_DESC, "Partly Cloudy • Baleshwar District") ?: "Partly Cloudy • Baleshwar District",
                 windInfo = prefs.getString(KEY_WIND, "💨 Wind: 16 km/h SW • 1008 hPa") ?: "💨 Wind: 16 km/h SW • 1008 hPa",
-                alertText = prefs.getString(KEY_ALERT, "✅ Normal Coastal Weather: Sea calm at Chandipur. All clear in Balasore.")
-                    ?: "✅ Normal Coastal Weather: Sea calm at Chandipur. All clear in Balasore.",
+                alertText = prefs.getString(KEY_ALERT, "✅ Normal Coastal Weather: Sea calm at Chandipur. All clear in Baleshwar.")
+                    ?: "✅ Normal Coastal Weather: Sea calm at Chandipur. All clear in Baleshwar.",
                 hasAlert = prefs.getBoolean(KEY_HAS_ALERT, false),
                 civicStatusText = prefs.getString(KEY_CIVIC_STATUS, "📸 Civic Eye: 1 Pending • 2 In-Progress • 1 Resolved")
                     ?: "📸 Civic Eye: 1 Pending • 2 In-Progress • 1 Resolved",
@@ -271,7 +271,7 @@ class BalasoreWeatherWidgetProvider : AppWidgetProvider() {
 
             views.setTextViewText(R.id.widget_weather_temp, "${data.tempC}°C")
             views.setTextViewText(R.id.widget_weather_desc, data.conditionDesc)
-            views.setTextViewText(R.id.widget_humidity_text, "Humidity: ${data.humidity}% • Balasore District")
+            views.setTextViewText(R.id.widget_humidity_text, "Humidity: ${data.humidity}% • Baleshwar District")
             views.setTextViewText(R.id.widget_weather_wind, data.windInfo)
             views.setTextViewText(R.id.widget_feels_like_text, "Feels like ${data.feelsLikeC}°C")
             views.setTextViewText(R.id.widget_weather_alert_text, data.alertText)

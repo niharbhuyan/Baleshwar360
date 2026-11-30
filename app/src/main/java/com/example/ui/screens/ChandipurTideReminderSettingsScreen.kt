@@ -106,9 +106,14 @@ import androidx.core.content.ContextCompat
 import com.example.data.model.AppLanguage
 import com.example.data.notification.ChandipurTideReminderPreferences
 import com.example.data.notification.TideAlertSoundOption
+import com.example.data.service.ChandipurLunarTideService
+import com.example.ui.components.ChandipurTideScheduleCard
+import com.example.ui.components.UpcomingTideAlertsListView
 import com.example.ui.components.LocalTideCalculationEngine
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import java.text.SimpleDateFormat
+import java.util.Date
 import java.util.Locale
 import kotlin.math.sin
 
@@ -136,6 +141,7 @@ fun ChandipurTideReminderSettingsScreen(
 
     val config by ChandipurTideReminderPreferences.configFlow.collectAsState()
     var liveWindow by remember { mutableStateOf(LocalTideCalculationEngine.evaluateLiveTideWindow()) }
+    var lunarSchedule by remember { mutableStateOf(ChandipurLunarTideService.calculateSafeWalkWindow(context)) }
     var currentlyPreviewingSoundId by remember { mutableStateOf<String?>(null) }
 
     // Refresh live tidal telemetry every 30s while viewing settings
@@ -143,6 +149,7 @@ fun ChandipurTideReminderSettingsScreen(
         while (true) {
             delay(30_000L)
             liveWindow = LocalTideCalculationEngine.evaluateLiveTideWindow()
+            lunarSchedule = ChandipurLunarTideService.calculateSafeWalkWindow(context)
         }
     }
 
@@ -543,6 +550,158 @@ fun ChandipurTideReminderSettingsScreen(
                     }
                 }
 
+                // 3B. Next Scheduled 30-Minute Push Reminders (Both Low Tide & High Tide)
+                item {
+                    val clockFmt = remember { SimpleDateFormat("hh:mm a", Locale.US) }
+                    val nextLowPeakEpoch = lunarSchedule.lowTideAlertEpochMs + (lunarSchedule.advanceAlertMinutesBeforeLowTide * 60_000L)
+                    val lowPeakLabel = clockFmt.format(Date(nextLowPeakEpoch))
+                    val lowAlertLabel = clockFmt.format(Date(lunarSchedule.lowTideAlertEpochMs))
+                    val highPeakLabel = clockFmt.format(Date(lunarSchedule.nextHighTideEpochMs))
+                    val highAlertLabel = clockFmt.format(Date(lunarSchedule.highTideAlertEpochMs))
+
+                    Card(
+                        shape = RoundedCornerShape(20.dp),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("tide_scheduled_reminders_card")
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = if (isOdia) "ଆଗାମୀ ୩୦-ମିନିଟ୍ ଜୁଆର/ଭଟ୍ଟା ଆଲର୍ଟ" else "Next 30-Min High & Low Tide Alerts",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                                Text(
+                                    text = lunarSchedule.lunarInfo.emoji,
+                                    fontSize = 16.sp
+                                )
+                            }
+
+                            // Low Tide (-30m) Row
+                            Surface(
+                                shape = RoundedCornerShape(14.dp),
+                                color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.45f),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("tide_low_reminder_schedule_row")
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(12.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .padding(end = 8.dp),
+                                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                                    ) {
+                                        Text(
+                                            text = if (isOdia) "ଭଟ୍ଟା (Low Tide) ୩୦ ମିନିଟ୍ ପୂର୍ବରୁ" else "Low Tide Push (-30 min)",
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            fontWeight = FontWeight.Bold,
+                                            color = MaterialTheme.colorScheme.onSurface
+                                        )
+                                        Text(
+                                            text = if (isOdia) "ଆଲର୍ଟ: $lowAlertLabel • ଭଟ୍ଟା: $lowPeakLabel (~${String.format(Locale.US, "%.1f", lunarSchedule.maxRecessionKm)} କିମି)"
+                                            else "Push at $lowAlertLabel • Peak Low Tide $lowPeakLabel (~${String.format(Locale.US, "%.1f", lunarSchedule.maxRecessionKm)} km walk)",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                    Switch(
+                                        checked = config.notifyBeforeLowTide,
+                                        enabled = config.is30MinReminderEnabled,
+                                        onCheckedChange = { enabled ->
+                                            ChandipurTideReminderPreferences.setNotifyBeforeLowTide(context, enabled)
+                                        },
+                                        modifier = Modifier
+                                            .minimumInteractiveComponentSize()
+                                            .testTag("tide_reminder_low_tide_switch")
+                                    )
+                                }
+                            }
+
+                            // High Tide (-30m) Row
+                            Surface(
+                                shape = RoundedCornerShape(14.dp),
+                                color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.45f),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("tide_high_reminder_schedule_row")
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(12.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .padding(end = 8.dp),
+                                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                                    ) {
+                                        Text(
+                                            text = if (isOdia) "ଉଚ୍ଚ ଜୁଆର (High Tide) ୩୦ ମିନିଟ୍ ପୂର୍ବରୁ" else "High Tide Push (-30 min)",
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            fontWeight = FontWeight.Bold,
+                                            color = MaterialTheme.colorScheme.onSurface
+                                        )
+                                        Text(
+                                            text = if (isOdia) "ଆଲର୍ଟ: $highAlertLabel • ଉଚ୍ଚ ଜୁଆର: $highPeakLabel (ତଟକୁ ଫେରିବା ସତର୍କତା)"
+                                            else "Push at $highAlertLabel • Peak High Tide $highPeakLabel (Return-to-shore warning)",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                    Switch(
+                                        checked = config.notifyBeforeHighTide,
+                                        enabled = config.is30MinReminderEnabled,
+                                        onCheckedChange = { enabled ->
+                                            ChandipurTideReminderPreferences.setNotifyBeforeHighTide(context, enabled)
+                                        },
+                                        modifier = Modifier
+                                            .minimumInteractiveComponentSize()
+                                            .testTag("tide_reminder_high_tide_switch")
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // 3C. Telemetry-Driven 48h High & Low Tide Local Push Notification Scheduler
+                item {
+                    ChandipurTideScheduleCard(
+                        language = language,
+                        maxVisibleEvents = 8
+                    )
+                }
+
+                // 3D. Local SQLite Synchronized Upcoming Tide Alerts List View
+                item {
+                    UpcomingTideAlertsListView(
+                        language = language
+                    )
+                }
+
                 // 4. Alert Sound Customization Card
                 item {
                     Card(
@@ -794,38 +953,79 @@ fun ChandipurTideReminderSettingsScreen(
                         modifier = Modifier.fillMaxWidth(),
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Button(
-                            onClick = {
-                                if (!hasNotificationPermission && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                                    notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                                } else {
-                                    LocalTideCalculationEngine.triggerSafeTide30MinNotification(
-                                        context = context,
-                                        isOdia = isOdia
-                                    )
-                                }
-                            },
-                            enabled = config.is30MinReminderEnabled,
-                            shape = RoundedCornerShape(14.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = MaterialTheme.colorScheme.primary
-                            ),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(52.dp)
-                                .testTag("tide_send_test_reminder_btn")
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Icon(
-                                imageVector = Icons.Default.NotificationsActive,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                text = if (isOdia) "ପରୀକ୍ଷଣ ୩୦-ମିନିଟ୍ ଜୁଆର ଆଲର୍ଟ ପଠାନ୍ତୁ"
-                                else "Send Test 30-Min Tide Reminder",
-                                fontWeight = FontWeight.Bold
-                            )
+                            Button(
+                                onClick = {
+                                    if (!hasNotificationPermission && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                        notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                    } else {
+                                        LocalTideCalculationEngine.triggerSafeTide30MinNotification(
+                                            context = context,
+                                            isOdia = isOdia
+                                        )
+                                    }
+                                },
+                                enabled = config.is30MinReminderEnabled,
+                                shape = RoundedCornerShape(14.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = MaterialTheme.colorScheme.primary
+                                ),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(52.dp)
+                                    .testTag("tide_send_test_reminder_btn")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.NotificationsActive,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = if (isOdia) "ଭଟ୍ଟା ପରୀକ୍ଷଣ" else "Test Low (-30m)",
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+
+                            Button(
+                                onClick = {
+                                    if (!hasNotificationPermission && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                        notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                    } else {
+                                        ChandipurLunarTideService.triggerImmediateHighTideAlert(
+                                            context = context,
+                                            advanceMinutes = 30
+                                        )
+                                    }
+                                },
+                                enabled = config.is30MinReminderEnabled,
+                                shape = RoundedCornerShape(14.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = MaterialTheme.colorScheme.tertiary
+                                ),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(52.dp)
+                                    .testTag("tide_send_test_high_tide_btn")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Waves,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = if (isOdia) "ଜୁଆର ପରୀକ୍ଷଣ" else "Test High (-30m)",
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
                         }
 
                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {

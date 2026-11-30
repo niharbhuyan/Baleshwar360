@@ -211,7 +211,7 @@ object BalasoreQrCodeGenerator {
             textAlign = Paint.Align.CENTER
             isAntiAlias = true
         }
-        canvas.drawText("REF: ${pamphlet.officialReferenceNumber} • BALASORE 360 OFFICIAL ARCHIVE", (width / 2).toFloat(), (height - 35).toFloat(), footerPaint)
+        canvas.drawText("REF: ${pamphlet.officialReferenceNumber} • BALESHWAR 360 OFFICIAL ARCHIVE", (width / 2).toFloat(), (height - 35).toFloat(), footerPaint)
 
         return bitmap
     }

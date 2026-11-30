@@ -30,71 +30,21 @@ object CivicIssueNotificationHelper {
         title: String,
         newStatus: String,
         remark: String = "",
-        previousStatus: String? = null
+        previousStatus: String? = null,
+        category: String = "",
+        wardLocation: String = ""
     ) {
-        val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val channel = NotificationChannel(
-                CHANNEL_ID,
-                "Civic Eye Report Status Updates",
-                NotificationManager.IMPORTANCE_HIGH
-            ).apply {
-                description = "Real-time notifications when your Balasore Civic Eye report status changes."
-                enableVibration(true)
-            }
-            nm.createNotificationChannel(channel)
-        }
-
-        val newLabel = formatCivicStatusLabel(newStatus)
-        val transitionLine = if (!previousStatus.isNullOrBlank()) {
-            val prevLabel = formatCivicStatusLabel(previousStatus)
-            if (!prevLabel.equals(newLabel, ignoreCase = true)) {
-                "Status changed: $prevLabel → $newLabel"
-            } else {
-                "Status updated: $newLabel"
-            }
-        } else {
-            "Status updated: $newLabel"
-        }
-
-        val contentText = if (remark.isNotBlank()) {
-            "$title • $remark"
-        } else {
-            "$title • $transitionLine"
-        }
-        val expandedText = buildString {
-            append(transitionLine)
-            append("\n")
-            append(title)
-            if (remark.isNotBlank()) {
-                append("\nNote: ")
-                append(remark)
-            }
-        }
-
-        val launchIntent = Intent(context, MainActivity::class.java).apply {
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
-            putExtra(EXTRA_OPEN_CIVIC_EYE, true)
-            putExtra(EXTRA_CIVIC_REPORT_ID, reportId)
-        }
-        val pendingIntent = PendingIntent.getActivity(
-            context,
-            reportId.hashCode(),
-            launchIntent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        CivicIssueStatusPushManager.notifyStatusTransition(
+            context = context,
+            reportId = reportId,
+            title = title,
+            newStatus = newStatus,
+            previousStatus = previousStatus,
+            category = category,
+            wardLocation = wardLocation,
+            remark = remark,
+            bypassDuplicateCheck = previousStatus != null
         )
-
-        val notification = NotificationCompat.Builder(context, CHANNEL_ID)
-            .setSmallIcon(android.R.drawable.ic_dialog_info)
-            .setContentTitle("Civic Eye #$reportId: $newLabel")
-            .setContentText(contentText)
-            .setStyle(NotificationCompat.BigTextStyle().bigText(expandedText))
-            .setPriority(NotificationCompat.PRIORITY_HIGH)
-            .setCategory(NotificationCompat.CATEGORY_STATUS)
-            .setContentIntent(pendingIntent)
-            .setAutoCancel(true)
-            .build()
-        nm.notify(reportId.hashCode(), notification)
     }
 }
 

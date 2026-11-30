@@ -12,6 +12,7 @@ import android.media.ToneGenerator
 import android.net.Uri
 import android.os.Build
 import android.util.Log
+import com.example.data.service.ChandipurLunarTideService
 import com.example.data.service.ChandipurSafeWalkService
 import com.example.ui.components.LocalTideCalculationEngine
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -85,7 +86,9 @@ data class ChandipurTideReminderConfig(
     val customSoundUri: String? = null,
     val customSoundTitle: String? = null,
     val vibrateEnabled: Boolean = true,
-    val closingReturnReminderEnabled: Boolean = true
+    val closingReturnReminderEnabled: Boolean = true,
+    val notifyBeforeLowTide: Boolean = true,
+    val notifyBeforeHighTide: Boolean = true
 )
 
 /**
@@ -103,6 +106,8 @@ object ChandipurTideReminderPreferences {
     private const val KEY_CUSTOM_CHANNEL_REVISION = "key_tide_custom_channel_revision"
     private const val KEY_VIBRATE_ENABLED = "key_tide_vibrate_enabled"
     private const val KEY_CLOSING_RETURN_ENABLED = "key_tide_closing_return_enabled"
+    private const val KEY_NOTIFY_BEFORE_LOW_TIDE = "key_tide_notify_before_low_tide"
+    private const val KEY_NOTIFY_BEFORE_HIGH_TIDE = "key_tide_notify_before_high_tide"
 
     private val _configFlow = MutableStateFlow(ChandipurTideReminderConfig())
     val configFlow: StateFlow<ChandipurTideReminderConfig> = _configFlow.asStateFlow()
@@ -123,6 +128,8 @@ object ChandipurTideReminderPreferences {
         val customTitle = prefs.getString(KEY_CUSTOM_SOUND_TITLE, null)
         val vibrateEnabled = prefs.getBoolean(KEY_VIBRATE_ENABLED, true)
         val closingEnabled = prefs.getBoolean(KEY_CLOSING_RETURN_ENABLED, true)
+        val notifyLowTide = prefs.getBoolean(KEY_NOTIFY_BEFORE_LOW_TIDE, true)
+        val notifyHighTide = prefs.getBoolean(KEY_NOTIFY_BEFORE_HIGH_TIDE, closingEnabled)
 
         val config = ChandipurTideReminderConfig(
             is30MinReminderEnabled = reminderEnabled,
@@ -130,7 +137,9 @@ object ChandipurTideReminderPreferences {
             customSoundUri = customUri,
             customSoundTitle = customTitle,
             vibrateEnabled = vibrateEnabled,
-            closingReturnReminderEnabled = closingEnabled
+            closingReturnReminderEnabled = notifyHighTide,
+            notifyBeforeLowTide = notifyLowTide,
+            notifyBeforeHighTide = notifyHighTide
         )
         _configFlow.value = config
         return config
@@ -140,15 +149,19 @@ object ChandipurTideReminderPreferences {
         val appContext = context.applicationContext
         LocalTideCalculationEngine.setSafeTideReminderEnabled(appContext, enabled)
         TideAndWeatherNotificationManager.setWalkWindowAlertsEnabled(appContext, enabled)
+        TideAndWeatherNotificationManager.setTideAlertsEnabled(appContext, enabled)
         TideAndWeatherNotificationManager.setWalkWindowAdvanceMinutes(appContext, 30)
+        TideAndWeatherNotificationManager.setAdvanceWarningMinutes(appContext, 30)
 
         if (enabled) {
             ensureConfiguredNotificationChannel(appContext)
             ChandipurTidalTelemetryWorker.schedulePeriodic(appContext, intervalMinutes = 15)
             ChandipurSafeWalkService.scheduleSafeWalkAlerts(appContext)
+            ChandipurLunarTideService.scheduleHighAndLowTideReminders(appContext)
         } else {
             ChandipurTidalTelemetryWorker.cancel(appContext)
             ChandipurSafeWalkService.cancelAlert(appContext)
+            ChandipurLunarTideService.cancelAlerts(appContext)
         }
         return loadConfig(appContext)
     }
@@ -198,11 +211,33 @@ object ChandipurTideReminderPreferences {
     }
 
     fun setClosingReturnReminderEnabled(context: Context, enabled: Boolean): ChandipurTideReminderConfig {
+        return setNotifyBeforeHighTide(context, enabled)
+    }
+
+    fun setNotifyBeforeLowTide(context: Context, enabled: Boolean): ChandipurTideReminderConfig {
+        val appContext = context.applicationContext
+        getPrefs(appContext).edit()
+            .putBoolean(KEY_NOTIFY_BEFORE_LOW_TIDE, enabled)
+            .apply()
+        val cfg = loadConfig(appContext)
+        if (cfg.is30MinReminderEnabled) {
+            ChandipurLunarTideService.scheduleHighAndLowTideReminders(appContext)
+        }
+        return cfg
+    }
+
+    fun setNotifyBeforeHighTide(context: Context, enabled: Boolean): ChandipurTideReminderConfig {
         val appContext = context.applicationContext
         getPrefs(appContext).edit()
             .putBoolean(KEY_CLOSING_RETURN_ENABLED, enabled)
+            .putBoolean(KEY_NOTIFY_BEFORE_HIGH_TIDE, enabled)
             .apply()
-        return loadConfig(appContext)
+        TideAndWeatherNotificationManager.setTideAlertsEnabled(appContext, enabled)
+        val cfg = loadConfig(appContext)
+        if (cfg.is30MinReminderEnabled) {
+            ChandipurLunarTideService.scheduleHighAndLowTideReminders(appContext)
+        }
+        return cfg
     }
 
     /**

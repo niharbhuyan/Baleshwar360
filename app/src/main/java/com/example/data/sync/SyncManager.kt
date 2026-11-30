@@ -5,8 +5,10 @@ import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.os.BatteryManager
 import android.os.PowerManager
+import androidx.work.Constraints
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.ExistingWorkPolicy
+import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
@@ -102,7 +104,9 @@ data class SyncStatusSummary(
 )
 
 class BalasoreBatteryHealthOptimizer(private val context: Context) {
-    private val prefs = context.getSharedPreferences("balasore_battery_optimizer", Context.MODE_PRIVATE)
+    private val prefs: android.content.SharedPreferences? =
+        context.getSharedPreferences("app_health_sync_preferences", Context.MODE_PRIVATE)
+            ?: context.getSharedPreferences("balasore_battery_optimizer", Context.MODE_PRIVATE)
 
     private val _batteryMetricsFlow = MutableStateFlow(computeMetrics())
     val batteryMetricsFlow: StateFlow<BatteryHealthMetrics> = _batteryMetricsFlow.asStateFlow()
@@ -120,36 +124,36 @@ class BalasoreBatteryHealthOptimizer(private val context: Context) {
     fun stopProactiveBatteryMonitoring() {}
 
     fun isBatteryAwareModeEnabled(): Boolean =
-        prefs.getBoolean("battery_aware_mode", true)
+        prefs?.getBoolean("battery_aware_mode", true) ?: true
 
     fun setBatteryAwareMode(enabled: Boolean) {
-        prefs.edit().putBoolean("battery_aware_mode", enabled).apply()
+        prefs?.edit()?.putBoolean("battery_aware_mode", enabled)?.apply()
         refreshMetrics()
     }
 
     fun setBatteryAwareModeEnabled(enabled: Boolean) = setBatteryAwareMode(enabled)
 
     fun isBatterySavingModeEnabled(): Boolean =
-        prefs.getBoolean("battery_saving_mode", false)
+        prefs?.getBoolean("battery_saving_mode", false) ?: false
 
     fun setBatterySavingModeEnabled(enabled: Boolean) {
-        prefs.edit().putBoolean("battery_saving_mode", enabled).apply()
+        prefs?.edit()?.putBoolean("battery_saving_mode", enabled)?.apply()
         refreshMetrics()
     }
 
     fun isSimulateLowBatteryEnabled(): Boolean =
-        prefs.getBoolean("simulate_low_battery", false)
+        prefs?.getBoolean("simulate_low_battery", false) ?: false
 
     fun setSimulateLowBatteryEnabled(enabled: Boolean) {
-        prefs.edit().putBoolean("simulate_low_battery", enabled).apply()
+        prefs?.edit()?.putBoolean("simulate_low_battery", enabled)?.apply()
         refreshMetrics()
     }
 
     fun getUserBaseSyncIntervalMinutes(): Int =
-        prefs.getInt("base_sync_interval_min", 60)
+        prefs?.getInt("base_sync_interval_min", 60) ?: 60
 
     fun setUserBaseSyncIntervalMinutes(minutes: Int) {
-        prefs.edit().putInt("base_sync_interval_min", minutes.coerceIn(15, 240)).apply()
+        prefs?.edit()?.putInt("base_sync_interval_min", minutes.coerceIn(15, 240))?.apply()
         refreshMetrics()
     }
 
@@ -177,48 +181,62 @@ class BalasoreBatteryHealthOptimizer(private val context: Context) {
     }
 
     fun recordThrottledCall(savedMah: Int = 5) {
-        val calls = prefs.getInt("saved_calls", 18) + 1
-        val mah = prefs.getInt("saved_mah", 86) + savedMah
-        prefs.edit().putInt("saved_calls", calls).putInt("saved_mah", mah).apply()
+        val calls = (prefs?.getInt("saved_calls", 18) ?: 18) + 1
+        val mah = (prefs?.getInt("saved_mah", 86) ?: 86) + savedMah
+        prefs?.edit()?.apply {
+            putInt("saved_calls", calls)
+            putInt("saved_mah", mah)
+            apply()
+        }
         refreshMetrics()
     }
 
     fun recordSyncRun(serviceId: String = "all", throttled: Boolean = false) {
         if (throttled) {
-            val t = prefs.getInt("throttled_syncs", 5) + 1
-            prefs.edit().putInt("throttled_syncs", t).apply()
+            val t = (prefs?.getInt("throttled_syncs", 5) ?: 5) + 1
+            prefs?.edit()?.putInt("throttled_syncs", t)?.apply()
         }
-        prefs.edit().putLong("last_run_$serviceId", System.currentTimeMillis()).apply()
+        prefs?.edit()?.putLong("last_run_$serviceId", System.currentTimeMillis())?.apply()
         refreshMetrics()
     }
 
     fun setBackgroundServiceEnabled(serviceId: String, enabled: Boolean) {
-        prefs.edit().putBoolean("svc_enabled_$serviceId", enabled).apply()
+        prefs?.edit()?.putBoolean("svc_enabled_$serviceId", enabled)?.apply()
         refreshMetrics()
     }
 
     fun applyLongevityTip(tipId: String) {
-        prefs.edit().putBoolean("tip_applied_$tipId", true).apply()
+        prefs?.edit()?.putBoolean("tip_applied_$tipId", true)?.apply()
+        if (tipId == "tip_sync_interval") {
+            prefs?.edit()?.putInt("base_sync_interval_min", 60)?.apply()
+        }
         recordThrottledCall(12)
     }
 
     fun applyAllLongevityOptimizations(): BatteryHealthMetrics {
-        prefs.edit()
-            .putBoolean("battery_aware_mode", true)
-            .putBoolean("tip_applied_tip_offline_tiles", true)
-            .putBoolean("tip_applied_tip_batch_sync", true)
-            .putBoolean("tip_applied_tip_dark_oled", true)
-            .apply()
+        prefs?.edit()?.apply {
+            putBoolean("battery_aware_mode", true)
+            putInt("base_sync_interval_min", 60)
+            putBoolean("tip_applied_tip_sync_interval", true)
+            putBoolean("tip_applied_tip_battery_aware", true)
+            putBoolean("tip_applied_tip_wifi_only", true)
+            putBoolean("tip_applied_tip_night_quiet", true)
+            putBoolean("tip_applied_tip_offline_tiles", true)
+            putBoolean("tip_applied_tip_batch_sync", true)
+            putBoolean("tip_applied_tip_dark_oled", true)
+            apply()
+        }
         return refreshMetrics()
     }
 
     fun resetHealthMetrics(): BatteryHealthMetrics {
-        prefs.edit()
-            .putInt("saved_calls", 18)
-            .putInt("throttled_syncs", 5)
-            .putInt("saved_mah", 86)
-            .putBoolean("simulate_low_battery", false)
-            .apply()
+        prefs?.edit()?.apply {
+            putInt("saved_calls", 18)
+            putInt("throttled_syncs", 5)
+            putInt("saved_mah", 86)
+            putBoolean("simulate_low_battery", false)
+            apply()
+        }
         return refreshMetrics()
     }
 
@@ -227,59 +245,73 @@ class BalasoreBatteryHealthOptimizer(private val context: Context) {
         val effInterval = getEffectiveSyncIntervalMinutes()
         return listOf(
             BackgroundServiceHealthProfile(
-                serviceId = "weather_tidal_sync",
-                serviceName = "Chandipur Tide & OpenWeather Sync",
+                serviceId = "svc_datasync",
+                serviceName = "WorkManager Essential Data Sync",
                 odiaServiceName = "ଚାନ୍ଦିପୁର ଜୁଆର ଓ ପାଣିପାଗ ସିଙ୍କ୍",
-                isEnabled = prefs.getBoolean("svc_enabled_weather_tidal_sync", true),
+                isEnabled = prefs?.getBoolean("svc_enabled_svc_datasync", true) ?: true,
                 isCurrentlyThrottled = throttled,
                 effectiveIntervalMinutes = effInterval,
                 estimatedMahPerDay = 11.4f,
-                lastRunTimestamp = prefs.getLong("last_run_weather_tidal_sync", System.currentTimeMillis() - 600_000L),
+                lastRunTimestamp = prefs?.getLong("last_run_svc_datasync", System.currentTimeMillis() - 600_000L)
+                    ?: (System.currentTimeMillis() - 600_000L),
                 statusSummary = if (throttled) "Throttled to save battery" else "Adaptive coastal polling active"
             ),
             BackgroundServiceHealthProfile(
-                serviceId = "osdma_alert_watcher",
-                serviceName = "OSDMA Cyclone & River Flood Watcher",
+                serviceId = "svc_cyclone_fcm",
+                serviceName = "OSDMA Cyclone & FCM Severe Weather Watcher",
                 odiaServiceName = "ବାତ୍ୟା ଓ ବନ୍ୟା ସତର୍କତା ନିରୀକ୍ଷଣ",
-                isEnabled = prefs.getBoolean("svc_enabled_osdma_alert_watcher", true),
+                isEnabled = prefs?.getBoolean("svc_enabled_svc_cyclone_fcm", true) ?: true,
                 isCurrentlyThrottled = false,
                 effectiveIntervalMinutes = 30,
                 estimatedMahPerDay = 6.2f,
-                lastRunTimestamp = prefs.getLong("last_run_osdma_alert_watcher", System.currentTimeMillis() - 900_000L),
+                lastRunTimestamp = prefs?.getLong("last_run_svc_cyclone_fcm", System.currentTimeMillis() - 900_000L)
+                    ?: (System.currentTimeMillis() - 900_000L),
                 statusSummary = "Priority safety channel (FCM push assisted)"
             )
         )
     }
 
-    fun getActionableLongevityTips(): List<ActionableLongevityTip> = listOf(
-        ActionableLongevityTip(
-            id = "tip_offline_tiles",
-            title = "Use Cached osmdroid Coastal Tiles",
-            odiaTitle = "ଅଫଲାଇନ୍ ମାନଚିତ୍ର ବ୍ୟବହାର କରନ୍ତୁ",
-            description = "Prevents repeated tile downloads when exploring Chandipur & Panchalingeswar.",
-            estimatedExtraMinutes = 45,
-            isApplied = prefs.getBoolean("tip_applied_tip_offline_tiles", true),
-            actionLabel = "Apply"
-        ),
-        ActionableLongevityTip(
-            id = "tip_batch_sync",
-            title = "Batch Weather, AQI & Bus Schedule Sync",
-            odiaTitle = "ପାଣିପାଗ ଓ ବସ୍ ସମୟ ଏକତ୍ର ସିଙ୍କ୍ କରନ୍ତୁ",
-            description = "Groups background network calls into a single radio wakeup window.",
-            estimatedExtraMinutes = 35,
-            isApplied = prefs.getBoolean("tip_applied_tip_batch_sync", true),
-            actionLabel = "Apply"
-        ),
-        ActionableLongevityTip(
-            id = "tip_dark_oled",
-            title = "Adaptive Dark Theme at Night",
-            odiaTitle = "ରାତ୍ରି ସମୟରେ ଡାର୍କ ଥିମ୍",
-            description = "Reduces OLED display draw during evening travel or power outages.",
-            estimatedExtraMinutes = 40,
-            isApplied = prefs.getBoolean("tip_applied_tip_dark_oled", false),
-            actionLabel = "Apply"
+    fun getActionableLongevityTips(): List<ActionableLongevityTip> {
+        val baseInterval = getUserBaseSyncIntervalMinutes()
+        return listOf(
+            ActionableLongevityTip(
+                id = "tip_sync_interval",
+                title = "Optimize Background Sync Interval (60m)",
+                odiaTitle = "ବ୍ୟାକଗ୍ରାଉଣ୍ଡ ସିଙ୍କ୍ ବ୍ୟବଧାନ ୬୦ ମିନିଟ୍ କରନ୍ତୁ",
+                description = "Reduces periodic radio wakeups while keeping weather & news fresh.",
+                estimatedExtraMinutes = 45,
+                isApplied = (prefs?.getBoolean("tip_applied_tip_sync_interval", false) ?: false) || baseInterval >= 60,
+                actionLabel = "Apply"
+            ),
+            ActionableLongevityTip(
+                id = "tip_battery_aware",
+                title = "Enable Battery-Aware Adaptive Scaling",
+                odiaTitle = "ବ୍ୟାଟେରୀ ଅନୁକୂଳ ସିଙ୍କ୍ ସକ୍ରିୟ କରନ୍ତୁ",
+                description = "Automatically throttles non-critical jobs when battery drops below 20%.",
+                estimatedExtraMinutes = 40,
+                isApplied = isBatteryAwareModeEnabled(),
+                actionLabel = "Apply"
+            ),
+            ActionableLongevityTip(
+                id = "tip_wifi_only",
+                title = "Restrict Heavy Map & Cache Sync to Wi-Fi",
+                odiaTitle = "ୱାଇ-ଫାଇ ରେ ଅଫଲାଇନ୍ ମାନଚିତ୍ର ସିଙ୍କ୍ କରନ୍ତୁ",
+                description = "Saves cellular radio power when downloading osmdroid coastal tiles.",
+                estimatedExtraMinutes = 35,
+                isApplied = prefs?.getBoolean("tip_applied_tip_wifi_only", false) ?: false,
+                actionLabel = "Apply"
+            ),
+            ActionableLongevityTip(
+                id = "tip_night_quiet",
+                title = "Enable Night Quiet Hours (11 PM – 6 AM)",
+                odiaTitle = "ରାତ୍ରି ନିରବ ସମୟ ସକ୍ରିୟ କରନ୍ତୁ",
+                description = "Defers non-emergency background polling overnight while keeping SOS & Cyclone FCM active.",
+                estimatedExtraMinutes = 50,
+                isApplied = prefs?.getBoolean("tip_applied_tip_night_quiet", false) ?: false,
+                actionLabel = "Apply"
+            )
         )
-    )
+    }
 
     private fun computeMetrics(): BatteryHealthMetrics {
         val pct = getBatteryPercentage()
@@ -303,10 +335,10 @@ class BalasoreBatteryHealthOptimizer(private val context: Context) {
                 else -> BatteryImpactTier.MODERATE
             },
             estimatedHourlyDrainPercent = if (isBatteryAwareModeEnabled()) 0.7f else 1.2f,
-            networkCallsSavedToday = prefs.getInt("saved_calls", 18),
-            throttledSyncsToday = prefs.getInt("throttled_syncs", 5),
+            networkCallsSavedToday = prefs?.getInt("saved_calls", 18) ?: 18,
+            throttledSyncsToday = prefs?.getInt("throttled_syncs", 5) ?: 5,
             deferredJobsCount = if (shouldThrottleNonCriticalJob()) 3 else 1,
-            estimatedMahSavedToday = prefs.getInt("saved_mah", 86),
+            estimatedMahSavedToday = prefs?.getInt("saved_mah", 86) ?: 86,
             activePollingIntervalMinutes = effInterval,
             baseUserPollingIntervalMinutes = baseInterval,
             backgroundServices = getBackgroundServiceProfiles(),
@@ -345,6 +377,14 @@ class SyncManager(private val context: Context) {
 
         fun triggerImmediateEssentialSync(context: Context) {
             SyncManager(context).triggerImmediateEssentialSync()
+        }
+
+        fun scheduleDailyNewsWeatherUpdates(context: Context) {
+            SyncManager(context).scheduleDailyNewsWeatherUpdates()
+        }
+
+        fun triggerImmediateDailyNewsWeatherSync(context: Context) {
+            SyncManager(context).triggerImmediateDailyNewsWeatherSync()
         }
 
         fun startProactiveBatteryMonitoring(context: Context) {
@@ -441,21 +481,29 @@ class SyncManager(private val context: Context) {
 
         fun getBackgroundServiceProfiles(context: Context): List<BackgroundServiceEnergyProfile> {
             val opt = BalasoreBatteryHealthOptimizer(context)
-            val baseProfiles = opt.getBackgroundServiceProfiles()
+            val baseIntervalMin = opt.getUserBaseSyncIntervalMinutes().coerceAtLeast(15)
+            val dataSyncRunsPerDay = (24 * 60) / baseIntervalMin
+            val dataSyncDrainPct = (dataSyncRunsPerDay * 0.012f).coerceAtLeast(0.05f)
+            val dataSyncMah = (dataSyncRunsPerDay * 0.48f).coerceAtLeast(2.0f)
+            val dataSyncImpact = when {
+                dataSyncRunsPerDay >= 72 -> EnergyImpactLevel.MODERATE
+                dataSyncRunsPerDay >= 32 -> EnergyImpactLevel.LOW
+                else -> EnergyImpactLevel.MINIMAL
+            }
             return listOf(
                 BackgroundServiceEnergyProfile(
-                    id = "weather_tidal_sync",
-                    name = "Chandipur Tide & OpenWeather Sync",
-                    odiaName = "ଚାନ୍ଦିପୁର ଜୁଆର ଓ ପାଣିପାଗ ସିଙ୍କ୍",
+                    id = "svc_datasync",
+                    name = "WorkManager Essential Data Sync",
+                    odiaName = "ବାଲେଶ୍ୱର ଡାଟା ସିଙ୍କ୍ ସେବା",
                     serviceType = "WorkManager",
-                    description = "Periodically caches 7-day forecast, AQI, and Chandipur intertidal recession windows.",
-                    odiaDescription = "୭-ଦିନିଆ ପାଣିପାଗ ଓ ଚାନ୍ଦିପୁର ଜୁଆର ସମୟ ଅଫଲାଇନ୍ ସେଭ୍ କରେ।",
-                    isEnabled = baseProfiles.firstOrNull()?.isEnabled ?: true,
+                    description = "Periodically caches 7-day forecast, AQI, news, and essential district data.",
+                    odiaDescription = "୭-ଦିନିଆ ପାଣିପାଗ, ଖବର ଓ ଅତ୍ୟାବଶ୍ୟକ ତଥ୍ୟ ଅଫଲାଇନ୍ ସେଭ୍ କରେ।",
+                    isEnabled = true,
                     canUserToggle = true,
-                    dailyDrainPercent = 0.22f,
-                    energyMilliAmpHours = 9.5f,
-                    powerImpactLevel = EnergyImpactLevel.MINIMAL,
-                    runsPerDay = 24,
+                    dailyDrainPercent = dataSyncDrainPct,
+                    energyMilliAmpHours = dataSyncMah,
+                    powerImpactLevel = dataSyncImpact,
+                    runsPerDay = dataSyncRunsPerDay,
                     avgExecutionDurationMs = 310L,
                     wakeLocksCount = 1,
                     networkTransferredKb = 48f,
@@ -463,23 +511,99 @@ class SyncManager(private val context: Context) {
                     isThrottledUnderLowBattery = true
                 ),
                 BackgroundServiceEnergyProfile(
-                    id = "osdma_alert_watcher",
-                    name = "OSDMA Cyclone & Emergency SOS Lifelines",
+                    id = "svc_tide_alarm",
+                    name = "Chandipur Tidal Safe-Walk Alarm",
+                    odiaName = "ଚାନ୍ଦିପୁର ଜୁଆର ସତର୍କତା ଆଲାର୍ମ",
+                    serviceType = "AlarmManager",
+                    description = "Exact window reminders 30 minutes before Chandipur low-tide safe walk slots.",
+                    odiaDescription = "ଚାନ୍ଦିପୁର ଭଟ୍ଟା ସମୟର ୩୦ ମିନିଟ୍ ପୂର୍ବରୁ ସତର୍କ ସୂଚନା।",
+                    isEnabled = true,
+                    canUserToggle = true,
+                    dailyDrainPercent = 0.08f,
+                    energyMilliAmpHours = 3.2f,
+                    powerImpactLevel = EnergyImpactLevel.MINIMAL,
+                    runsPerDay = 4,
+                    avgExecutionDurationMs = 95L,
+                    wakeLocksCount = 1,
+                    networkTransferredKb = 6f,
+                    wakeLockDurationSec = 0.10f,
+                    isThrottledUnderLowBattery = false
+                ),
+                BackgroundServiceEnergyProfile(
+                    id = "svc_train_poller",
+                    name = "Balasore Live Train & Bus Poller",
+                    odiaName = "ବାଲେଶ୍ୱର ରେଳ ଓ ବସ୍ ଲାଇଭ୍ ସ୍ଥିତି",
+                    serviceType = "Adaptive Poller",
+                    description = "Tracks East Coast & South Eastern Railway arrivals at Balasore Junction (BLS).",
+                    odiaDescription = "ବାଲେଶ୍ୱର ଷ୍ଟେସନର ଟ୍ରେନ୍ ଓ ବସ୍ ସମୟ ନିରୀକ୍ଷଣ କରେ।",
+                    isEnabled = true,
+                    canUserToggle = true,
+                    dailyDrainPercent = 0.16f,
+                    energyMilliAmpHours = 6.8f,
+                    powerImpactLevel = EnergyImpactLevel.LOW,
+                    runsPerDay = 16,
+                    avgExecutionDurationMs = 240L,
+                    wakeLocksCount = 1,
+                    networkTransferredKb = 28f,
+                    wakeLockDurationSec = 0.24f,
+                    isThrottledUnderLowBattery = true
+                ),
+                BackgroundServiceEnergyProfile(
+                    id = "svc_cyclone_fcm",
+                    name = "FCM Severe Weather & OSDMA Dispatcher",
                     odiaName = "ବାତ୍ୟା ଓ ଜରୁରୀକାଳୀନ ଏସ୍.ଓ.ଏସ୍ ସୁରକ୍ଷା",
-                    serviceType = "FCM + AlarmManager",
-                    description = "Zero-polling push listener for coastal cyclone warnings and tide recession alarms.",
-                    odiaDescription = "ବାତ୍ୟା ସତର୍କତା ଓ ଜୁଆର ଆଲାର୍ମ ପାଇଁ ଜରୁରୀକାଳୀନ ସେବା।",
+                    serviceType = "FCM Push + Worker",
+                    description = "Event-driven push listener for OpenWeatherMap severe weather and cyclone warnings.",
+                    odiaDescription = "ବାତ୍ୟା ଓ ବିପର୍ଯ୍ୟୟ ସତର୍କତା ପାଇଁ ଜରୁରୀକାଳୀନ ସେବା।",
                     isEnabled = true,
                     canUserToggle = false,
-                    dailyDrainPercent = 0.12f,
-                    energyMilliAmpHours = 5.2f,
+                    dailyDrainPercent = 0.10f,
+                    energyMilliAmpHours = 4.1f,
+                    powerImpactLevel = EnergyImpactLevel.MINIMAL,
+                    runsPerDay = 8,
+                    avgExecutionDurationMs = 160L,
+                    wakeLocksCount = 1,
+                    networkTransferredKb = 14f,
+                    wakeLockDurationSec = 0.16f,
+                    isThrottledUnderLowBattery = false
+                ),
+                BackgroundServiceEnergyProfile(
+                    id = "svc_offline_maps",
+                    name = "Offline Map Tile Cache Manager",
+                    odiaName = "ଅଫଲାଇନ୍ ମାନଚିତ୍ର କ୍ୟାସ୍ ସେବା",
+                    serviceType = "Background Cache",
+                    description = "Maintains local osmdroid Balasore & Chandipur coastal tiles for outage resilience.",
+                    odiaDescription = "ଅଫଲାଇନ୍ ବ୍ୟବହାର ପାଇଁ ବାଲେଶ୍ୱର ମାନଚିତ୍ର ସଞ୍ଚୟ କରେ।",
+                    isEnabled = true,
+                    canUserToggle = true,
+                    dailyDrainPercent = 0.06f,
+                    energyMilliAmpHours = 2.4f,
+                    powerImpactLevel = EnergyImpactLevel.MINIMAL,
+                    runsPerDay = 2,
+                    avgExecutionDurationMs = 420L,
+                    wakeLocksCount = 0,
+                    networkTransferredKb = 92f,
+                    wakeLockDurationSec = 0.20f,
+                    isThrottledUnderLowBattery = true
+                ),
+                BackgroundServiceEnergyProfile(
+                    id = "svc_home_widgets",
+                    name = "Home Screen Weather, Tide & SOS Widgets",
+                    odiaName = "ହୋମ୍ ସ୍କ୍ରିନ୍ ୱିଜେଟ୍ ଅପଡେଟ୍",
+                    serviceType = "AppWidgetProvider",
+                    description = "Refreshes Balasore weather, river flood gauge, and shelter home screen widgets.",
+                    odiaDescription = "ହୋମ୍ ସ୍କ୍ରିନ୍ ପାଣିପାଗ ଓ ବନ୍ୟା ୱିଜେଟ୍ ଅପଡେଟ୍ କରେ।",
+                    isEnabled = true,
+                    canUserToggle = true,
+                    dailyDrainPercent = 0.11f,
+                    energyMilliAmpHours = 4.6f,
                     powerImpactLevel = EnergyImpactLevel.MINIMAL,
                     runsPerDay = 12,
-                    avgExecutionDurationMs = 180L,
+                    avgExecutionDurationMs = 140L,
                     wakeLocksCount = 1,
-                    networkTransferredKb = 16f,
-                    wakeLockDurationSec = 0.18f,
-                    isThrottledUnderLowBattery = false
+                    networkTransferredKb = 18f,
+                    wakeLockDurationSec = 0.14f,
+                    isThrottledUnderLowBattery = true
                 )
             )
         }
@@ -617,6 +741,40 @@ class SyncManager(private val context: Context) {
             )
         } catch (_: Throwable) {}
         markSyncCompleted("Immediate essential sync enqueued (Tides, Weather, Alerts & Bus Routes)")
+    }
+
+    fun scheduleDailyNewsWeatherUpdates() {
+        try {
+            val constraints = Constraints.Builder()
+                .setRequiredNetworkType(NetworkType.CONNECTED)
+                .build()
+            val request = PeriodicWorkRequestBuilder<DailyNewsWeatherSyncWorker>(24L, TimeUnit.HOURS)
+                .setConstraints(constraints)
+                .addTag(DailyNewsWeatherSyncWorker.TAG)
+                .build()
+            WorkManager.getInstance(context).enqueueUniquePeriodicWork(
+                DailyNewsWeatherSyncWorker.WORK_NAME_DAILY,
+                ExistingPeriodicWorkPolicy.KEEP,
+                request
+            )
+        } catch (_: Throwable) {}
+    }
+
+    fun triggerImmediateDailyNewsWeatherSync() {
+        try {
+            val constraints = Constraints.Builder()
+                .setRequiredNetworkType(NetworkType.CONNECTED)
+                .build()
+            val oneTime = OneTimeWorkRequestBuilder<DailyNewsWeatherSyncWorker>()
+                .setConstraints(constraints)
+                .addTag(DailyNewsWeatherSyncWorker.TAG)
+                .build()
+            WorkManager.getInstance(context).enqueueUniqueWork(
+                DailyNewsWeatherSyncWorker.WORK_NAME_IMMEDIATE,
+                ExistingWorkPolicy.REPLACE,
+                oneTime
+            )
+        } catch (_: Throwable) {}
     }
 
     fun isSmartSyncEnabled(): Boolean = prefs.getBoolean("smart_sync_enabled", true)

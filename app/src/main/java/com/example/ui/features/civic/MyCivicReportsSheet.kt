@@ -1370,7 +1370,7 @@ private fun MyCivicReportItemCard(
                     Icon(imageVector = Icons.Default.CameraAlt, contentDescription = null, tint = Color(0xFF16A34A), modifier = Modifier.size(12.dp))
                     Spacer(modifier = Modifier.width(2.dp))
                     Text(
-                        text = "Photo Attached",
+                        text = if (report.photoCount > 1) "${report.photoCount} Photos" else "Photo Attached",
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Medium,
                         color = Color(0xFF16A34A)
@@ -1386,6 +1386,19 @@ private fun MyCivicReportItemCard(
                     color = BentoSlate700,
                     modifier = Modifier.padding(top = 6.dp),
                     lineHeight = 17.sp
+                )
+            }
+
+            // Swipeable Photo Gallery for multi-photo or single-photo Civic Eye issues
+            val reportPhotos = remember(report.photoUri) { report.attachedPhotos }
+            if (report.hasPhotoAttached && reportPhotos.isNotEmpty()) {
+                Spacer(modifier = Modifier.height(10.dp))
+                CivicReportPhotoGallery(
+                    photos = reportPhotos,
+                    reportId = "my_${report.id}",
+                    reportTitle = report.title,
+                    wardLocation = report.wardLocation,
+                    height = 168.dp
                 )
             }
 

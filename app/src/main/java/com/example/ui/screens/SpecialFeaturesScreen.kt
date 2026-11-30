@@ -2229,7 +2229,7 @@ fun SpecialFeaturesScreen(
                             color = Color.White.copy(alpha = 0.2f)
                         ) {
                             Text(
-                                text = "BALASORE 360 SPECIALTIES",
+                                text = "BALESHWAR 360 SPECIALTIES",
                                 style = MaterialTheme.typography.labelSmall.copy(
                                     fontWeight = FontWeight.ExtraBold,
                                     letterSpacing = 1.sp,

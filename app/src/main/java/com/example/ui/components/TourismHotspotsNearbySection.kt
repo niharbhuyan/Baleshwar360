@@ -84,7 +84,7 @@ fun TourismHotspotsNearbySection(
     }
 
     // Categories available
-    val categories = listOf("All", "Beach & Coast", "Heritage & Spiritual", "Nature & Wildlife", "Landmark")
+    val categories = listOf("All", "Beach & Coast", "Heritage & Spiritual", "Picnic Spots", "Nature & Wildlife", "Landmark")
 
     // Filter and compute distances relative to user's coordinates
     val computedHotspots = remember(userLat, userLng, selectedCategory, searchQuery) {
@@ -96,6 +96,7 @@ fun TourismHotspotsNearbySection(
                 "All" -> true
                 "Beach & Coast" -> spot.categoryGroup == "BEACH"
                 "Heritage & Spiritual" -> spot.categoryGroup == "TEMPLE"
+                "Picnic Spots" -> spot.categoryGroup == "PICNIC"
                 "Nature & Wildlife" -> spot.categoryGroup == "NATURE"
                 "Landmark" -> spot.categoryGroup == "LANDMARK"
                 else -> true

@@ -35,7 +35,7 @@ object ShareHelper {
         val safeId = articleId.ifBlank { "latest" }
         val deepLinkUrl = "https://baleshwar360.app/news/$safeId"
         val appSchemeLink = "baleshwar360://news/$safeId"
-        val subject = "Balasore News: $title"
+        val subject = "Baleshwar News: $title"
         val builder = StringBuilder()
         builder.append("📰 ").append(title).append("\n")
         if (odiaTitle.isNotBlank() && odiaTitle != title) {
@@ -100,7 +100,7 @@ object ShareHelper {
             // Fallback to system share sheet if WhatsApp is not installed on the device/emulator
             val fallbackIntent = Intent(Intent.ACTION_SEND).apply {
                 type = "text/plain"
-                putExtra(Intent.EXTRA_SUBJECT, "Balasore News: ${article.title}")
+                putExtra(Intent.EXTRA_SUBJECT, "Baleshwar News: ${article.title}")
                 putExtra(Intent.EXTRA_TEXT, message)
             }
             val chooser = Intent.createChooser(fallbackIntent, "Share via WhatsApp").apply {
@@ -192,7 +192,7 @@ object ShareHelper {
             putExtra(Intent.EXTRA_SUBJECT, subject)
             putExtra(Intent.EXTRA_TEXT, text)
         }
-        val chooser = Intent.createChooser(sendIntent, "Share Balasore News").apply {
+        val chooser = Intent.createChooser(sendIntent, "Share Baleshwar News").apply {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
         context.startActivity(chooser)
@@ -546,7 +546,7 @@ object ShareHelper {
     ): Triple<String, String, String> {
         val safeId = spotId.trim().ifBlank { "chandipur" }
         val deepLinkUrl = "https://baleshwar360.app/tourism/$safeId"
-        val subject = "Explore $name in Balasore - Baleshwar 360"
+        val subject = "Explore $name in Baleshwar - Baleshwar 360"
         val text = buildString {
             append("📍 ").append(name)
             if (odiaName.isNotBlank() && odiaName != name) {
@@ -636,7 +636,7 @@ object ShareHelper {
             shareToSocialPlatform(
                 context = context,
                 platform = SocialPlatform.WHATSAPP,
-                subject = "Balasore News: ${article.title}",
+                subject = "Baleshwar News: ${article.title}",
                 message = waMessage,
                 shareUrl = deepLinkUrl
             )

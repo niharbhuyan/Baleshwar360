@@ -756,7 +756,9 @@ class BalasoreViewModel(
     val uiState: StateFlow<BalasoreUiState> = _uiState.asStateFlow()
 
     init {
-        observeMultiSourceSyndicator()
+        if (injectedNewsRepo == null && runCatching { android.os.Looper.getMainLooper() }.getOrNull() != null) {
+            observeMultiSourceSyndicator()
+        }
         injectedNewsRepo?.let { repo ->
             observeNewsRepository(repo)
         }
@@ -959,6 +961,15 @@ class BalasoreViewModel(
                 category.isEmpty() || category.equals("All", ignoreCase = true) -> true
                 category.equals("Favorites", ignoreCase = true) || category.equals("Saved", ignoreCase = true) ->
                     state.favoriteHotspotIds.contains(hotspot.id)
+                category.equals("Wildlife", ignoreCase = true) || category.equals("Eco-Tourism", ignoreCase = true) ->
+                    hotspot.category.contains("Eco", ignoreCase = true) ||
+                        hotspot.category.contains("Wildlife", ignoreCase = true)
+                category.contains("Picnic", ignoreCase = true) ->
+                    hotspot.category.contains("Picnic", ignoreCase = true)
+                category.contains("Temple", ignoreCase = true) ->
+                    hotspot.category.contains("Temple", ignoreCase = true)
+                category.contains("Beach", ignoreCase = true) ->
+                    hotspot.category.contains("Beach", ignoreCase = true)
                 else ->
                     hotspot.category.equals(category, ignoreCase = true) ||
                         hotspot.category.contains(category, ignoreCase = true) ||
@@ -1488,8 +1499,17 @@ class BalasoreViewModel(
                     }.orEmpty()
 
                     remoteReports.forEach { report ->
-                        val prevStatus = lastKnownFirestoreReportStatuses[report.id]
-                        if (prevStatus != null && !prevStatus.equals(report.status, ignoreCase = true)) {
+                        val persistedPrev = context?.let {
+                            com.example.data.notification.CivicIssueStatusPushManager.getLastKnownStatus(it, report.id)
+                        }
+                        val prevStatus = lastKnownFirestoreReportStatuses[report.id] ?: persistedPrev
+                        if (prevStatus == null && context != null) {
+                            com.example.data.notification.CivicIssueStatusPushManager.recordBaselineStatus(
+                                context = context,
+                                reportId = report.id,
+                                rawStatus = report.status
+                            )
+                        } else if (prevStatus != null && !prevStatus.equals(report.status, ignoreCase = true)) {
                             val isOwnedOrTracked = (!currentUid.isNullOrBlank() && report.userId == currentUid) ||
                                 trackedIds.contains(report.id)
                             if (context != null && isOwnedOrTracked &&
@@ -1501,7 +1521,9 @@ class BalasoreViewModel(
                                     title = report.title,
                                     newStatus = report.status,
                                     remark = report.resolutionNotes.orEmpty(),
-                                    previousStatus = prevStatus
+                                    previousStatus = prevStatus,
+                                    category = report.category,
+                                    wardLocation = report.wardLocation
                                 )
                             }
                             // Keep local Room mirror synchronized with the remote Firestore status
@@ -1628,6 +1650,11 @@ class BalasoreViewModel(
                             reportId = savedId,
                             userId = userId
                         )
+                        com.example.data.notification.CivicIssueStatusPushManager.recordBaselineStatus(
+                            context = ctx,
+                            reportId = savedId,
+                            rawStatus = "PENDING"
+                        )
                     }
                     submitCivicReport(
                         title = title,
@@ -1706,6 +1733,8 @@ class BalasoreViewModel(
         var resolvedNotes: String? = null
         var resolvedTitle: String? = null
         var resolvedPrevStatus: String? = null
+        var resolvedCategory: String? = null
+        var resolvedWard: String? = null
 
         val advanceBlock: (List<CivicReportEntity>) -> List<CivicReportEntity> = { list ->
             list.map { report ->
@@ -1724,6 +1753,8 @@ class BalasoreViewModel(
                     resolvedNextStatus = nextStatus
                     resolvedNotes = notes
                     resolvedTitle = report.title
+                    resolvedCategory = report.category
+                    resolvedWard = report.wardLocation
                     report.copy(status = nextStatus, lastUpdatedTimestamp = now, resolutionNotes = notes)
                 } else {
                     report
@@ -1748,6 +1779,8 @@ class BalasoreViewModel(
                     resolvedNextStatus = nextStatus
                     resolvedNotes = notes
                     resolvedTitle = report.title
+                    resolvedCategory = report.category
+                    resolvedWard = report.wardLocation
                 }
                 report.copy(status = nextStatus, lastUpdatedTimestamp = now, resolutionNotes = notes)
             } else {
@@ -1771,7 +1804,9 @@ class BalasoreViewModel(
                         title = resolvedTitle ?: "Civic Eye Report",
                         newStatus = targetStatus,
                         remark = targetNotes,
-                        previousStatus = resolvedPrevStatus
+                        previousStatus = resolvedPrevStatus,
+                        category = resolvedCategory.orEmpty(),
+                        wardLocation = resolvedWard.orEmpty()
                     )
                 }
             }
@@ -1825,7 +1860,7 @@ class BalasoreViewModel(
             viewModelScope.launch {
                 try {
                     if (civicReportRepo != null) {
-                        civicReportRepo?.autoProgressReports()
+                        civicReportRepo?.autoProgressReports(appContext)
                     } else {
                         _uiState.value = _uiState.value.copy(myCivicReports = autoBlock(_uiState.value.myCivicReports))
                     }
@@ -2123,11 +2158,19 @@ class BalasoreViewModel(
      * while fetching fresh local Balasore news stories and the latest trending articles/view counts from Firestore.
      */
     fun refreshNewsFromServer() {
-        viewModelScope.launch {
-            _uiState.value = _uiState.value.copy(
-                isRefreshing = true,
-                lastSyncStatusMessage = "Fetching latest trending articles from Firestore & external sources..."
-            )
+        _uiState.value = _uiState.value.copy(
+            isRefreshing = true,
+            lastSyncStatusMessage = "Fetching new local stories & latest trending articles..."
+        )
+        val scopeDispatcher = if (runCatching { android.os.Looper.getMainLooper() }.getOrNull() != null) {
+            kotlin.coroutines.EmptyCoroutineContext
+        } else {
+            kotlinx.coroutines.Dispatchers.Default
+        }
+        viewModelScope.launch(scopeDispatcher) {
+            try {
+                newsRepo?.refreshNews()
+            } catch (_: Throwable) {}
             try {
                 appContext?.let { ctx ->
                     val fs = com.example.data.firebase.FirestoreService(ctx)
@@ -2135,22 +2178,21 @@ class BalasoreViewModel(
                     newsRepo?.refreshTrendingFromFirestore(fs)
                 }
             } catch (_: Throwable) {}
-            try {
-                com.example.data.sync.HourlyMultiSourceNewsSyndicator.pullAndAutoPublishAllSections(
-                    context = appContext,
-                    forceNetworkRss = true
-                )
-            } catch (_: Throwable) {}
-            try {
-                newsRepo?.refreshNews()
-            } catch (_: Throwable) {}
-            delay(650)
+            if (injectedNewsRepo == null && appContext != null) {
+                try {
+                    com.example.data.sync.HourlyMultiSourceNewsSyndicator.pullAndAutoPublishAllSections(
+                        context = appContext,
+                        forceNetworkRss = true
+                    )
+                } catch (_: Throwable) {}
+            }
+            delay(550)
             val now = System.currentTimeMillis()
             _uiState.value = _uiState.value.copy(
                 isRefreshing = false,
                 lastNewsAutoUpdateTimestamp = now,
                 newsAutoUpdateCycleCount = _uiState.value.newsAutoUpdateCycleCount + 1,
-                lastSyncStatusMessage = "Synced latest trending articles from Firestore & multi-source feeds"
+                lastSyncStatusMessage = "Fetched latest local Balasore stories & multi-source feeds"
             )
         }
     }
@@ -2196,6 +2238,10 @@ class BalasoreViewModel(
                     val dynamicIconUrl = weatherCodeToIconUrl(wCode, isDaytime)
                     val dynamicIconType = weatherCodeToIconType(wCode)
 
+                    val rawWindDirDeg = ((current.windDirection ?: 135) % 360 + 360) % 360
+                    val compassPoints = listOf("N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE", "S", "SSW", "SW", "WSW", "W", "WNW", "NW", "NNW")
+                    val windCardinal = compassPoints[((rawWindDirDeg + 11.25) / 22.5).toInt() % 16]
+
                     val updatedWeather = _uiState.value.weather.copy(
                         tempCelsius = tempC,
                         condition = conditionStr,
@@ -2212,7 +2258,9 @@ class BalasoreViewModel(
                         weatherCode = wCode,
                         conditionIconUrl = dynamicIconUrl,
                         iconType = dynamicIconType,
-                        isDay = isDaytime
+                        isDay = isDaytime,
+                        windDirectionDeg = rawWindDirDeg,
+                        windDirectionCardinal = windCardinal
                     )
 
                     // Parse next 24 hourly steps
@@ -2751,17 +2799,19 @@ class BalasoreViewModel(
                 fetchLiveEmergencyAlerts()
                 refreshDailyPulse()
                 try {
-                    civicReportRepo?.autoProgressReports()
-                } catch (_: Throwable) {}
-                try {
-                    com.example.data.sync.HourlyMultiSourceNewsSyndicator.pullAndAutoPublishAllSections(
-                        context = appContext,
-                        forceNetworkRss = true
-                    )
-                } catch (_: Throwable) {}
-                try {
                     newsRepo?.refreshNews()
                 } catch (_: Throwable) {}
+                try {
+                    civicReportRepo?.autoProgressReports()
+                } catch (_: Throwable) {}
+                if (injectedNewsRepo == null) {
+                    try {
+                        com.example.data.sync.HourlyMultiSourceNewsSyndicator.pullAndAutoPublishAllSections(
+                            context = appContext,
+                            forceNetworkRss = true
+                        )
+                    } catch (_: Throwable) {}
+                }
                 delay(800)
                 _uiState.value = _uiState.value.copy(isRefreshing = false)
             }
@@ -2992,14 +3042,16 @@ class BalasoreViewModel(
         )
         viewModelScope.launch {
             try {
-                com.example.data.sync.HourlyMultiSourceNewsSyndicator.pullAndAutoPublishAllSections(
-                    context = appContext,
-                    forceNetworkRss = true
-                )
-            } catch (_: Throwable) {}
-            try {
                 newsRepo?.refreshNews()
             } catch (_: Throwable) {}
+            if (injectedNewsRepo == null) {
+                try {
+                    com.example.data.sync.HourlyMultiSourceNewsSyndicator.pullAndAutoPublishAllSections(
+                        context = appContext,
+                        forceNetworkRss = true
+                    )
+                } catch (_: Throwable) {}
+            }
             try {
                 refreshDailyPulse()
             } catch (_: Throwable) {}

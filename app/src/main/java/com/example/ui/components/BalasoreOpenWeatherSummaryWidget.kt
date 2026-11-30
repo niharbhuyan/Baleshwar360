@@ -116,7 +116,7 @@ data class BalasoreWidgetDistrictNode(
 private val BALASORE_WIDGET_DISTRICT_NODES = listOf(
     BalasoreWidgetDistrictNode(
         id = "balasore_town",
-        nameEn = "Balasore Town HQ",
+        nameEn = "Baleshwar Town HQ",
         nameOr = "ବାଲେଶ୍ୱର ସହର",
         zoneTypeEn = "Fakir Mohan Golai • District HQ",
         zoneTypeOr = "ଫକିର ମୋହନ ଗୋଲେଇ • ଜିଲ୍ଲା ମୁଖ୍ୟାଳୟ",
@@ -136,7 +136,7 @@ private val BALASORE_WIDGET_DISTRICT_NODES = listOf(
         id = "talasari_subarnarekha",
         nameEn = "Talasari & Bhograi",
         nameOr = "ତାଳସାରୀ ଓ ଭୋଗରାଇ",
-        zoneTypeEn = "North Balasore • Subarnarekha Mouth",
+        zoneTypeEn = "North Baleshwar • Subarnarekha Mouth",
         zoneTypeOr = "ଉତ୍ତର ବାଲେଶ୍ୱର • ସୁବର୍ଣ୍ଣରେଖା ମୁହାଣ",
         lat = 21.6225,
         lon = 87.4058
@@ -253,7 +253,7 @@ fun BalasoreOpenWeatherSummaryWidget(
                 val alertSummary = if (topAlert != null) {
                     "⚠️ ${topAlert.severity.levelName}: ${topAlert.title} (${node.nameEn})"
                 } else {
-                    "✅ All Clear in ${node.nameEn} • Normal Balasore Coastal Conditions"
+                    "✅ All Clear in ${node.nameEn} • Normal Baleshwar Coastal Conditions"
                 }
 
                 BalasoreWeatherWidgetProvider.saveWidgetData(
@@ -427,7 +427,7 @@ fun BalasoreOpenWeatherSummaryWidget(
                     ) {
                         Icon(
                             imageVector = Icons.Default.LocationOn,
-                            contentDescription = "Balasore District Location",
+                            contentDescription = "Baleshwar District Location",
                             tint = Color(0xFF0284C7),
                             modifier = Modifier.size(19.dp)
                         )
@@ -436,7 +436,7 @@ fun BalasoreOpenWeatherSummaryWidget(
                     Column {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
-                                text = if (isOdia) "ବାଲେଶ୍ୱର ଜିଲ୍ଲା ପାଣିପାଗ ଓ ପୂର୍ବାନୁମାନ" else "Balasore Weather Forecast Widget",
+                                text = if (isOdia) "ବାଲେଶ୍ୱର ଜିଲ୍ଲା ପାଣିପାଗ ଓ ପୂର୍ବାନୁମାନ" else "Baleshwar Weather Forecast Widget",
                                 style = MaterialTheme.typography.titleMedium.copy(
                                     fontWeight = FontWeight.ExtraBold,
                                     fontSize = 14.5.sp,
@@ -537,7 +537,7 @@ fun BalasoreOpenWeatherSummaryWidget(
                     ) {
                         Icon(
                             imageVector = Icons.Default.Refresh,
-                            contentDescription = "Refresh Balasore Weather",
+                            contentDescription = "Refresh Baleshwar Weather",
                             tint = Color(0xFF0284C7),
                             modifier = Modifier
                                 .size(17.dp)
@@ -796,13 +796,13 @@ fun BalasoreOpenWeatherSummaryWidget(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(
                             imageVector = Icons.Default.CalendarMonth,
-                            contentDescription = "5-Day Balasore Forecast",
+                            contentDescription = "5-Day Baleshwar Forecast",
                             tint = Color(0xFF0284C7),
                             modifier = Modifier.size(14.dp)
                         )
                         Spacer(modifier = Modifier.width(5.dp))
                         Text(
-                            text = if (isOdia) "୫-ଦିନିଆ ବାଲେଶ୍ୱର ପାଣିପାଗ ପୂର୍ବାନୁମାନ" else "5-Day Balasore District Forecast",
+                            text = if (isOdia) "୫-ଦିନିଆ ବାଲେଶ୍ୱର ପାଣିପାଗ ପୂର୍ବାନୁମାନ" else "5-Day Baleshwar District Forecast",
                             fontSize = 11.5.sp,
                             fontWeight = FontWeight.ExtraBold,
                             color = BentoSlate900
@@ -961,7 +961,7 @@ fun BalasoreOpenWeatherSummaryWidget(
                                 ) {
                                     Icon(
                                         imageVector = Icons.Default.Share,
-                                        contentDescription = "Share Balasore Severe Weather Alert",
+                                        contentDescription = "Share Baleshwar Severe Weather Alert",
                                         tint = alertAccent,
                                         modifier = Modifier.size(14.dp)
                                     )
@@ -1180,7 +1180,7 @@ fun BalasoreOpenWeatherSummaryWidget(
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
-                                text = if (isOdia) "ବାଲେଶ୍ୱର ଓ ଚାନ୍ଦିପୁରରେ ପାଣିପାଗ ସ୍ୱାଭାବିକ ରହିଛି" else "All Clear: Normal Weather for Balasore & Coast",
+                                text = if (isOdia) "ବାଲେଶ୍ୱର ଓ ଚାନ୍ଦିପୁରରେ ପାଣିପାଗ ସ୍ୱାଭାବିକ ରହିଛି" else "All Clear: Normal Weather for Baleshwar & Coast",
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 color = Color(0xFF166534),
@@ -1356,7 +1356,7 @@ fun BalasoreOpenWeatherSummaryWidget(
                                 Toast.makeText(
                                     context,
                                     if (isOdia) "ହୋମ୍ ସ୍କ୍ରିନ୍ ପାଣିପାଗ ୱିଜେଟ୍ ଅପଡେଟ୍ ହେଲା!"
-                                    else "Balasore Home Screen Weather Widget synced!",
+                                    else "Baleshwar Home Screen Weather Widget synced!",
                                     Toast.LENGTH_SHORT
                                 ).show()
                             }

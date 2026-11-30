@@ -11,6 +11,7 @@ data class OpenWeatherCurrentResponse(
     @Json(name = "main") val main: OpenWeatherMain? = null,
     @Json(name = "visibility") val visibility: Int? = null,
     @Json(name = "wind") val wind: OpenWeatherWind? = null,
+    @Json(name = "rain") val rain: OpenWeatherRain? = null,
     @Json(name = "clouds") val clouds: OpenWeatherClouds? = null,
     @Json(name = "dt") val dt: Long? = null,
     @Json(name = "sys") val sys: OpenWeatherSys? = null,
@@ -36,6 +37,7 @@ data class OpenWeatherForecastItem(
     @Json(name = "weather") val weather: List<OpenWeatherCondition> = emptyList(),
     @Json(name = "clouds") val clouds: OpenWeatherClouds? = null,
     @Json(name = "wind") val wind: OpenWeatherWind? = null,
+    @Json(name = "rain") val rain: OpenWeatherRain? = null,
     @Json(name = "visibility") val visibility: Int? = null,
     @Json(name = "pop") val pop: Double? = null,
     @Json(name = "dt_txt") val dtTxt: String? = null
@@ -77,6 +79,12 @@ data class OpenWeatherWind(
 @JsonClass(generateAdapter = true)
 data class OpenWeatherClouds(
     @Json(name = "all") val all: Int? = null
+)
+
+@JsonClass(generateAdapter = true)
+data class OpenWeatherRain(
+    @Json(name = "1h") val oneHour: Double? = null,
+    @Json(name = "3h") val threeHours: Double? = null
 )
 
 @JsonClass(generateAdapter = true)

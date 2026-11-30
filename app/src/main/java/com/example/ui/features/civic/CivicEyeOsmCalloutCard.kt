@@ -81,13 +81,7 @@ internal fun CivicEyeOsmIncidentCalloutCard(
     val severityLevel = com.example.ui.screens.CivicEyeLayersMapHelper.classifySeverity(report.urgency)
     val urgencyColor = severityLevel.accentColor
 
-    val decodedBase64Bitmap = remember(report.photoUri) {
-        if (!report.photoUri.isNullOrBlank() && report.photoUri.startsWith("data:image")) {
-            CivicEyeMediaAndLocationHelper.decodeBase64Photo(report.photoUri)
-        } else {
-            null
-        }
-    }
+    val reportPhotos = remember(report.photoUri) { report.attachedPhotos }
 
     Card(
         modifier = modifier
@@ -322,30 +316,33 @@ internal fun CivicEyeOsmIncidentCalloutCard(
                     }
                 }
 
-                if (report.hasPhotoAttached && !report.photoUri.isNullOrBlank()) {
+                if (report.hasPhotoAttached && reportPhotos.size == 1) {
                     Surface(
                         shape = RoundedCornerShape(12.dp),
                         color = MaterialTheme.colorScheme.surfaceVariant,
                         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                         modifier = Modifier.size(76.dp)
                     ) {
-                        if (decodedBase64Bitmap != null) {
-                            Image(
-                                bitmap = decodedBase64Bitmap.asImageBitmap(),
-                                contentDescription = report.title,
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier.fillMaxSize()
-                            )
-                        } else {
-                            AsyncImage(
-                                model = report.photoUri,
-                                contentDescription = report.title,
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier.fillMaxSize()
-                            )
-                        }
+                        CivicEvidencePhotoView(
+                            photoSource = reportPhotos.first(),
+                            contentDescription = report.title,
+                            wardLocation = report.wardLocation,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize()
+                        )
                     }
                 }
+            }
+
+            if (report.hasPhotoAttached && reportPhotos.size > 1) {
+                Spacer(modifier = Modifier.height(10.dp))
+                CivicReportPhotoGallery(
+                    photos = reportPhotos,
+                    reportId = "callout_${report.id}",
+                    reportTitle = report.title,
+                    wardLocation = report.geoAddress?.takeIf { it.isNotBlank() } ?: report.wardLocation,
+                    height = 148.dp
+                )
             }
 
             Spacer(modifier = Modifier.height(10.dp))

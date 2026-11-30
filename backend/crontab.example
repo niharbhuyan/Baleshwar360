@@ -1,0 +1,10 @@
+# Baleshwar 360 (Balasore, Odisha) — Production Crontab Schedule
+# Install with: crontab backend/crontab.example
+SHELL=/bin/bash
+CRON_TZ=Asia/Kolkata
+
+# 1. Daily 06:00 AM IST: Fetch, filter, categorize, and store Balasore news + weather
+0 6 * * * cd /app/applet && /usr/bin/python3 backend/scheduler.py --run-once >> backend/data/daily_sync.log 2>&1
+
+# 2. Every 30 minutes: Poll OpenWeatherMap stations & refresh active Balasore severe weather alerts
+*/30 * * * * cd /app/applet && /usr/bin/python3 backend/scheduler.py --weather-only >> backend/data/weather_alerts.log 2>&1

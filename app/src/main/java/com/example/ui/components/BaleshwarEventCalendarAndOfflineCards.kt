@@ -331,7 +331,7 @@ fun BaleshwarEventCalendarCard(
                         androidx.compose.material3.OutlinedTextField(
                             value = newEventTitle,
                             onValueChange = { newEventTitle = it },
-                            label = { Text("Event Title (e.g., Balasore Marathon / Town Hall)", fontSize = 11.sp) },
+                            label = { Text("Event Title (e.g., Baleshwar Marathon / Town Hall)", fontSize = 11.sp) },
                             singleLine = true,
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -955,7 +955,7 @@ fun OfflineModeStorageDashboardCard(
                         windGusts = 21.0,
                         humidity = weatherFallback.main?.humidity ?: 74,
                         alertLevel = "NORMAL",
-                        alertTitle = "Balasore Coastal Advisory",
+                        alertTitle = "Baleshwar Coastal Advisory",
                         alertMessage = "Normal Bay of Bengal coastal conditions",
                         tideState = "LOW_TIDE",
                         tideDescription = "Sea receded ~4.8 km at Chandipur",
@@ -988,7 +988,7 @@ fun OfflineModeStorageDashboardCard(
                         lastSyncedAt = System.currentTimeMillis(),
                         itemCount = 1 + dailyEntities.size,
                         status = "CACHED",
-                        cacheLabel = "Balasore Weather & 3-Day Forecast",
+                        cacheLabel = "Baleshwar Weather & 3-Day Forecast",
                         details = "Current + 3-Day Forecast cached in Room"
                     )
                 )
@@ -2163,11 +2163,16 @@ fun HotspotSwipeablePhotoGallery(
                 title = if (isOdia) spot.odiaName else spot.name,
                 subtitle = "Panoramic View • ${spot.location}",
                 badge = "1/3 • ${spot.category.uppercase(Locale.US)}",
-                gradientColors = listOf(Color(0xFF0C4A6E), Color(0xFF0284C7), Color(0xFF38BDF8)),
+                gradientColors = when {
+                    spot.category.contains("Picnic", ignoreCase = true) -> listOf(Color(0xFF14532D), Color(0xFF16A34A), Color(0xFF4ADE80))
+                    spot.category.contains("Temple", ignoreCase = true) -> listOf(Color(0xFF7C2D12), Color(0xFFEA580C), Color(0xFFFB923C))
+                    else -> listOf(Color(0xFF0C4A6E), Color(0xFF0284C7), Color(0xFF38BDF8))
+                },
                 emoji = when {
                     spot.category.contains("Beach", ignoreCase = true) -> "🏖️"
                     spot.category.contains("Temple", ignoreCase = true) -> "🛕"
-                    spot.category.contains("Wildlife", ignoreCase = true) -> "🐘"
+                    spot.category.contains("Picnic", ignoreCase = true) -> "🧺"
+                    spot.category.contains("Wildlife", ignoreCase = true) || spot.category.contains("Eco", ignoreCase = true) -> "🐘"
                     else -> "🏛️"
                 }
             ),

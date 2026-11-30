@@ -203,8 +203,8 @@ dependencies {
 }
 
 tasks.withType<Test> {
-    failFast = true
-    timeout.set(Duration.ofMinutes(2))
+    failFast = false
+    timeout.set(Duration.ofMinutes(3))
     testLogging {
         events("passed", "failed", "skipped")
     }

@@ -121,8 +121,8 @@ fun CivicEyeComponent(
     var selectedWard by remember { mutableStateOf("Ward 14 - OT Road / Phandi Chhak") }
     var issueDescription by remember { mutableStateOf("") }
     var selectedUrgency by remember { mutableStateOf("HIGH") }
-    var attachedPhotoUri by remember { mutableStateOf<String?>(null) }
-    var attachedPhotoBitmap by remember { mutableStateOf<Bitmap?>(null) }
+    var attachedPhotoUris by remember { mutableStateOf<List<String>>(emptyList()) }
+    var attachedPhotoBitmaps by remember { mutableStateOf<List<Bitmap>>(emptyList()) }
     var attachedPhotoBase64 by remember { mutableStateOf<String?>(null) }
     var isEncodingPhoto by remember { mutableStateOf(false) }
     var queueWhenOnlineMode by remember { mutableStateOf(false) }
@@ -217,17 +217,18 @@ fun CivicEyeComponent(
         ) {
             issueTitle = ""
             issueDescription = ""
-            attachedPhotoBitmap = null
-            attachedPhotoUri = null
+            attachedPhotoBitmaps = emptyList()
+            attachedPhotoUris = emptyList()
             attachedPhotoBase64 = null
         }
     }
 
-    // Search & Filter in Feed
+    // Search, Sort & Filter in Feed
     var searchQuery by remember { mutableStateOf("") }
     var feedStatusFilter by remember { mutableStateOf("ALL") }
     var feedCategoryFilter by remember { mutableStateOf("ALL") }
     var feedUrgencyFilter by remember { mutableStateOf("ALL") }
+    var feedSortOrder by remember { mutableStateOf(CivicReportSortOrder.NEWEST) }
     var showFeedFilterSheet by remember { mutableStateOf(false) }
     var focusedMapReportId by remember { mutableStateOf<String?>(null) }
 
@@ -238,7 +239,8 @@ fun CivicEyeComponent(
     // Combined Room + Firestore Reports across all tabs
     val allCombinedReports = remember(myReports, firestoreReports) {
         val firestoreAsEntities = firestoreReports.map { f ->
-            val resolvedPhoto = f.photoBase64?.takeIf { it.isNotBlank() } ?: f.photoUrl
+            val mergedPhotos = CivicPhotoCodec.mergePhotoSources(f.photoBase64, f.photoUrl)
+            val resolvedPhoto = CivicPhotoCodec.encodePhotos(mergedPhotos)
             CivicReportEntity(
                 id = f.id,
                 title = f.title,
@@ -254,7 +256,7 @@ fun CivicEyeComponent(
                 assignedDepartment = "Balasore Municipality Grievance Cell",
                 reportedTimestamp = f.reportedTimestamp,
                 lastUpdatedTimestamp = f.lastUpdatedTimestamp,
-                hasPhotoAttached = !resolvedPhoto.isNullOrBlank(),
+                hasPhotoAttached = mergedPhotos.isNotEmpty(),
                 photoUri = resolvedPhoto,
                 latitude = f.latitude,
                 longitude = f.longitude,
@@ -284,24 +286,53 @@ fun CivicEyeComponent(
         )
     }
 
-    // Camera / Single-Photo Evidence Launchers (Full-resolution FileProvider TakePicture + Photo Picker)
+    // Camera & Multi-Photo Picker Evidence Launchers (FileProvider TakePicture + PickMultipleVisualMedia)
     // Persisted via rememberSaveable so captured photos survive rotation/process recreation while Camera is open
     var pendingCameraPhotoUriString by rememberSaveable { mutableStateOf<String?>(null) }
     var pendingCameraPhotoPath by rememberSaveable { mutableStateOf<String?>(null) }
     var cameraPermissionDeniedMessage by remember { mutableStateOf<String?>(null) }
     var showFullPhotoPreview by remember { mutableStateOf(false) }
 
+    val reencodeAttachedPhotos: (List<Bitmap>) -> Unit = { bitmaps ->
+        coroutineScope.launch {
+            isEncodingPhoto = true
+            attachedPhotoBase64 = CivicEyeMediaAndLocationHelper.encodeBitmapsForFirestore(bitmaps)
+            isEncodingPhoto = false
+        }
+    }
+
     val photoPickerLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.PickVisualMedia()
-    ) { uri ->
-        if (uri != null) {
+        contract = ActivityResultContracts.PickMultipleVisualMedia(maxItems = CivicPhotoCodec.MAX_PHOTOS)
+    ) { uris ->
+        if (uris.isNotEmpty()) {
             cameraPermissionDeniedMessage = null
-            attachedPhotoUri = uri.toString()
+            val remainingSlots = (CivicPhotoCodec.MAX_PHOTOS - attachedPhotoUris.size).coerceAtLeast(0)
+            val chosen = uris.take(remainingSlots)
+            if (chosen.isEmpty()) {
+                Toast.makeText(
+                    context,
+                    if (isOdia) "ସର୍ବାଧିକ ${CivicPhotoCodec.MAX_PHOTOS} ଫଟୋ ଯୋଡ଼ାଯାଇପାରିବ" else "Maximum ${CivicPhotoCodec.MAX_PHOTOS} photos attached",
+                    Toast.LENGTH_SHORT
+                ).show()
+                return@rememberLauncherForActivityResult
+            }
             coroutineScope.launch {
                 isEncodingPhoto = true
-                val bmp = CivicEyeMediaAndLocationHelper.decodeSampledBitmap(context, uri = uri)
-                attachedPhotoBitmap = bmp
-                attachedPhotoBase64 = bmp?.let { CivicEyeMediaAndLocationHelper.encodeBitmapForFirestore(it) }
+                val newUris = attachedPhotoUris.toMutableList()
+                val newBitmaps = attachedPhotoBitmaps.toMutableList()
+                for (uri in chosen) {
+                    val uriStr = uri.toString()
+                    if (uriStr !in newUris && newUris.size < CivicPhotoCodec.MAX_PHOTOS) {
+                        val bmp = CivicEyeMediaAndLocationHelper.decodeSampledBitmap(context, uri = uri)
+                        newUris.add(uriStr)
+                        if (bmp != null) {
+                            newBitmaps.add(bmp)
+                        }
+                    }
+                }
+                attachedPhotoUris = newUris
+                attachedPhotoBitmaps = newBitmaps
+                attachedPhotoBase64 = CivicEyeMediaAndLocationHelper.encodeBitmapsForFirestore(newBitmaps)
                 isEncodingPhoto = false
             }
         }
@@ -314,8 +345,7 @@ fun CivicEyeComponent(
         val capturedFile = pendingCameraPhotoPath?.let { File(it) }
         if (saved && capturedUri != null) {
             cameraPermissionDeniedMessage = null
-            // Enforce single-photo attachment by replacing any previously attached photo
-            attachedPhotoUri = capturedUri.toString()
+            val uriStr = capturedUri.toString()
             coroutineScope.launch {
                 isEncodingPhoto = true
                 val bmp = CivicEyeMediaAndLocationHelper.decodeSampledBitmap(
@@ -323,13 +353,20 @@ fun CivicEyeComponent(
                     file = capturedFile,
                     uri = capturedUri
                 )
-                attachedPhotoBitmap = bmp
-                attachedPhotoBase64 = bmp?.let { CivicEyeMediaAndLocationHelper.encodeBitmapForFirestore(it) }
+                val nextUris = (attachedPhotoUris + uriStr).distinct().take(CivicPhotoCodec.MAX_PHOTOS)
+                val nextBitmaps = if (bmp != null) {
+                    (attachedPhotoBitmaps + bmp).take(CivicPhotoCodec.MAX_PHOTOS)
+                } else {
+                    attachedPhotoBitmaps
+                }
+                attachedPhotoUris = nextUris
+                attachedPhotoBitmaps = nextBitmaps
+                attachedPhotoBase64 = CivicEyeMediaAndLocationHelper.encodeBitmapsForFirestore(nextBitmaps)
                 isEncodingPhoto = false
             }
             Toast.makeText(
                 context,
-                if (isOdia) "ଫଟୋ ସଂଲଗ୍ନ ହୋଇଛି!" else "Photo captured and ready for Firestore!",
+                if (isOdia) "ଫଟୋ ସଂଲଗ୍ନ ହୋଇଛି!" else "Photo captured and added to report gallery!",
                 Toast.LENGTH_SHORT
             ).show()
         } else {
@@ -881,7 +918,7 @@ fun CivicEyeComponent(
                     )
                 }
 
-                // 8. SINGLE-PHOTO CAMERA EVIDENCE CAPTURE (Pothole / Drainage Issue)
+                // 8. MULTI-PHOTO CAMERA & GALLERY EVIDENCE CAPTURE (Up to 4 Photos)
                 item {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -890,22 +927,22 @@ fun CivicEyeComponent(
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = if (isOdia) "ଫଟୋ ଅପଲୋଡ୍ (Firestore ସଂରକ୍ଷଣ)" else stringResource(R.string.civic_eye_photo_upload_title),
+                                text = if (isOdia) "ଫଟୋ ଅପଲୋଡ୍ (ସର୍ବାଧିକ ୪ ଫଟୋ)" else stringResource(R.string.civic_eye_photo_upload_title),
                                 style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold)
                             )
                             Text(
-                                text = if (isOdia) "ଖାଲଖମା, ଆବର୍ଜନା କିମ୍ବା ନାଳ ସମସ୍ୟାର ଫଟୋ କ୍ୟାମେରା କିମ୍ବା ଗ୍ୟାଲେରୀରୁ ଯୋଡ଼ନ୍ତୁ" else stringResource(R.string.civic_eye_photo_upload_desc),
+                                text = if (isOdia) "ଖାଲଖମା, ଆବର୍ଜନା କିମ୍ବା ନାଳ ସମସ୍ୟାର ଏକାଧିକ ଫଟୋ କ୍ୟାମେରା କିମ୍ବା ଗ୍ୟାଲେରୀରୁ ଯୋଡ଼ନ୍ତୁ" else stringResource(R.string.civic_eye_multi_photo_hint),
                                 fontSize = 11.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
-                        if (attachedPhotoUri != null) {
+                        if (attachedPhotoUris.isNotEmpty()) {
                             Surface(
                                 shape = RoundedCornerShape(8.dp),
                                 color = Color(0xFFDCFCE7)
                             ) {
                                 Text(
-                                    text = "1 / 1 Photo",
+                                    text = "${attachedPhotoUris.size} / ${CivicPhotoCodec.MAX_PHOTOS} Photos",
                                     color = Color(0xFF15803D),
                                     fontSize = 10.sp,
                                     fontWeight = FontWeight.Bold,
@@ -960,164 +997,143 @@ fun CivicEyeComponent(
                         }
                     }
 
-                    if (attachedPhotoBitmap != null || attachedPhotoUri != null) {
+                    if (attachedPhotoUris.isNotEmpty()) {
                         Card(
                             shape = RoundedCornerShape(12.dp),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .testTag("civic_eye_attached_photo_card")
                         ) {
-                            Column {
-                                Box(
+                            Column(modifier = Modifier.padding(10.dp)) {
+                                CivicReportPhotoGallery(
+                                    photos = attachedPhotoUris,
+                                    reportId = "draft_preview",
+                                    reportTitle = issueTitle.ifBlank { stringResource(R.string.civic_eye_camera_preview_title) },
+                                    wardLocation = selectedWard,
+                                    height = 176.dp
+                                )
+
+                                Spacer(modifier = Modifier.height(8.dp))
+
+                                // Individual photo thumbnail strip with per-photo delete button
+                                LazyRow(
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .height(190.dp)
-                                        .clickable { showFullPhotoPreview = true }
-                                        .testTag("civic_eye_photo_preview_box")
+                                        .testTag("civic_eye_attached_photo_strip")
                                 ) {
-                                    if (attachedPhotoBitmap != null) {
-                                        androidx.compose.foundation.Image(
-                                            bitmap = attachedPhotoBitmap!!.asImageBitmap(),
-                                            contentDescription = stringResource(R.string.civic_eye_camera_preview_title),
-                                            modifier = Modifier.fillMaxSize(),
-                                            contentScale = ContentScale.Crop
-                                        )
-                                    } else {
-                                        AsyncImage(
-                                            model = attachedPhotoUri,
-                                            contentDescription = stringResource(R.string.civic_eye_camera_preview_title),
-                                            modifier = Modifier.fillMaxSize(),
-                                            contentScale = ContentScale.Crop
-                                        )
-                                    }
-
-                                    Surface(
-                                        color = Color.Black.copy(alpha = 0.65f),
-                                        shape = RoundedCornerShape(bottomStart = 8.dp),
-                                        modifier = Modifier.align(Alignment.TopEnd)
-                                    ) {
-                                        IconButton(
-                                            onClick = {
-                                                attachedPhotoBitmap = null
-                                                attachedPhotoUri = null
-                                                attachedPhotoBase64 = null
-                                            },
+                                    items(attachedPhotoUris.size) { index ->
+                                        val uriStr = attachedPhotoUris[index]
+                                        val bmp = attachedPhotoBitmaps.getOrNull(index)
+                                        Box(
                                             modifier = Modifier
-                                                .size(48.dp)
-                                                .testTag("civic_eye_remove_photo_btn")
+                                                .size(64.dp)
+                                                .clip(RoundedCornerShape(10.dp))
+                                                .border(
+                                                    1.dp,
+                                                    MaterialTheme.colorScheme.outlineVariant,
+                                                    RoundedCornerShape(10.dp)
+                                                )
                                         ) {
-                                            Icon(Icons.Default.Delete, contentDescription = "Remove Photo", tint = Color.White, modifier = Modifier.size(20.dp))
-                                        }
-                                    }
-
-                                    Surface(
-                                        color = Color.Black.copy(alpha = 0.65f),
-                                        shape = RoundedCornerShape(topEnd = 8.dp),
-                                        modifier = Modifier.align(Alignment.BottomStart)
-                                    ) {
-                                        val photoLocationLabel = gpsFix?.let {
-                                            String.format(Locale.US, "📍 %.4f, %.4f", it.latitude, it.longitude)
-                                        } ?: "📍 $selectedWard"
-                                        Text(
-                                            text = if (isEncodingPhoto) {
-                                                "Compressing photo for Firestore…"
-                                            } else if (attachedPhotoBase64 != null) {
-                                                "$photoLocationLabel • ${stringResource(R.string.civic_eye_photo_ready_firestore)}"
+                                            if (bmp != null) {
+                                                androidx.compose.foundation.Image(
+                                                    bitmap = bmp.asImageBitmap(),
+                                                    contentDescription = "Attached photo ${index + 1}",
+                                                    contentScale = ContentScale.Crop,
+                                                    modifier = Modifier.fillMaxSize()
+                                                )
                                             } else {
-                                                "$photoLocationLabel • ${stringResource(R.string.civic_eye_camera_tap_to_zoom)}"
-                                            },
-                                            color = Color.White,
-                                            fontSize = 10.5.sp,
-                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                                        )
-                                    }
-                                }
-
-                                if (showFullPhotoPreview) {
-                                    Dialog(onDismissRequest = { showFullPhotoPreview = false }) {
-                                        Card(
-                                            shape = RoundedCornerShape(16.dp),
-                                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-                                        ) {
-                                            Column(modifier = Modifier.padding(12.dp)) {
-                                                Row(
-                                                    modifier = Modifier.fillMaxWidth(),
-                                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                                    verticalAlignment = Alignment.CenterVertically
-                                                ) {
-                                                    Text(
-                                                        text = stringResource(R.string.civic_eye_camera_preview_title),
-                                                        style = MaterialTheme.typography.titleSmall,
-                                                        fontWeight = FontWeight.Bold
+                                                AsyncImage(
+                                                    model = uriStr,
+                                                    contentDescription = "Attached photo ${index + 1}",
+                                                    contentScale = ContentScale.Crop,
+                                                    modifier = Modifier.fillMaxSize()
+                                                )
+                                            }
+                                            Surface(
+                                                color = Color.Black.copy(alpha = 0.72f),
+                                                shape = CircleShape,
+                                                modifier = Modifier
+                                                    .align(Alignment.TopEnd)
+                                                    .padding(3.dp)
+                                                    .size(22.dp)
+                                                    .clickable {
+                                                        BalasoreHapticHelper.vibrateButtonClick(context)
+                                                        val nextUris = attachedPhotoUris.filterIndexed { i, _ -> i != index }
+                                                        val nextBmps = attachedPhotoBitmaps.filterIndexed { i, _ -> i != index }
+                                                        attachedPhotoUris = nextUris
+                                                        attachedPhotoBitmaps = nextBmps
+                                                        if (nextBmps.isEmpty()) {
+                                                            attachedPhotoBase64 = null
+                                                        } else {
+                                                            reencodeAttachedPhotos(nextBmps)
+                                                        }
+                                                    }
+                                                    .testTag("civic_eye_remove_photo_btn_$index")
+                                            ) {
+                                                Box(contentAlignment = Alignment.Center) {
+                                                    Icon(
+                                                        imageVector = Icons.Default.Close,
+                                                        contentDescription = "Remove photo ${index + 1}",
+                                                        tint = Color.White,
+                                                        modifier = Modifier.size(13.dp)
                                                     )
-                                                    IconButton(
-                                                        onClick = { showFullPhotoPreview = false },
-                                                        modifier = Modifier.size(48.dp)
-                                                    ) {
-                                                        Icon(Icons.Default.Close, contentDescription = "Close preview")
-                                                    }
-                                                }
-                                                Box(
-                                                    modifier = Modifier
-                                                        .fillMaxWidth()
-                                                        .heightIn(min = 240.dp, max = 420.dp)
-                                                        .clip(RoundedCornerShape(12.dp))
-                                                ) {
-                                                    if (attachedPhotoBitmap != null) {
-                                                        androidx.compose.foundation.Image(
-                                                            bitmap = attachedPhotoBitmap!!.asImageBitmap(),
-                                                            contentDescription = stringResource(R.string.civic_eye_camera_preview_title),
-                                                            modifier = Modifier.fillMaxSize(),
-                                                            contentScale = ContentScale.Fit
-                                                        )
-                                                    } else {
-                                                        AsyncImage(
-                                                            model = attachedPhotoUri,
-                                                            contentDescription = stringResource(R.string.civic_eye_camera_preview_title),
-                                                            modifier = Modifier.fillMaxSize(),
-                                                            contentScale = ContentScale.Fit
-                                                        )
-                                                    }
                                                 }
                                             }
                                         }
                                     }
                                 }
 
+                                Spacer(modifier = Modifier.height(8.dp))
+
                                 Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 10.dp, vertical = 8.dp),
+                                    modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
-                                    OutlinedButton(
-                                        onClick = requestCameraAndCapture,
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .heightIn(min = 48.dp)
-                                            .testTag("civic_eye_retake_photo_btn"),
-                                        shape = RoundedCornerShape(10.dp)
-                                    ) {
-                                        Icon(Icons.Default.CameraAlt, contentDescription = "Retake photo", modifier = Modifier.size(16.dp))
-                                        Spacer(modifier = Modifier.width(6.dp))
-                                        Text(if (isOdia) "ପୁନଃ ଫଟୋ ଉଠାନ୍ତୁ" else "Retake Photo", fontSize = 12.sp)
+                                    if (attachedPhotoUris.size < CivicPhotoCodec.MAX_PHOTOS) {
+                                        OutlinedButton(
+                                            onClick = requestCameraAndCapture,
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .heightIn(min = 48.dp)
+                                                .testTag("civic_eye_add_camera_photo_btn"),
+                                            shape = RoundedCornerShape(10.dp)
+                                        ) {
+                                            Icon(Icons.Default.CameraAlt, contentDescription = "Add camera photo", modifier = Modifier.size(16.dp))
+                                            Spacer(modifier = Modifier.width(6.dp))
+                                            Text(if (isOdia) "+ କ୍ୟାମେରା" else "+ Camera", fontSize = 12.sp)
+                                        }
+                                        OutlinedButton(
+                                            onClick = {
+                                                BalasoreHapticHelper.vibrateButtonClick(context)
+                                                photoPickerLauncher.launch(
+                                                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                                                )
+                                            },
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .heightIn(min = 48.dp)
+                                                .testTag("civic_eye_add_gallery_photo_btn"),
+                                            shape = RoundedCornerShape(10.dp)
+                                        ) {
+                                            Icon(Icons.Default.AddPhotoAlternate, contentDescription = "Add gallery photos", modifier = Modifier.size(16.dp))
+                                            Spacer(modifier = Modifier.width(6.dp))
+                                            Text(if (isOdia) "+ ଗ୍ୟାଲେରୀ" else "+ Gallery", fontSize = 12.sp)
+                                        }
                                     }
                                     OutlinedButton(
                                         onClick = {
                                             BalasoreHapticHelper.vibrateButtonClick(context)
-                                            attachedPhotoBitmap = null
-                                            attachedPhotoUri = null
+                                            attachedPhotoBitmaps = emptyList()
+                                            attachedPhotoUris = emptyList()
                                             attachedPhotoBase64 = null
                                         },
                                         modifier = Modifier
-                                            .weight(1f)
                                             .heightIn(min = 48.dp)
                                             .testTag("civic_eye_clear_photo_btn"),
                                         shape = RoundedCornerShape(10.dp)
                                     ) {
-                                        Icon(Icons.Default.Delete, contentDescription = "Remove attached photo", modifier = Modifier.size(16.dp))
-                                        Spacer(modifier = Modifier.width(6.dp))
-                                        Text(if (isOdia) "ଫଟୋ ହଟାନ୍ତୁ" else "Remove", fontSize = 12.sp)
+                                        Icon(Icons.Default.Delete, contentDescription = "Clear all photos", modifier = Modifier.size(16.dp))
                                     }
                                 }
                             }
@@ -1153,9 +1169,9 @@ fun CivicEyeComponent(
                                     .testTag("civic_eye_gallery_btn"),
                                 shape = RoundedCornerShape(10.dp)
                             ) {
-                                Icon(Icons.Default.Image, contentDescription = "Choose Photo from Gallery", modifier = Modifier.size(18.dp))
+                                Icon(Icons.Default.Image, contentDescription = "Choose Photos from Gallery", modifier = Modifier.size(18.dp))
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text(if (isOdia) "ଗ୍ୟାଲେରୀରୁ ବାଛନ୍ତୁ" else "Choose Photo", fontSize = 12.5.sp)
+                                Text(if (isOdia) "ଫଟୋ ବାଛନ୍ତୁ" else "Choose Photos", fontSize = 12.5.sp)
                             }
                         }
                     }
@@ -1184,7 +1200,8 @@ fun CivicEyeComponent(
                                 return@Button
                             }
                             BalasoreHapticHelper.vibrateButtonClick(context)
-                            val hasPhoto = attachedPhotoUri != null || attachedPhotoBitmap != null || !attachedPhotoBase64.isNullOrBlank()
+                            val encodedPhotoUris = CivicPhotoCodec.encodePhotos(attachedPhotoUris)
+                            val hasPhoto = attachedPhotoUris.isNotEmpty() || attachedPhotoBitmaps.isNotEmpty() || !attachedPhotoBase64.isNullOrBlank()
                             val activeFix = gpsFix
 
                             if (queueWhenOnlineMode && onQueueReportOffline != null) {
@@ -1195,7 +1212,7 @@ fun CivicEyeComponent(
                                     issueDescription.ifBlank { "Reported via Civic Eye (Queued for Sync-When-Online)" },
                                     selectedUrgency,
                                     hasPhoto,
-                                    attachedPhotoBase64 ?: attachedPhotoUri
+                                    attachedPhotoBase64 ?: encodedPhotoUris
                                 )
                             } else {
                                 onSubmitReport(
@@ -1205,7 +1222,7 @@ fun CivicEyeComponent(
                                     issueDescription.ifBlank { "Reported via Civic Eye" },
                                     selectedUrgency,
                                     hasPhoto,
-                                    attachedPhotoUri,
+                                    encodedPhotoUris,
                                     attachedPhotoBase64,
                                     activeFix?.latitude,
                                     activeFix?.longitude,
@@ -1275,7 +1292,7 @@ fun CivicEyeComponent(
                     OutlinedTextField(
                         value = searchQuery,
                         onValueChange = { searchQuery = it },
-                        placeholder = { Text("Search potholes, drainage, wards...", fontSize = 12.sp) },
+                        placeholder = { Text("Search pothole, street light, drainage...", fontSize = 12.sp) },
                         leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, modifier = Modifier.size(18.dp)) },
                         trailingIcon = {
                             if (searchQuery.isNotEmpty()) {
@@ -1290,6 +1307,15 @@ fun CivicEyeComponent(
                             .testTag("civic_eye_feed_search"),
                         shape = RoundedCornerShape(10.dp),
                         singleLine = true
+                    )
+
+                    CivicSortDropdownButton(
+                        selectedSort = feedSortOrder,
+                        onSortSelected = {
+                            BalasoreHapticHelper.vibrateButtonClick(context)
+                            feedSortOrder = it
+                        },
+                        language = language
                     )
 
                     // Quick Switch to Map Pin View
@@ -1358,7 +1384,18 @@ fun CivicEyeComponent(
                     }
                 }
 
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(6.dp))
+
+                // Quick Keyword Search Chips ('pothole', 'street light', 'drainage', etc.)
+                CivicKeywordQuickChips(
+                    currentQuery = searchQuery,
+                    onKeywordSelected = { kw ->
+                        BalasoreHapticHelper.vibrateButtonClick(context)
+                        searchQuery = kw
+                    }
+                )
+
+                Spacer(modifier = Modifier.height(6.dp))
 
                 // ROOM DB SYNC-WHEN-ONLINE QUEUE BAR IN LIST VIEW
                 if (queuedSyncReports.isNotEmpty()) {
@@ -1498,13 +1535,22 @@ fun CivicEyeComponent(
 
                 Spacer(modifier = Modifier.height(8.dp))
 
-                // FILTERED LIST
-                val combinedReports = remember(allCombinedReports, searchQuery, feedStatusFilter, feedCategoryFilter, feedUrgencyFilter) {
-                    allCombinedReports.filter { report ->
-                        val matchesSearch = searchQuery.isBlank() ||
-                                report.title.contains(searchQuery, ignoreCase = true) ||
-                                report.wardLocation.contains(searchQuery, ignoreCase = true) ||
-                                report.category.contains(searchQuery, ignoreCase = true)
+                // FILTERED & SORTED LIST
+                val combinedReports = remember(
+                    allCombinedReports,
+                    searchQuery,
+                    feedStatusFilter,
+                    feedCategoryFilter,
+                    feedUrgencyFilter,
+                    feedSortOrder
+                ) {
+                    val q = searchQuery.trim()
+                    val filtered = allCombinedReports.filter { report ->
+                        val matchesSearch = q.isBlank() ||
+                                report.title.contains(q, ignoreCase = true) ||
+                                report.description.contains(q, ignoreCase = true) ||
+                                report.wardLocation.contains(q, ignoreCase = true) ||
+                                report.category.contains(q, ignoreCase = true)
 
                         val matchesStatus = when (feedStatusFilter) {
                             "ALL" -> true
@@ -1524,6 +1570,7 @@ fun CivicEyeComponent(
 
                         matchesSearch && matchesStatus && matchesCategory && matchesUrgency
                     }
+                    sortCivicReports(filtered, feedSortOrder)
                 }
 
                 if (combinedReports.isEmpty()) {
@@ -1563,6 +1610,31 @@ fun CivicEyeComponent(
                         verticalArrangement = Arrangement.spacedBy(10.dp),
                         contentPadding = PaddingValues(top = 4.dp, bottom = 24.dp)
                     ) {
+                        item(key = "civic_eye_status_push_card") {
+                            CivicStatusPushNotificationCard(
+                                reports = allCombinedReports,
+                                language = language,
+                                onAdvanceReportStatus = onAdvanceStatus,
+                                onFocusReportOnMap = { reportId ->
+                                    focusedMapReportId = reportId
+                                    selectedTabIndex = 2
+                                }
+                            )
+                        }
+                        item(key = "civic_eye_status_bar_chart") {
+                            CivicStatusBarChartCard(
+                                reports = allCombinedReports,
+                                activeStatusFilter = feedStatusFilter,
+                                onSelectStatusFilter = { feedStatusFilter = it },
+                                language = language
+                            )
+                        }
+                        item(key = "civic_eye_trends_line_chart") {
+                            CivicTrendsLineChartCard(
+                                reports = allCombinedReports,
+                                language = language
+                            )
+                        }
                         items(combinedReports, key = { it.id }) { report ->
                             CivicReportCardItem(
                                 report = report,
@@ -1844,39 +1916,17 @@ private fun CivicReportCardItem(
                 }
             }
 
-            // PHOTO THUMBNAIL IF PRESENT (supports cross-device Firestore Base64 & local/remote URIs)
-            if (report.hasPhotoAttached && !report.photoUri.isNullOrBlank()) {
-                val decodedBase64Bitmap = remember(report.photoUri) {
-                    if (report.photoUri.startsWith("data:image")) {
-                        CivicEyeMediaAndLocationHelper.decodeBase64Photo(report.photoUri)
-                    } else {
-                        null
-                    }
-                }
-                Spacer(modifier = Modifier.height(8.dp))
-                Surface(
-                    shape = RoundedCornerShape(8.dp),
-                    color = MaterialTheme.colorScheme.surfaceVariant,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(140.dp)
-                ) {
-                    if (decodedBase64Bitmap != null) {
-                        androidx.compose.foundation.Image(
-                            bitmap = decodedBase64Bitmap.asImageBitmap(),
-                            contentDescription = "Incident Photo Evidence",
-                            modifier = Modifier.fillMaxSize(),
-                            contentScale = ContentScale.Crop
-                        )
-                    } else {
-                        AsyncImage(
-                            model = report.photoUri,
-                            contentDescription = "Incident Photo Evidence",
-                            modifier = Modifier.fillMaxSize(),
-                            contentScale = ContentScale.Crop
-                        )
-                    }
-                }
+            // SWIPEABLE MULTI-PHOTO GALLERY (or single tap-to-zoom preview) IF PHOTOS ATTACHED
+            val galleryPhotos = remember(report.photoUri) { report.attachedPhotos }
+            if (report.hasPhotoAttached && galleryPhotos.isNotEmpty()) {
+                Spacer(modifier = Modifier.height(10.dp))
+                CivicReportPhotoGallery(
+                    photos = galleryPhotos,
+                    reportId = report.id,
+                    reportTitle = report.title,
+                    wardLocation = report.geoAddress?.takeIf { it.isNotBlank() } ?: report.wardLocation,
+                    height = 184.dp
+                )
             }
 
             // RESOLUTION NOTES IF IN_PROGRESS OR RESOLVED

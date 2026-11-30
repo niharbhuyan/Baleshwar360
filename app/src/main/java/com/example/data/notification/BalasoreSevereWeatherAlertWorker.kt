@@ -2,6 +2,7 @@ package com.example.data.notification
 
 import android.content.Context
 import android.util.Log
+import androidx.work.BackoffPolicy
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
@@ -9,6 +10,7 @@ import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
+import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
@@ -19,6 +21,8 @@ import com.example.data.remote.OpenWeatherAlertDto
 import com.example.data.remote.OpenWeatherCurrentResponse
 import com.example.data.remote.OpenWeatherForecastItem
 import com.example.data.repository.OpenWeatherRepository
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
 import java.util.Locale
 import java.util.concurrent.TimeUnit
 import kotlin.math.roundToInt
@@ -34,10 +38,24 @@ data class SevereWeatherDetection(
 )
 
 /**
- * Background WorkManager task that periodically queries the OpenWeatherMap API
- * (`/data/2.5/weather` & `/data/2.5/forecast`) for Balasore (21.4934° N, 86.9135° E),
- * evaluates severe weather hazards (cyclone/thunderstorm, heavy rain, squall/high winds,
- * extreme heatwave), updates Room weather cache, and dispatches a high-priority push notification.
+ * Persisted telemetry summary of the most recent hourly OpenWeatherMap alert check.
+ */
+data class HourlyWeatherWorkerRunSummary(
+    val lastCheckedEpochMs: Long = 0L,
+    val severeAlertDetected: Boolean = false,
+    val notificationDispatched: Boolean = false,
+    val alertLevel: String = "NORMAL",
+    val alertTitle: String = "",
+    val statusReason: String = "NOT_RUN"
+)
+
+/**
+ * Hourly background WorkManager task that queries the OpenWeatherMap API
+ * (One Call official alerts, `/data/2.5/weather`, and `/data/2.5/forecast`)
+ * for the Balasore region (21.4934° N, 86.9135° E), evaluates severe weather hazards
+ * (official IMD/OWM alerts, cyclone/squall, thunderstorm, heavy rainfall mm/h, high winds,
+ * extreme heatwave), updates Room weather cache, and sends a high-priority local push notification
+ * whenever a severe alert is detected.
  */
 class BalasoreSevereWeatherAlertWorker(
     appContext: Context,
@@ -45,9 +63,27 @@ class BalasoreSevereWeatherAlertWorker(
 ) : CoroutineWorker(appContext, workerParams) {
 
     override suspend fun doWork(): Result {
+        val nowMs = System.currentTimeMillis()
         if (!FcmManager.isWeatherAlertsEnabled(applicationContext)) {
-            Log.d(TAG, "Weather alerts disabled by user preference; skipping OpenWeatherMap check.")
-            return Result.success()
+            Log.d(TAG, "Weather alerts disabled by user preference; skipping hourly OpenWeatherMap check.")
+            recordRunSummary(
+                context = applicationContext,
+                summary = HourlyWeatherWorkerRunSummary(
+                    lastCheckedEpochMs = nowMs,
+                    severeAlertDetected = false,
+                    notificationDispatched = false,
+                    alertLevel = "DISABLED",
+                    statusReason = "USER_OPT_OUT"
+                )
+            )
+            return Result.success(
+                workDataOf(
+                    KEY_LAST_CHECK_MS to nowMs,
+                    KEY_SEVERE_DETECTED to false,
+                    KEY_NOTIFICATION_DISPATCHED to false,
+                    KEY_STATUS_REASON to "USER_OPT_OUT"
+                )
+            )
         }
 
         val fcmMessageId = inputData.getString(KEY_FCM_MESSAGE_ID)
@@ -66,8 +102,13 @@ class BalasoreSevereWeatherAlertWorker(
                 .orEmpty()
 
             if (currentWeather == null && officialAlerts.isEmpty()) {
-                Log.w(TAG, "OpenWeatherMap weather & alerts unavailable; will retry later.")
-                return Result.retry()
+                Log.w(TAG, "OpenWeatherMap weather & alerts unavailable; will retry with exponential backoff.")
+                return if (runAttemptCount < 3) Result.retry() else Result.failure(
+                    workDataOf(
+                        KEY_LAST_CHECK_MS to nowMs,
+                        KEY_STATUS_REASON to "UPSTREAM_UNAVAILABLE"
+                    )
+                )
             }
 
             val severeWarning = evaluateSevereWeatherWarning(
@@ -83,7 +124,7 @@ class BalasoreSevereWeatherAlertWorker(
                     FcmSevereWeatherHandler.isSevereAlert(it)
                 }
                 val validFromMs = matchingOfficialAlert?.start?.times(1000L)
-                    ?.takeIf { it > 0L } ?: System.currentTimeMillis()
+                    ?.takeIf { it > 0L } ?: nowMs
                 val validUntilMs = matchingOfficialAlert?.end?.times(1000L)
                     ?.takeIf { it > validFromMs } ?: (validFromMs + 6L * 60L * 60L * 1000L)
 
@@ -96,20 +137,64 @@ class BalasoreSevereWeatherAlertWorker(
                     validUntilMillis = validUntilMs,
                     forceNotify = forceNotify
                 )
+                recordRunSummary(
+                    context = applicationContext,
+                    summary = HourlyWeatherWorkerRunSummary(
+                        lastCheckedEpochMs = nowMs,
+                        severeAlertDetected = true,
+                        notificationDispatched = dispatchResult.dispatched,
+                        alertLevel = severeWarning.alertLevel,
+                        alertTitle = severeWarning.title,
+                        statusReason = dispatchResult.reason
+                    )
+                )
                 Log.i(
                     TAG,
-                    "FCM Severe Weather Handler finished (${dispatchResult.reason}) for: ${severeWarning.title}"
+                    "Hourly Balasore OpenWeatherMap severe alert check finished (${dispatchResult.reason}): ${severeWarning.title}"
+                )
+                return Result.success(
+                    workDataOf(
+                        KEY_LAST_CHECK_MS to nowMs,
+                        KEY_SEVERE_DETECTED to true,
+                        KEY_NOTIFICATION_DISPATCHED to dispatchResult.dispatched,
+                        KEY_ALERT_LEVEL to severeWarning.alertLevel,
+                        KEY_ALERT_TITLE to severeWarning.title,
+                        KEY_STATUS_REASON to dispatchResult.reason
+                    )
                 )
             } else {
-                Log.d(TAG, "Balasore OpenWeatherMap check completed: no severe weather alerts active.")
+                recordRunSummary(
+                    context = applicationContext,
+                    summary = HourlyWeatherWorkerRunSummary(
+                        lastCheckedEpochMs = nowMs,
+                        severeAlertDetected = false,
+                        notificationDispatched = false,
+                        alertLevel = "NORMAL",
+                        alertTitle = "",
+                        statusReason = "NO_SEVERE_ALERT"
+                    )
+                )
+                Log.d(TAG, "Hourly Balasore OpenWeatherMap check completed: no severe weather alerts active.")
             }
 
-            Result.success()
+            Result.success(
+                workDataOf(
+                    KEY_LAST_CHECK_MS to nowMs,
+                    KEY_SEVERE_DETECTED to false,
+                    KEY_NOTIFICATION_DISPATCHED to false,
+                    KEY_STATUS_REASON to "NO_SEVERE_ALERT"
+                )
+            )
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Exception) {
-            Log.e(TAG, "Error running OpenWeatherMap severe weather check", e)
-            if (runAttemptCount < 3) Result.retry() else Result.failure()
+            Log.e(TAG, "Error running hourly OpenWeatherMap severe weather check", e)
+            if (runAttemptCount < 3) Result.retry() else Result.failure(
+                workDataOf(
+                    KEY_LAST_CHECK_MS to nowMs,
+                    KEY_STATUS_REASON to "ERROR:${e.message ?: "unknown"}"
+                )
+            )
         }
     }
 
@@ -148,13 +233,53 @@ class BalasoreSevereWeatherAlertWorker(
         private const val TAG = "BalasoreWeatherWorker"
         const val PERIODIC_WORK_NAME = "balasore_owm_severe_weather_periodic"
         const val IMMEDIATE_WORK_NAME = "balasore_owm_severe_weather_immediate"
+        const val DEFAULT_HOURLY_INTERVAL_MINUTES = 60L
         const val KEY_FCM_MESSAGE_ID = "fcm_message_id"
         const val KEY_FORCE_NOTIFY = "force_notify"
+        const val KEY_LAST_CHECK_MS = "last_check_ms"
+        const val KEY_SEVERE_DETECTED = "severe_detected"
+        const val KEY_NOTIFICATION_DISPATCHED = "notification_dispatched"
+        const val KEY_ALERT_LEVEL = "alert_level"
+        const val KEY_ALERT_TITLE = "alert_title"
+        const val KEY_STATUS_REASON = "status_reason"
+
+        private const val PREFS_NAME = "balasore_hourly_weather_worker_prefs"
+        private const val PREF_LAST_CHECK_MS = "pref_last_check_ms"
+        private const val PREF_SEVERE_DETECTED = "pref_severe_detected"
+        private const val PREF_NOTIF_DISPATCHED = "pref_notif_dispatched"
+        private const val PREF_ALERT_LEVEL = "pref_alert_level"
+        private const val PREF_ALERT_TITLE = "pref_alert_title"
+        private const val PREF_STATUS_REASON = "pref_status_reason"
+
+        private fun recordRunSummary(context: Context, summary: HourlyWeatherWorkerRunSummary) {
+            context.applicationContext
+                .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                .edit()
+                .putLong(PREF_LAST_CHECK_MS, summary.lastCheckedEpochMs)
+                .putBoolean(PREF_SEVERE_DETECTED, summary.severeAlertDetected)
+                .putBoolean(PREF_NOTIF_DISPATCHED, summary.notificationDispatched)
+                .putString(PREF_ALERT_LEVEL, summary.alertLevel)
+                .putString(PREF_ALERT_TITLE, summary.alertTitle)
+                .putString(PREF_STATUS_REASON, summary.statusReason)
+                .apply()
+        }
+
+        fun getLastRunSummary(context: Context): HourlyWeatherWorkerRunSummary {
+            val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            return HourlyWeatherWorkerRunSummary(
+                lastCheckedEpochMs = prefs.getLong(PREF_LAST_CHECK_MS, 0L),
+                severeAlertDetected = prefs.getBoolean(PREF_SEVERE_DETECTED, false),
+                notificationDispatched = prefs.getBoolean(PREF_NOTIF_DISPATCHED, false),
+                alertLevel = prefs.getString(PREF_ALERT_LEVEL, "NORMAL") ?: "NORMAL",
+                alertTitle = prefs.getString(PREF_ALERT_TITLE, "") ?: "",
+                statusReason = prefs.getString(PREF_STATUS_REASON, "NOT_RUN") ?: "NOT_RUN"
+            )
+        }
 
         /**
          * Pure evaluation engine that inspects OpenWeatherMap official alerts, current weather,
-         * and upcoming 3-hour forecast slots for Balasore, returning a [SevereWeatherDetection]
-         * when a 'Severe' or hazardous condition is present.
+         * rainfall volumes (1h / 3h), and upcoming 3-hour forecast slots for Balasore, returning
+         * a [SevereWeatherDetection] when a 'Severe' or hazardous condition is present.
          */
         fun evaluateSevereWeatherWarning(
             current: OpenWeatherCurrentResponse?,
@@ -195,6 +320,8 @@ class BalasoreSevereWeatherAlertWorker(
             val windKmh = (current.wind?.speed ?: 0.0) * 3.6
             val gustKmh = (current.wind?.gust ?: 0.0) * 3.6
             val peakWindKmh = maxOf(windKmh, gustKmh)
+            val rain1hMm = current.rain?.oneHour ?: 0.0
+            val rain3hMm = current.rain?.threeHours ?: 0.0
 
             // 0B. Explicit 'Severe' keyword returned in OpenWeatherMap condition text
             if (mainText.contains("severe", ignoreCase = true) ||
@@ -211,7 +338,7 @@ class BalasoreSevereWeatherAlertWorker(
             // 1. Cyclone / Tornado / Severe Squall (OWM 771, 781) or Extreme Gale Winds >= 60 km/h
             if (weatherId == 781 || weatherId == 771 || peakWindKmh >= 60.0) {
                 return SevereWeatherDetection(
-                    alertLevel = "SEVERE",
+                    alertLevel = "CRITICAL",
                     title = "Severe Cyclone / Coastal Squall Warning — Balasore",
                     message = "$desc detected over Balasore (${peakWindKmh.roundToInt()} km/h winds). Move indoors, avoid Chandipur & Talasari shoreline, and follow OSDMA advisories.",
                     fingerprint = "CYCLONE_SQUALL_$weatherId"
@@ -228,13 +355,18 @@ class BalasoreSevereWeatherAlertWorker(
                 )
             }
 
-            // 3. Heavy / Extreme Rainfall (OWM 502..504, 522)
-            if (weatherId in 502..504 || weatherId == 522) {
+            // 3. Heavy / Extreme Rainfall (OWM 502..504, 522 or rainfall rate >= 15 mm/h or >= 35 mm/3h)
+            if (weatherId in 502..504 || weatherId == 522 || rain1hMm >= 15.0 || rain3hMm >= 35.0) {
+                val rainDetail = when {
+                    rain1hMm >= 15.0 -> "${String.format(Locale.US, "%.1f", rain1hMm)} mm/h rainfall"
+                    rain3hMm >= 35.0 -> "${String.format(Locale.US, "%.1f", rain3hMm)} mm/3h rainfall"
+                    else -> desc
+                }
                 return SevereWeatherDetection(
-                    alertLevel = "URGENT",
+                    alertLevel = if (rain1hMm >= 35.0 || weatherId == 504) "CRITICAL" else "URGENT",
                     title = "Heavy Rainfall & Waterlogging Alert — Balasore",
-                    message = "$desc active in Balasore (${tempC.roundToInt()}°C). Expect localized waterlogging near Cinema Chhak, OT Road, and Subarnarekha low-lying pockets.",
-                    fingerprint = "HEAVY_RAIN_$weatherId"
+                    message = "$rainDetail active in Balasore (${tempC.roundToInt()}°C). Expect localized waterlogging near Cinema Chhak, OT Road, and Subarnarekha low-lying pockets.",
+                    fingerprint = "HEAVY_RAIN_${weatherId}_${rain1hMm.roundToInt()}"
                 )
             }
 
@@ -265,7 +397,8 @@ class BalasoreSevereWeatherAlertWorker(
                     (slot.wind?.speed ?: 0.0) * 3.6,
                     (slot.wind?.gust ?: 0.0) * 3.6
                 )
-                slotId in 200..232 || slotId in 502..504 || slotId == 771 || slotId == 781 || slotWindKmh >= 50.0
+                val slotRain3h = slot.rain?.threeHours ?: 0.0
+                slotId in 200..232 || slotId in 502..504 || slotId == 771 || slotId == 781 || slotWindKmh >= 50.0 || slotRain3h >= 35.0
             }
             if (severeUpcoming != null) {
                 val slotCond = severeUpcoming.weather.firstOrNull()?.description
@@ -284,22 +417,27 @@ class BalasoreSevereWeatherAlertWorker(
         }
 
         /**
-         * Schedules periodic WorkManager checks against OpenWeatherMap for Balasore severe weather warnings.
+         * Schedules an hourly WorkManager periodic check against OpenWeatherMap for Balasore severe weather alerts.
          */
         fun schedulePeriodicWeatherAlertCheck(
             context: Context,
-            repeatIntervalMinutes: Long = 60L
+            repeatIntervalMinutes: Long = DEFAULT_HOURLY_INTERVAL_MINUTES
         ) {
             val safeInterval = repeatIntervalMinutes.coerceAtLeast(15L)
+            val flexInterval = if (safeInterval >= 60L) 15L else 5L
             val constraints = Constraints.Builder()
                 .setRequiredNetworkType(NetworkType.CONNECTED)
                 .build()
 
             val request = PeriodicWorkRequestBuilder<BalasoreSevereWeatherAlertWorker>(
                 safeInterval,
+                TimeUnit.MINUTES,
+                flexInterval,
                 TimeUnit.MINUTES
             )
                 .setConstraints(constraints)
+                .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 10, TimeUnit.MINUTES)
+                .addTag(TAG)
                 .build()
 
             WorkManager.getInstance(context.applicationContext)
@@ -308,6 +446,7 @@ class BalasoreSevereWeatherAlertWorker(
                     ExistingPeriodicWorkPolicy.KEEP,
                     request
                 )
+            Log.i(TAG, "Scheduled hourly OpenWeatherMap severe weather alert worker (${safeInterval}m interval)")
         }
 
         /**
@@ -331,6 +470,7 @@ class BalasoreSevereWeatherAlertWorker(
             val request = OneTimeWorkRequestBuilder<BalasoreSevereWeatherAlertWorker>()
                 .setConstraints(constraints)
                 .setInputData(input)
+                .addTag(TAG)
                 .build()
 
             WorkManager.getInstance(context.applicationContext)
@@ -339,6 +479,17 @@ class BalasoreSevereWeatherAlertWorker(
                     ExistingWorkPolicy.REPLACE,
                     request
                 )
+        }
+
+        fun cancelPeriodicWeatherAlertCheck(context: Context) {
+            WorkManager.getInstance(context.applicationContext)
+                .cancelUniqueWork(PERIODIC_WORK_NAME)
+        }
+
+        fun observePeriodicWorkInfo(context: Context): Flow<WorkInfo?> {
+            return WorkManager.getInstance(context.applicationContext)
+                .getWorkInfosForUniqueWorkFlow(PERIODIC_WORK_NAME)
+                .map { list -> list.firstOrNull() }
         }
     }
 }

@@ -1,4 +1,4 @@
-"""Configuration and regional constants for the Balasore 360 backend aggregator."""
+"""Configuration and regional constants for the Baleshwar 360 (Balasore, Odisha) backend aggregator."""
 
 from __future__ import annotations
 

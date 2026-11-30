@@ -277,7 +277,7 @@ fun OdishaCoastalSeismicAlertsCard(
                 SeismicMetricTile(
                     label = if (isOdia) "ନିକଟତମ ଦୂରତା" else "Closest",
                     value = "$closestDistanceKm km",
-                    subtitle = if (isOdia) "ବାଲେଶ୍ୱର ଠାରୁ" else "From Balasore",
+                    subtitle = if (isOdia) "ବାଲେଶ୍ୱର ଠାରୁ" else "From Baleshwar",
                     accentColor = Color(0xFFA78BFA),
                     modifier = Modifier.weight(1f)
                 )
@@ -429,7 +429,7 @@ fun OdishaCoastalSeismicAlertsCard(
                                         Text(
                                             text = "${formatRelativeSeismicTime(event.timeMillis, isOdia)} • " +
                                                 (if (isOdia) "ଗଭୀରତା ${event.depthKm} କି.ମି. • ଦୂରତା ${event.distanceFromBalasoreKm} କି.ମି."
-                                                else "Depth ${event.depthKm} km • ${event.distanceFromBalasoreKm} km from Balasore"),
+                                                else "Depth ${event.depthKm} km • ${event.distanceFromBalasoreKm} km from Baleshwar"),
                                             fontSize = 10.5.sp,
                                             color = Color(0xFF94A3B8)
                                         )
@@ -549,7 +549,7 @@ fun OdishaCoastalSeismicAlertsCard(
                                                     append("🌐 Baleshwar 360 Seismic Alert\n")
                                                     append("Magnitude: M${event.magnitude}\n")
                                                     append("Location: ${event.placeEn}\n")
-                                                    append("Depth: ${event.depthKm} km (${event.distanceFromBalasoreKm} km from Balasore)\n")
+                                                    append("Depth: ${event.depthKm} km (${event.distanceFromBalasoreKm} km from Baleshwar)\n")
                                                     append("Summary: ${event.coastalImpactSummaryEn}\n")
                                                     append("USGS Bulletin: ${event.usgsUrl}")
                                                 }
@@ -589,7 +589,7 @@ fun OdishaCoastalSeismicAlertsCard(
                                                     validFromMillis = event.timeMillis,
                                                     validUntilMillis = System.currentTimeMillis() + 3600_000L,
                                                     actionableInstructions = event.safetyGuidelinesEn,
-                                                    emergencyContact = "Balasore Emergency Control: 06782-262244"
+                                                    emergencyContact = "Baleshwar Emergency Control: 06782-262244"
                                                 )
                                                 TideAndWeatherNotificationManager.showLocationWeatherAlertNotification(context, mappedAlert)
                                                 Toast.makeText(

@@ -58,6 +58,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.data.local.CivicReportEntity
 import com.example.data.maps.BalasoreGeoNewsLocation
 import com.example.data.maps.BalasoreInteractiveMapDataSource
 import com.example.data.maps.BalasoreWeatherAlertZone
@@ -67,6 +68,10 @@ import com.example.data.model.BusRouteOverlay
 import com.example.data.model.RailwayStationNode
 import com.example.data.model.TrainStatusMarker
 import com.example.data.remote.LiveCityBusDto
+import com.example.ui.features.map.CivicEyeClusterNode
+import com.example.ui.features.map.CivicEyeMapFilterState
+import com.example.ui.features.map.CivicEyeMarkerClusterer
+import com.example.ui.features.map.CivicEyeStatusBucket
 import com.example.ui.theme.AmberGold
 import com.example.ui.theme.BentoSlate100
 import com.example.ui.theme.BentoSlate200
@@ -130,7 +135,11 @@ fun BalasoreDistrictVectorMap(
     onSelectNewsLocation: (BalasoreGeoNewsLocation) -> Unit = {},
     weatherAlertZones: List<BalasoreWeatherAlertZone> = BalasoreInteractiveMapDataSource.BALASORE_WEATHER_ALERT_ZONES,
     selectedWeatherAlertZone: BalasoreWeatherAlertZone? = null,
-    onSelectWeatherAlertZone: (BalasoreWeatherAlertZone) -> Unit = {}
+    onSelectWeatherAlertZone: (BalasoreWeatherAlertZone) -> Unit = {},
+    civicReports: List<CivicReportEntity> = emptyList(),
+    showCivicEyeLayer: Boolean = false,
+    selectedCivicReport: CivicReportEntity? = null,
+    onSelectCivicReport: (CivicReportEntity) -> Unit = {}
 ) {
     // District Geographic Bounding Box
     val minLat = 21.28
@@ -154,6 +163,15 @@ fun BalasoreDistrictVectorMap(
         } else {
             BALASORE_TOURIST_LOCATIONS.filter { it.categoryGroup == selectedHotspotCategory }
         }
+    }
+
+    // Zoom-aware spatial clustering for Civic Eye infrastructure pins
+    val clusteredCivicNodes = remember(civicReports, zoomScale) {
+        CivicEyeMarkerClusterer.clusterForVectorZoom(
+            reports = civicReports,
+            zoomScale = zoomScale,
+            clusteringEnabled = true
+        )
     }
 
     // Animation transition for pulsing train & live bus GPS beacons
@@ -198,6 +216,8 @@ fun BalasoreDistrictVectorMap(
                     showLiveGpsBusLayer,
                     newsLocations,
                     weatherAlertZones,
+                    civicReports,
+                    showCivicEyeLayer,
                     zoomScale,
                     panOffset
                 ) {
@@ -207,6 +227,40 @@ fun BalasoreDistrictVectorMap(
                         if (cWidth <= 0 || cHeight <= 0) return@detectTapGestures
 
                         var handled = false
+
+                        // 0. Hit test Civic Eye clusters & individual pins when Civic Eye layer or mode is active
+                        val isCivicVisible = showCivicEyeLayer || activeExploreMode == "CIVIC_EYE"
+                        if (!handled && isCivicVisible && clusteredCivicNodes.isNotEmpty()) {
+                            for (node in clusteredCivicNodes) {
+                                val pt = geoToCanvasOffset(
+                                    node.centroidLat, node.centroidLng,
+                                    minLat, maxLat, minLng, maxLng,
+                                    cWidth, cHeight, zoomScale, panOffset
+                                )
+                                val hitRadius = if (node is CivicEyeClusterNode.Cluster) 42f else 36f
+                                if (hypot(tapOffset.x - pt.x, tapOffset.y - pt.y) < hitRadius) {
+                                    when (node) {
+                                        is CivicEyeClusterNode.Single -> onSelectCivicReport(node.report)
+                                        is CivicEyeClusterNode.Cluster -> {
+                                            // Zoom in smoothly to expand overlapping markers
+                                            val targetZoom = (zoomScale + 0.95f).coerceIn(
+                                                CivicEyeMarkerClusterer.VECTOR_EXPAND_ZOOM_THRESHOLD + 0.25f,
+                                                3.2f
+                                            )
+                                            val normX = ((node.centroidLng - minLng) / (maxLng - minLng)).toFloat()
+                                            val normY = (1.0 - (node.centroidLat - minLat) / (maxLat - minLat)).toFloat()
+                                            zoomScale = targetZoom
+                                            panOffset = Offset(
+                                                x = (cWidth / 2f) - (normX * cWidth * targetZoom),
+                                                y = (cHeight / 2f) - (normY * cHeight * targetZoom)
+                                            )
+                                        }
+                                    }
+                                    handled = true
+                                    break
+                                }
+                            }
+                        }
 
                         // 0A. Hit test News Location markers when News or All Overlays active
                         if (!handled && (activeExploreMode == "NEWS_LOCATIONS" || activeExploreMode == "ALL_OVERLAYS")) {
@@ -594,6 +648,7 @@ fun BalasoreDistrictVectorMap(
                     val pinColor = when (spot.categoryGroup) {
                         "TEMPLE" -> Color(0xFFEA580C)  // Saffron Orange
                         "BEACH" -> Color(0xFF0284C7)   // Ocean Blue
+                        "PICNIC" -> Color(0xFF16A34A)  // Picnic Meadow Green
                         "LANDMARK" -> Color(0xFF7C3AED) // Violet
                         "NATURE" -> Color(0xFF059669)  // Emerald
                         else -> Color(0xFFCA8A04)
@@ -808,6 +863,139 @@ fun BalasoreDistrictVectorMap(
                             nPt.y + (4f * zoomScale),
                             newsPaint
                         )
+                    }
+                }
+            }
+
+            // 14. Civic Eye Infrastructure Issue Markers & Zoom-Out Aggregate Clusters
+            if ((showCivicEyeLayer || activeExploreMode == "CIVIC_EYE") && clusteredCivicNodes.isNotEmpty()) {
+                for (node in clusteredCivicNodes) {
+                    val cPt = geoToCanvasOffset(
+                        node.centroidLat, node.centroidLng,
+                        minLat, maxLat, minLng, maxLng,
+                        width, height, zoomScale, panOffset
+                    )
+                    when (node) {
+                        is CivicEyeClusterNode.Cluster -> {
+                            val clusterR = (15.5f + (node.count.coerceAtMost(12) * 0.65f)) * zoomScale.coerceIn(0.9f, 1.5f)
+                            val arcStrokeW = 3.8f * zoomScale.coerceIn(0.9f, 1.4f)
+
+                            // Translucent outer pulse ring
+                            drawCircle(
+                                color = Color(0xFF0284C7).copy(alpha = 0.22f),
+                                radius = clusterR * 1.28f,
+                                center = cPt
+                            )
+
+                            // High-contrast slate core
+                            drawCircle(
+                                color = Color(0xFF0F172A),
+                                radius = clusterR,
+                                center = cPt
+                            )
+
+                            // Proportional status arc ring (Pending / In-Progress / Resolved)
+                            val total = node.count.coerceAtLeast(1).toFloat()
+                            var startAngle = -90f
+                            val arcSize = androidx.compose.ui.geometry.Size(clusterR * 2f, clusterR * 2f)
+                            val arcTopLeft = Offset(cPt.x - clusterR, cPt.y - clusterR)
+                            val segments = listOf(
+                                node.pendingCount to Color(0xFFD97706),
+                                node.inProgressCount to Color(0xFF0284C7),
+                                node.resolvedCount to Color(0xFF15803D)
+                            )
+                            for ((segCount, segColor) in segments) {
+                                if (segCount <= 0) continue
+                                val sweep = (segCount / total) * 360f
+                                drawArc(
+                                    color = segColor,
+                                    startAngle = startAngle,
+                                    sweepAngle = sweep,
+                                    useCenter = false,
+                                    topLeft = arcTopLeft,
+                                    size = arcSize,
+                                    style = Stroke(width = arcStrokeW, cap = StrokeCap.Butt)
+                                )
+                                startAngle += sweep
+                            }
+
+                            // Crisp white inner ring
+                            drawCircle(
+                                color = Color.White.copy(alpha = 0.85f),
+                                radius = clusterR - arcStrokeW * 0.65f,
+                                center = cPt,
+                                style = Stroke(width = 1.2f)
+                            )
+
+                            // Aggregate count badge text
+                            val countText = if (node.count > 99) "99+" else node.count.toString()
+                            val countPaint = android.graphics.Paint().apply {
+                                isAntiAlias = true
+                                color = android.graphics.Color.WHITE
+                                textAlign = android.graphics.Paint.Align.CENTER
+                                textSize = (11.5f * zoomScale.coerceIn(0.95f, 1.45f)).coerceIn(10.5f, 18f)
+                                isFakeBoldText = true
+                            }
+                            val textY = cPt.y - (countPaint.descent() + countPaint.ascent()) / 2f
+                            drawContext.canvas.nativeCanvas.drawText(countText, cPt.x, textY, countPaint)
+                        }
+
+                        is CivicEyeClusterNode.Single -> {
+                            val report = node.report
+                            val isSelReport = selectedCivicReport?.id == report.id
+                            val bucket = CivicEyeMapFilterState.bucketForStatus(report.status)
+                            val statusColor = bucket.color
+
+                            if (bucket == CivicEyeStatusBucket.PENDING || isSelReport) {
+                                drawCircle(
+                                    color = statusColor.copy(alpha = if (isSelReport) 0.45f else pulseAlpha * 0.75f),
+                                    radius = (if (isSelReport) 18f else pulseRadius) * zoomScale,
+                                    center = cPt
+                                )
+                            }
+
+                            val outerRadius = (if (isSelReport) 12.5f else 9.5f) * zoomScale
+                            val innerRadius = (if (isSelReport) 9.8f else 7.2f) * zoomScale
+
+                            val diamondPath = Path().apply {
+                                moveTo(cPt.x, cPt.y - outerRadius)
+                                lineTo(cPt.x + outerRadius, cPt.y)
+                                lineTo(cPt.x, cPt.y + outerRadius)
+                                lineTo(cPt.x - outerRadius, cPt.y)
+                                close()
+                            }
+                            drawPath(path = diamondPath, color = Color.White)
+
+                            val innerDiamondPath = Path().apply {
+                                moveTo(cPt.x, cPt.y - innerRadius)
+                                lineTo(cPt.x + innerRadius, cPt.y)
+                                lineTo(cPt.x, cPt.y + innerRadius)
+                                lineTo(cPt.x - innerRadius, cPt.y)
+                                close()
+                            }
+                            drawPath(path = innerDiamondPath, color = statusColor)
+
+                            drawCircle(
+                                color = Color.White,
+                                radius = (if (isSelReport) 3.4f else 2.5f) * zoomScale,
+                                center = cPt
+                            )
+
+                            if (isSelReport || activeExploreMode == "CIVIC_EYE" || zoomScale > 1.25f) {
+                                val labelPaint = android.graphics.Paint().apply {
+                                    color = bucket.androidColorInt
+                                    textSize = (9.5f * zoomScale).coerceIn(8.5f, 15f)
+                                    isFakeBoldText = true
+                                }
+                                val shortTitle = report.title.take(18)
+                                drawContext.canvas.nativeCanvas.drawText(
+                                    "${CivicEyeMapFilterState.categoryEmoji(report.category)} $shortTitle",
+                                    cPt.x + (11f * zoomScale),
+                                    cPt.y + (3f * zoomScale),
+                                    labelPaint
+                                )
+                            }
+                        }
                     }
                 }
             }

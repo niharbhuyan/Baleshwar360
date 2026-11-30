@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import datetime as dt
 import email.utils
 import hashlib
 import html
@@ -67,7 +68,19 @@ def validate_safe_url(url: Optional[str], allow_any_public_host: bool = True) ->
     return trimmed[:1000]
 
 
-def fetch_allowlisted_bytes(url: str, timeout_seconds: int = 15) -> bytes:
+SECRET_QUERY_RE = re.compile(r"((?:apiKey|appid|token)=)[^&\s]+", re.IGNORECASE)
+
+
+def redact_secrets(text: str) -> str:
+    """Redact API keys or tokens from URLs and exception messages before logging."""
+    return SECRET_QUERY_RE.sub(r"\1[REDACTED]", text)
+
+
+def fetch_allowlisted_bytes(
+    url: str,
+    timeout_seconds: int = 15,
+    extra_headers: Optional[Dict[str, str]] = None,
+) -> bytes:
     """Perform a hardened HTTPS GET request strictly restricted to allowlisted hosts."""
     parsed = urllib.parse.urlparse(url)
     if parsed.scheme != "https":
@@ -76,20 +89,25 @@ def fetch_allowlisted_bytes(url: str, timeout_seconds: int = 15) -> bytes:
     if hostname not in ALLOWED_EXTERNAL_HOSTS:
         raise ValueError(f"Outbound host is not in allowlist: {hostname}")
 
-    req = urllib.request.Request(
-        url,
-        headers={
-            "User-Agent": "Baleshwar360Aggregator/1.0 (+https://baleshwar360.local)",
-            "Accept": "application/json, application/rss+xml, application/xml, text/xml",
-        },
-        method="GET",
-    )
+    headers = {
+        "User-Agent": "Baleshwar360Aggregator/1.0 (+https://baleshwar360.local)",
+        "Accept": "application/json, application/rss+xml, application/xml, text/xml",
+    }
+    if extra_headers:
+        headers.update(extra_headers)
+
+    req = urllib.request.Request(url, headers=headers, method="GET")
     ssl_ctx = ssl.create_default_context()
-    with urllib.request.urlopen(req, timeout=timeout_seconds, context=ssl_ctx) as resp:
-        data = resp.read(MAX_HTTP_RESPONSE_BYTES + 1)
-        if len(data) > MAX_HTTP_RESPONSE_BYTES:
-            raise ValueError("Remote response exceeded 2 MB safety limit")
-        return data
+    try:
+        with urllib.request.urlopen(req, timeout=timeout_seconds, context=ssl_ctx) as resp:
+            data = resp.read(MAX_HTTP_RESPONSE_BYTES + 1)
+            if len(data) > MAX_HTTP_RESPONSE_BYTES:
+                raise ValueError("Remote response exceeded 2 MB safety limit")
+            return data
+    except urllib.error.HTTPError as exc:
+        raise RuntimeError(f"HTTP {exc.code} fetching {hostname}: {redact_secrets(str(exc.reason))}") from None
+    except urllib.error.URLError as exc:
+        raise RuntimeError(f"Network error fetching {hostname}: {redact_secrets(str(exc.reason))}") from None
 
 
 def is_balasore_relevant(text: str) -> bool:
@@ -146,9 +164,21 @@ def classify_news_category(text: str) -> Tuple[str, bool, int]:
 def parse_rss_timestamp_ms(pub_date: Optional[str]) -> int:
     if pub_date:
         try:
-            dt = email.utils.parsedate_to_datetime(pub_date)
-            if dt is not None:
-                return int(dt.timestamp() * 1000)
+            parsed_dt = email.utils.parsedate_to_datetime(pub_date)
+            if parsed_dt is not None:
+                return int(parsed_dt.timestamp() * 1000)
+        except (TypeError, ValueError):
+            pass
+    return int(time.time() * 1000)
+
+
+def parse_iso_timestamp_ms(iso_str: Optional[str]) -> int:
+    """Parse an ISO-8601 timestamp (e.g. NewsAPI publishedAt) into epoch milliseconds."""
+    if iso_str:
+        try:
+            normalized = iso_str.strip().replace("Z", "+00:00")
+            parsed_dt = dt.datetime.fromisoformat(normalized)
+            return int(parsed_dt.timestamp() * 1000)
         except (TypeError, ValueError):
             pass
     return int(time.time() * 1000)
@@ -243,52 +273,66 @@ class BalasoreNewsAggregator:
     def _fetch_newsapi_balasore(self) -> List[NewsArticleRecord]:
         query = urllib.parse.urlencode(
             {
-                "q": "Balasore OR Baleshwar OR Chandipur OR Subarnarekha",
+                "q": '("Balasore" OR "Baleshwar" OR "Chandipur" OR "Subarnarekha") AND Odisha',
                 "language": "en",
                 "sortBy": "publishedAt",
-                "pageSize": 20,
-                "apiKey": self.config.news_api_key,
+                "pageSize": 25,
             }
         )
         url = f"https://newsapi.org/v2/everything?{query}"
-        payload = json.loads(fetch_allowlisted_bytes(url, timeout_seconds=self.config.http_timeout_seconds).decode("utf-8"))
+        raw = fetch_allowlisted_bytes(
+            url,
+            timeout_seconds=self.config.http_timeout_seconds,
+            extra_headers={"X-Api-Key": self.config.news_api_key},
+        )
+        payload = json.loads(raw.decode("utf-8"))
+        return parse_newsapi_payload(payload)
 
-        records: List[NewsArticleRecord] = []
-        for item in payload.get("articles", []):
-            title = sanitize_text(item.get("title"), 300)
-            summary = sanitize_text(item.get("description") or title, 600)
-            content = sanitize_text(item.get("content") or summary, 10000)
-            link = validate_safe_url(item.get("url"))
-            image_url = validate_safe_url(item.get("urlToImage"))
-            source_name = sanitize_text((item.get("source") or {}).get("name") or "NewsAPI", 100)
-            author = sanitize_text(item.get("author") or source_name, 100)
 
-            if not title or not link or not is_balasore_relevant(f"{title} {summary}"):
-                continue
+def parse_newsapi_payload(payload: Dict[str, Any]) -> List[NewsArticleRecord]:
+    """Filter, sanitize, categorize, and normalize NewsAPI JSON articles for Balasore, Odisha."""
+    records: List[NewsArticleRecord] = []
+    for item in payload.get("articles", []):
+        if not isinstance(item, dict):
+            continue
+        title = sanitize_text(item.get("title"), 300)
+        summary = sanitize_text(item.get("description") or title, 600)
+        content = sanitize_text(item.get("content") or summary, 10000)
+        link = validate_safe_url(item.get("url"))
+        image_url = validate_safe_url(item.get("urlToImage"))
+        source_name = sanitize_text((item.get("source") or {}).get("name") or "NewsAPI", 100)
+        author = sanitize_text(item.get("author") or source_name, 100)
 
-            category, is_breaking, priority = classify_news_category(f"{title} {summary}")
-            region_code = detect_balasore_region(f"{title} {summary}")
-            content_hash = hashlib.sha256(f"{title.lower()}|{link}".encode("utf-8")).hexdigest()
-            records.append(
-                NewsArticleRecord(
-                    id=f"bls_news_{content_hash[:16]}",
-                    content_hash=content_hash,
-                    region_code=region_code,
-                    title=title,
-                    title_or=None,
-                    summary=summary,
-                    content=content,
-                    category=category,
-                    source=source_name,
-                    author=author,
-                    source_url=link,
-                    image_url=image_url,
-                    is_breaking=is_breaking,
-                    priority=priority,
-                    published_at_ms=int(time.time() * 1000),
-                )
+        if not title or title == "[Removed]" or not link:
+            continue
+        combined = f"{title} {summary} {content}"
+        if not is_balasore_relevant(combined):
+            continue
+
+        category, is_breaking, priority = classify_news_category(f"{title} {summary}")
+        region_code = detect_balasore_region(combined)
+        content_hash = hashlib.sha256(f"{title.lower()}|{link}".encode("utf-8")).hexdigest()
+        published_ms = parse_iso_timestamp_ms(item.get("publishedAt"))
+        records.append(
+            NewsArticleRecord(
+                id=f"bls_news_{content_hash[:16]}",
+                content_hash=content_hash,
+                region_code=region_code,
+                title=title,
+                title_or=None,
+                summary=summary,
+                content=content,
+                category=category,
+                source=source_name,
+                author=author,
+                source_url=link,
+                image_url=image_url,
+                is_breaking=is_breaking,
+                priority=priority,
+                published_at_ms=published_ms,
             )
-        return records
+        )
+    return records
 
 
 def derive_balasore_weather_alerts(snapshot: WeatherSnapshotRecord) -> List[WeatherAlertRecord]:
@@ -403,6 +447,117 @@ def compute_flood_risk(rain_mm_3h: float) -> str:
     return "NORMAL"
 
 
+def _classify_owm_alert(event_name: str, description: str) -> Tuple[str, str]:
+    """Map OpenWeatherMap One Call 3.0 alert text into canonical (event_type, severity)."""
+    combined = f"{event_name} {description}".lower()
+    if "cyclon" in combined or "depression" in combined or "storm surge" in combined:
+        event_type = "CYCLONE"
+    elif "flood" in combined or "inundation" in combined or "subarnarekha" in combined:
+        event_type = "FLOOD"
+    elif "heat" in combined:
+        event_type = "HEATWAVE"
+    elif "heavy rain" in combined or "rain" in combined:
+        event_type = "HEAVY_RAIN"
+    elif "thunder" in combined or "lightning" in combined or "squall" in combined:
+        event_type = "THUNDERSTORM"
+    elif "tide" in combined or "swell" in combined:
+        event_type = "HIGH_TIDE"
+    elif "wind" in combined or "gale" in combined:
+        event_type = "COASTAL_WIND"
+    else:
+        event_type = "ADVISORY"
+
+    if any(tok in combined for tok in ("red alert", "red warning", "extreme", "emergency", "severe cyclonic")):
+        severity = "EMERGENCY"
+    elif any(tok in combined for tok in ("orange", "warning", "severe", "danger")):
+        severity = "WARNING"
+    elif any(tok in combined for tok in ("yellow", "watch")):
+        severity = "WATCH"
+    else:
+        severity = "ADVISORY"
+    return event_type, severity
+
+
+def parse_openweathermap_onecall_payload(
+    region_code: str,
+    data: Dict[str, Any],
+) -> Tuple[WeatherSnapshotRecord, List[WeatherAlertRecord]]:
+    """Parse OpenWeatherMap One Call 3.0 response into a snapshot plus official weather alerts."""
+    current = data.get("current") or {}
+    weather_list = current.get("weather") or [{}]
+    weather_primary = weather_list[0] if isinstance(weather_list[0], dict) else {}
+    rain = current.get("rain") or {}
+
+    temp_c = float(current.get("temp", 28.0))
+    feels_c = float(current.get("feels_like", temp_c))
+    humidity = int(current.get("humidity", 70))
+    wind_kmh = float(current.get("wind_speed", 0.0)) * 3.6
+    gust_kmh = float(current["wind_gust"]) * 3.6 if "wind_gust" in current else None
+    pressure = int(current["pressure"]) if "pressure" in current else None
+    rain_3h = float(rain.get("3h", rain.get("1h", 0.0) * 3.0))
+    cond = sanitize_text(weather_primary.get("description") or weather_primary.get("main") or "Clear", 200).title()
+    w_code = sanitize_text(str(weather_primary.get("main") or weather_primary.get("id") or "Clear"), 40)
+    obs_ms = int(current.get("dt", time.time())) * 1000
+
+    tide_note = (
+        "Chandipur Bay of Bengal tide active — verify 30-min safe beach walk window."
+        if region_code == "CHANDIPUR"
+        else None
+    )
+
+    snapshot = WeatherSnapshotRecord(
+        id=f"snap_{region_code.lower()}_{obs_ms}",
+        region_code=region_code,
+        provider="OpenWeatherMap OneCall 3.0",
+        temperature_c=round(temp_c, 1),
+        feels_like_c=round(feels_c, 1),
+        humidity_pct=humidity,
+        wind_speed_kmh=round(wind_kmh, 1),
+        wind_gust_kmh=round(gust_kmh, 1) if gust_kmh is not None else None,
+        pressure_hpa=pressure,
+        rain_mm_3h=round(rain_3h, 1),
+        weather_code=w_code,
+        condition_summary=cond,
+        flood_risk_level=compute_flood_risk(rain_3h),
+        tide_advisory=tide_note,
+        observed_at_ms=obs_ms,
+    )
+
+    alerts: List[WeatherAlertRecord] = []
+    for raw_alert in data.get("alerts") or []:
+        if not isinstance(raw_alert, dict):
+            continue
+        event_name = sanitize_text(raw_alert.get("event") or "Weather Advisory", 240)
+        description = sanitize_text(raw_alert.get("description") or event_name, 2000)
+        sender = sanitize_text(raw_alert.get("sender_name") or "IMD / OpenWeatherMap", 100)
+        starts_ms = int(raw_alert.get("start", time.time())) * 1000
+        expires_ms = int(raw_alert.get("end", time.time() + 12 * 3600)) * 1000
+        event_type, severity = _classify_owm_alert(event_name, description)
+        alert_hash = hashlib.sha256(
+            f"{region_code}|owm|{event_name.lower()}|{starts_ms}".encode("utf-8")
+        ).hexdigest()
+        safe_id = VALID_ID_RE.sub("_", f"owm_{region_code.lower()}_{alert_hash[:12]}")
+        alerts.append(
+            WeatherAlertRecord(
+                id=safe_id[:120],
+                alert_hash=alert_hash,
+                region_code=region_code,
+                event_type=event_type,
+                severity=severity,
+                headline=f"{event_name} — Baleshwar ({region_code})",
+                headline_or=None,
+                description=description,
+                affected_blocks=["Baleshwar Sadar", "Chandipur", "Remuna", "Jaleswar", "Soro"],
+                source=sender,
+                starts_at_ms=starts_ms,
+                expires_at_ms=max(expires_ms, starts_ms + 3600 * 1000),
+                is_active=True,
+            )
+        )
+
+    return snapshot, alerts
+
+
 class BalasoreWeatherAggregator:
     """Collects live Balasore weather observations and severe weather alerts."""
 
@@ -433,19 +588,48 @@ class BalasoreWeatherAggregator:
 
         for region_code, (station_name, lat, lon) in BALASORE_STATIONS.items():
             try:
+                official_alerts: List[WeatherAlertRecord] = []
                 if self.config.openweathermap_api_key:
-                    snap = self._fetch_openweathermap(region_code, lat, lon)
+                    snap, official_alerts = self._fetch_openweathermap_with_alerts(region_code, lat, lon)
                 else:
                     snap = self._fetch_open_meteo(region_code, lat, lon)
                 snapshots.append(snap)
+                for official in official_alerts:
+                    alerts[official.alert_hash] = official
                 for derived in derive_balasore_weather_alerts(snap):
                     alerts[derived.alert_hash] = derived
             except Exception as exc:
-                msg = f"Weather fetch failed ({station_name}): {exc}"
+                msg = redact_secrets(f"Weather fetch failed ({station_name}): {exc}")
                 logger.warning(msg)
                 errors.append(msg)
 
         return snapshots, list(alerts.values()), errors
+
+    def _fetch_openweathermap_with_alerts(
+        self, region_code: str, lat: float, lon: float
+    ) -> Tuple[WeatherSnapshotRecord, List[WeatherAlertRecord]]:
+        """Try OpenWeatherMap One Call 3.0 (current + official alerts), falling back to Weather 2.5."""
+        try:
+            query = urllib.parse.urlencode(
+                {
+                    "lat": f"{lat:.4f}",
+                    "lon": f"{lon:.4f}",
+                    "exclude": "minutely,hourly",
+                    "units": "metric",
+                    "appid": self.config.openweathermap_api_key,
+                }
+            )
+            url = f"https://api.openweathermap.org/data/3.0/onecall?{query}"
+            data = json.loads(fetch_allowlisted_bytes(url, timeout_seconds=self.config.http_timeout_seconds).decode("utf-8"))
+            return parse_openweathermap_onecall_payload(region_code, data)
+        except Exception as one_call_exc:
+            logger.info(
+                "OpenWeatherMap One Call 3.0 unavailable for %s (%s); falling back to Weather 2.5 API.",
+                region_code,
+                redact_secrets(str(one_call_exc)),
+            )
+            snap = self._fetch_openweathermap(region_code, lat, lon)
+            return snap, []
 
     def _fetch_openweathermap(self, region_code: str, lat: float, lon: float) -> WeatherSnapshotRecord:
         query = urllib.parse.urlencode(
@@ -650,6 +834,73 @@ class BalasoreAggregationService:
                 alerts_upserted=alerts_upserted,
                 alerts_expired=alerts_expired,
                 firestore_synced=firestore_synced,
-                error_summary=str(exc),
+                error_summary=redact_secrets(str(exc)),
+            )
+            raise
+
+    def run_weather_alerts_only(self, trigger_type: str = "SCHEDULED_WEATHER") -> AggregationSummary:
+        """Poll OpenWeatherMap/Open-Meteo stations and refresh active Balasore weather alerts."""
+        run_id = self.db.start_run(trigger_type=trigger_type)
+        all_errors: List[str] = []
+        snapshots_saved = 0
+        alerts_upserted = 0
+        alerts_expired = 0
+        firestore_synced = False
+
+        try:
+            snapshots, alerts, weather_errors = self.weather_aggregator.fetch_weather_and_alerts()
+            all_errors.extend(weather_errors)
+            if snapshots:
+                snapshots_saved = self.db.insert_weather_snapshots(snapshots)
+            if alerts:
+                alerts_upserted = self.db.upsert_weather_alerts(alerts)
+
+            alerts_expired = self.db.deactivate_expired_alerts()
+
+            try:
+                firestore_synced = self.firestore_sync.sync_all([], snapshots, alerts)
+            except Exception as fs_exc:
+                msg = redact_secrets(f"Firestore weather sync skipped/failed: {fs_exc}")
+                logger.warning(msg)
+                all_errors.append(msg)
+
+            if all_errors and snapshots_saved > 0:
+                status = "PARTIAL"
+            elif all_errors and snapshots_saved == 0:
+                status = "FAILED"
+            else:
+                status = "SUCCESS"
+
+            self.db.finish_run(
+                run_id=run_id,
+                status=status,
+                news_upserted=0,
+                snapshots_saved=snapshots_saved,
+                alerts_upserted=alerts_upserted,
+                alerts_expired=alerts_expired,
+                firestore_synced=firestore_synced,
+                error_summary="; ".join(all_errors) if all_errors else None,
+            )
+            return AggregationSummary(
+                run_id=run_id,
+                status=status,
+                news_upserted=0,
+                snapshots_saved=snapshots_saved,
+                alerts_upserted=alerts_upserted,
+                alerts_expired=alerts_expired,
+                firestore_synced=firestore_synced,
+                errors=all_errors,
+            )
+        except Exception as exc:
+            logger.exception("Unhandled weather polling error")
+            self.db.finish_run(
+                run_id=run_id,
+                status="FAILED",
+                news_upserted=0,
+                snapshots_saved=snapshots_saved,
+                alerts_upserted=alerts_upserted,
+                alerts_expired=alerts_expired,
+                firestore_synced=firestore_synced,
+                error_summary=redact_secrets(str(exc)),
             )
             raise

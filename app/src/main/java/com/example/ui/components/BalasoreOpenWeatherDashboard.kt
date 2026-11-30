@@ -74,7 +74,7 @@ data class BalasoreMicroClimateNode(
 )
 
 val BALASORE_NODES_LIST = listOf(
-    BalasoreMicroClimateNode("town", "Balasore Town", "ବାଲେଶ୍ୱର ସହର", 21.4934, 86.9135, BalasoreZone.BALASORE_TOWN, "District HQ"),
+    BalasoreMicroClimateNode("town", "Baleshwar Town", "ବାଲେଶ୍ୱର ସହର", 21.4934, 86.9135, BalasoreZone.BALASORE_TOWN, "District HQ"),
     BalasoreMicroClimateNode("chandipur", "Chandipur Coast", "ଚାନ୍ଦିପୁର ଉପକୂଳ", 21.4682, 87.0100, BalasoreZone.COASTAL_CHANDIPUR, "Receding Seabed"),
     BalasoreMicroClimateNode("talasari", "Talasari Beach", "ତାଳସାରୀ ବେଳାଭୂମି", 21.5986, 87.4820, BalasoreZone.TALASARI_SUBARNAREKHA, "Subarnarekha Estuary"),
     BalasoreMicroClimateNode("nilagiri", "Nilagiri Hills", "ନୀଳଗିରି ପାଦଦେଶ", 21.4583, 86.7667, BalasoreZone.NILAGIRI_HILLS, "Eastern Ghats Foothills"),
@@ -166,7 +166,7 @@ fun BalasoreOpenWeatherDashboard(
                         windGusts = (windGst * 3.6 * 10).roundToInt() / 10.0,
                         humidity = w.main?.humidity ?: 74,
                         alertLevel = alerts.firstOrNull()?.severity?.name ?: "NORMAL",
-                        alertTitle = alerts.firstOrNull()?.title ?: "Balasore Coastal Advisory",
+                        alertTitle = alerts.firstOrNull()?.title ?: "Baleshwar Coastal Advisory",
                         alertMessage = alerts.firstOrNull()?.summary ?: "Normal Bay of Bengal coastal conditions",
                         tideState = "LOW_TIDE",
                         tideDescription = "Sea receded ~4.8 km into horizon at Chandipur",
@@ -331,7 +331,7 @@ fun BalasoreOpenWeatherDashboard(
                             )
                             Spacer(Modifier.width(8.dp))
                             Text(
-                                text = if (isOdia) "ବାଲେଶ୍ୱର ପାଣିପାଗ ଓ ସତର୍କତା" else "Balasore Weather Dashboard",
+                                text = if (isOdia) "ବାଲେଶ୍ୱର ପାଣିପାଗ ଓ ସତର୍କତା" else "Baleshwar Weather Dashboard",
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.ExtraBold
                             )
@@ -665,7 +665,7 @@ fun BalasoreOpenWeatherDashboard(
                         Spacer(Modifier.width(8.dp))
                         Column {
                             Text(
-                                text = if (isOdia) "ବାଲେଶ୍ୱର ଜରୁରୀ ପାଣିପାଗ ସତର୍କତା" else "Balasore Severe Weather Alerts",
+                                text = if (isOdia) "ବାଲେଶ୍ୱର ଜରୁରୀ ପାଣିପାଗ ସତର୍କତା" else "Baleshwar Severe Weather Alerts",
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.ExtraBold,
                                 color = Color.White
@@ -943,7 +943,7 @@ fun BalasoreOpenWeatherDashboard(
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = if (isOdia) "ବାଲେଶ୍ୱର ୫-ଦିନିଆ ପାଣିପାଗ ପୂର୍ବାନୁମାନ" else "Live 5-Day Balasore Region Forecast",
+                                text = if (isOdia) "ବାଲେଶ୍ୱର ୫-ଦିନିଆ ପାଣିପାଗ ପୂର୍ବାନୁମାନ" else "Live 5-Day Baleshwar Region Forecast",
                                 fontWeight = FontWeight.ExtraBold,
                                 fontSize = 14.5.sp
                             )
@@ -1092,7 +1092,7 @@ fun BalasoreOpenWeatherDashboard(
                                         text = if (isOdia)
                                             "⏱️ ${activeDay.odiaDayName} (${activeDay.dateLabel}) • ୩-ଘଣ୍ଟିଆ ପୂର୍ବାନୁମାନ:"
                                         else
-                                            "⏱️ ${activeDay.dayName} (${activeDay.dateLabel}) • 3-Hour Balasore Breakdown:",
+                                            "⏱️ ${activeDay.dayName} (${activeDay.dateLabel}) • 3-Hour Baleshwar Breakdown:",
                                         fontSize = 11.sp,
                                         fontWeight = FontWeight.Bold,
                                         color = OceanBlue
@@ -1178,7 +1178,7 @@ fun BalasoreOpenWeatherDashboard(
                         Column(modifier = Modifier.padding(10.dp)) {
                             Text("Key Name: OPENWEATHERMAP_API_KEY", fontWeight = FontWeight.Bold, fontSize = 11.sp)
                             Text(
-                                text = "Status: ${if (hasValidApiKey) "Configured & Active in .env" else "Placeholder mode (Serving realistic Balasore coastal stream)"}",
+                                text = "Status: ${if (hasValidApiKey) "Configured & Active in .env" else "Placeholder mode (Serving realistic Baleshwar coastal stream)"}",
                                 fontSize = 11.sp,
                                 color = if (hasValidApiKey) Color(0xFF16A34A) else Color(0xFFD97706)
                             )

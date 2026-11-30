@@ -18,7 +18,10 @@ from aggregators import (
     BalasoreNewsAggregator,
     BalasoreWeatherAggregator,
     derive_balasore_weather_alerts,
+    parse_newsapi_payload,
+    parse_openweathermap_onecall_payload,
     parse_rss_xml_safely,
+    redact_secrets,
     validate_safe_url,
 )
 from config import BackendConfig
@@ -254,6 +257,99 @@ class BalasoreBackendTestCase(unittest.TestCase):
         first_geom = geojson["features"][0]["geometry"]
         self.assertEqual(first_geom["type"], "Point")
         self.assertEqual(len(first_geom["coordinates"]), 2)
+
+        historical_sites = self.db.get_tourism_hotspots(category="HISTORICAL_SITE")
+        historical_ids = {s["spot_id"] for s in historical_sites}
+        self.assertIn("spot_raibania_fort", historical_ids)
+        self.assertIn("spot_bagha_jatin_chashakhand", historical_ids)
+        self.assertIn("spot_fakir_mohan_shanti_kanan", historical_ids)
+
+    def test_newsapi_filtering_categorization_and_iso_timestamps(self) -> None:
+        payload = {
+            "status": "ok",
+            "articles": [
+                {
+                    "source": {"name": "Sambad English"},
+                    "author": "Baleshwar Bureau",
+                    "title": "Chandipur Beach eco-tourism boardwalk opens in Balasore, Odisha",
+                    "description": "New coastal tourism walkway inaugurated at Chandipur in Baleshwar district.",
+                    "url": "https://sambadenglish.com/balasore-chandipur-tourism",
+                    "urlToImage": "https://sambadenglish.com/images/chandipur.jpg",
+                    "publishedAt": "2026-11-28T05:30:00Z",
+                    "content": "Balasore district administration inaugurated the boardwalk.",
+                },
+                {
+                    "source": {"name": "National Wire"},
+                    "title": "Delhi metro expands commuter line",
+                    "description": "New station opens in NCR.",
+                    "url": "https://example.com/delhi-metro",
+                    "publishedAt": "2026-11-28T04:00:00Z",
+                },
+                {
+                    "source": {"name": "Removed Source"},
+                    "title": "[Removed]",
+                    "description": "Balasore update",
+                    "url": "https://example.com/removed",
+                },
+            ],
+        }
+        records = parse_newsapi_payload(payload)
+        self.assertEqual(len(records), 1)
+        self.assertEqual(records[0].category, "Tourism")
+        self.assertEqual(records[0].region_code, "CHANDIPUR")
+        self.assertEqual(records[0].published_at_ms, 1795843800000)
+
+    def test_openweathermap_onecall_alerts_and_secret_redaction(self) -> None:
+        onecall_payload = {
+            "current": {
+                "dt": 1795845600,
+                "temp": 31.2,
+                "feels_like": 36.4,
+                "humidity": 84,
+                "pressure": 1002,
+                "wind_speed": 11.5,
+                "wind_gust": 16.0,
+                "rain": {"1h": 8.0},
+                "weather": [{"id": 502, "main": "Rain", "description": "heavy intensity rain"}],
+            },
+            "alerts": [
+                {
+                    "sender_name": "IMD Bhubaneswar",
+                    "event": "Red Alert: Severe Cyclonic Storm approaching Balasore Coast",
+                    "start": 1795845600,
+                    "end": 1795888800,
+                    "description": "Heavy rain and gale winds expected across Chandipur, Jaleswar and Baleshwar Sadar.",
+                }
+            ],
+        }
+        snap, alerts = parse_openweathermap_onecall_payload("CHANDIPUR", onecall_payload)
+        self.assertEqual(snap.provider, "OpenWeatherMap OneCall 3.0")
+        self.assertEqual(snap.rain_mm_3h, 24.0)
+        self.assertEqual(len(alerts), 1)
+        self.assertEqual(alerts[0].event_type, "CYCLONE")
+        self.assertEqual(alerts[0].severity, "EMERGENCY")
+        self.assertEqual(alerts[0].source, "IMD Bhubaneswar")
+
+        redacted = redact_secrets("GET https://api.openweathermap.org/data/3.0/onecall?lat=21.49&appid=secret123&apiKey=abc999")
+        self.assertNotIn("secret123", redacted)
+        self.assertNotIn("abc999", redacted)
+        self.assertIn("appid=[REDACTED]", redacted)
+        self.assertIn("apiKey=[REDACTED]", redacted)
+
+    def test_weather_only_polling_updates_snapshots_and_alerts(self) -> None:
+        service = BalasoreAggregationService(
+            config=self.config,
+            db=self.db,
+            news_aggregator=FakeNewsAggregator(self.config),
+            weather_aggregator=FakeWeatherAggregator(self.config),
+        )
+        summary = service.run_weather_alerts_only(trigger_type="SCHEDULED_WEATHER")
+        self.assertEqual(summary.status, "SUCCESS")
+        self.assertEqual(summary.news_upserted, 0)
+        self.assertEqual(summary.snapshots_saved, 1)
+        self.assertEqual(summary.alerts_upserted, 4)
+        runs = self.db.get_recent_runs(limit=5)
+        self.assertEqual(runs[0]["trigger_type"], "SCHEDULED_WEATHER")
 
 
 if __name__ == "__main__":

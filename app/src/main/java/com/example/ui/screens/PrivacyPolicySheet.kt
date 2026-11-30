@@ -156,7 +156,7 @@ fun PrivacyPolicySheet(
                     )
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(
-                        text = "Publisher: Nihar Sales (Balasore, Odisha, India)",
+                        text = "Publisher: Nihar Sales (Baleshwar, Odisha, India)",
                         fontSize = 12.5.sp,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface
@@ -210,7 +210,7 @@ fun PrivacyPolicySheet(
                     description = if (isOdia)
                         "ବାଲେଶ୍ୱର ପର୍ଯ୍ୟଟନ ପୋଷ୍ଟର୍ ଓ ସରକାରୀ ସୂଚନାପତ୍ର QR କୋଡ୍ ସ୍କାନ୍ କରିବା ପାଇଁ Google ML Kit ସାହାଯ୍ୟରେ ଅନ୍-ଡିଭାଇସ୍ ପ୍ରୋସେସ୍ ହୁଏ। କୌଣସି ଫଟୋ ବା ଭିଡିଓ ସେଭ୍ କିମ୍ବା ଅପଲୋଡ୍ ହୁଏ ନାହିଁ।"
                     else
-                        "Powers ML Kit on-device scanning of official Balasore tourism posters and event QR codes. Processed transiently in memory; no images or video recordings are ever captured, saved, or uploaded."
+                        "Powers ML Kit on-device scanning of official Baleshwar tourism posters and event QR codes. Processed transiently in memory; no images or video recordings are ever captured, saved, or uploaded."
                 )
 
                 // Microphone Permission

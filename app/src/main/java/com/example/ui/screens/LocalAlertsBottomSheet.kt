@@ -182,7 +182,7 @@ fun LocalAlertsBottomSheet(
                         }
                         Column {
                             Text(
-                                text = "Balasore Alert Center",
+                                text = "Baleshwar 360 Alert Center",
                                 style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                                 color = BentoSlate900
                             )
@@ -406,10 +406,10 @@ fun LocalAlertsBottomSheet(
                                     onClick = {
                                         val sendIntent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
                                             type = "text/plain"
-                                            putExtra(android.content.Intent.EXTRA_SUBJECT, "⚠️ Balasore Weather Advisory: ${weather.alertTitle}")
+                                            putExtra(android.content.Intent.EXTRA_SUBJECT, "⚠️ Baleshwar Weather Advisory: ${weather.alertTitle}")
                                             putExtra(
                                                 android.content.Intent.EXTRA_TEXT,
-                                                "⚠️ BALASORE WEATHER ADVISORY\n\n" +
+                                                "⚠️ BALESHWAR WEATHER ADVISORY\n\n" +
                                                 "Level: ${weather.alertLevel}\n" +
                                                 "Title: ${weather.alertTitle}\n\n" +
                                                 "${weather.alertMessage}\n\n" +
@@ -572,7 +572,7 @@ fun LocalAlertsBottomSheet(
                 item {
                     FriendlyEmptyStateCard(
                         type = FriendlyEmptyStateType.ALERTS_ALL_CLEAR,
-                        title = "All Clear in Balasore",
+                        title = "All Clear in Baleshwar",
                         odiaTitle = "ବାଲେଶ୍ୱରରେ ପାଣିପାଗ ସମ୍ପୂର୍ଣ୍ଣ ସୁରକ୍ଷିତ",
                         subtitle = "No active cyclone depressions, severe thunderstorms, or emergency district advisories at this moment.",
                         actionButtonText = null,

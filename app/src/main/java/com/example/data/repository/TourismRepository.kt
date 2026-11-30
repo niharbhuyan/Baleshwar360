@@ -143,12 +143,13 @@ class TourismRepository(
      * 3. On network failure, falls back gracefully to local Room cached hotspots.
      */
     override fun getUnifiedHotspotsFlow(forceRefresh: Boolean): Flow<Resource<List<HotspotEntity>>> = flow {
-        val hasLocalHotspots = hotspotDao.getCount() > 0
+        val localCount = hotspotDao.getCount()
+        val hasAllCuratedHotspots = localCount >= BalasoreRepository.hotspots.size
         val isStale = isCacheOlderThan24Hours()
 
         emit(Resource.Loading())
 
-        if (forceRefresh || !hasLocalHotspots || isStale) {
+        if (forceRefresh || localCount == 0 || !hasAllCuratedHotspots || isStale) {
             try {
                 val remoteList = remoteDataSource.fetchRemoteHotspots()
                 val favoriteHotspots = hotspotDao.getFavoriteHotspotsSync()

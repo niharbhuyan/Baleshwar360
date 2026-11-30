@@ -14,7 +14,7 @@ HTML_CONTENT = """<!DOCTYPE html>
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Balasore 360 - Google Play Release & Signing Hub</title>
+    <title>Baleshwar 360 - Google Play Release & Signing Hub</title>
     <style>
         * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; }
         body {
@@ -183,7 +183,7 @@ HTML_CONTENT = """<!DOCTYPE html>
         <div class="card">
             <span class="status-badge">✓ Release v1.2.0 (Build 13) Ready</span>
             <div class="icon">📦</div>
-            <h1>Balasore 360</h1>
+            <h1>Baleshwar 360</h1>
             <p class="subtitle">Production Signed Android App Bundle (.AAB) & Upload Key Reset Utilities</p>
 
             <div class="btn-group">
@@ -222,7 +222,7 @@ HTML_CONTENT = """<!DOCTYPE html>
                 </div>
                 <ol>
                     <li>Click <strong>Download Upload Certificate (.PEM)</strong> above to save <code>upload_certificate.pem</code>.</li>
-                    <li>Open <strong>play.google.com/console</strong> and select <strong>Balasore 360</strong>.</li>
+                    <li>Open <strong>play.google.com/console</strong> and select <strong>Baleshwar 360</strong>.</li>
                     <li>In the left sidebar, navigate to <strong>Setup</strong> &rarr; <strong>App integrity</strong> (or <strong>App signing</strong>).</li>
                     <li>Under the <strong>App signing</strong> tab, locate <strong>Upload key certificate</strong> and click <strong>Request upload key reset</strong>.</li>
                     <li>Select reason <em>"I lost my keystore / Need to update upload key"</em> and upload your downloaded <code>upload_certificate.pem</code>.</li>

@@ -1,0 +1,245 @@
+package com.example.data.sync
+
+import android.content.Context
+import android.util.Log
+import androidx.work.CoroutineWorker
+import androidx.work.WorkerParameters
+import androidx.work.workDataOf
+import com.example.BuildConfig
+import com.example.data.local.AppDatabase
+import com.example.data.local.CacheSyncMetadataEntity
+import com.example.data.parser.BalasoreDailyDataParser
+import com.example.data.parser.ParsedLocalNewsItem
+import com.example.data.parser.ParsedWeatherDigest
+import com.example.data.remote.OpenWeatherMapApiService
+import com.example.data.service.BalasorePublicNewsWeatherService
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.withContext
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import java.util.concurrent.TimeUnit
+
+/**
+ * Daily automatic background worker (scheduled every 24 hours via WorkManager) that:
+ * 1. Fetches local Balasore & Odisha news from allowlisted RSS feeds.
+ * 2. Fetches Balasore current + 5-day weather from OpenWeatherMap API (using
+ *    [BuildConfig.OPENWEATHERMAP_API_KEY] from AI Studio Secrets, with automatic keyless
+ *    Open-Meteo fallback via [BalasorePublicNewsWeatherService] when placeholder/unset).
+ * 3. Runs all payloads through [BalasoreDailyDataParser] and persists structured,
+ *    frontend-ready snapshots into Room (`daily_news_weather_updates`, `weather_cache`,
+ *    `daily_forecasts`, and `news_articles`).
+ */
+class DailyNewsWeatherSyncWorker(
+    appContext: Context,
+    workerParams: WorkerParameters
+) : CoroutineWorker(appContext, workerParams) {
+
+    override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
+        if (!SyncManager.isMasterSyncEnabled(applicationContext)) {
+            return@withContext Result.success(
+                workDataOf(KEY_STATUS to "SKIPPED_DISABLED")
+            )
+        }
+
+        val db = AppDatabase.getInstance(applicationContext)
+        val httpClient = OkHttpClient.Builder()
+            .connectTimeout(15, TimeUnit.SECONDS)
+            .readTimeout(15, TimeUnit.SECONDS)
+            .retryOnConnectionFailure(true)
+            .build()
+
+        try {
+            val (weatherDigest, rssArticles) = coroutineScope {
+                val weatherJob = async { fetchParsedWeather(applicationContext) }
+                val newsJob = async { fetchParsedRssNews(httpClient) }
+                weatherJob.await() to newsJob.await()
+            }
+
+            // If OpenWeatherMap is unconfigured/unreachable, delegate weather fallback to keyless Open-Meteo service
+            if (weatherDigest == null) {
+                val fallbackService = BalasorePublicNewsWeatherService.fromContext(applicationContext)
+                val fallbackRes = fallbackService.fetchAndSyncDailyUpdates(forceRefresh = true)
+                if (rssArticles.isNotEmpty()) {
+                    persistNewsArticles(db, rssArticles)
+                }
+                return@withContext if (fallbackRes.isSuccess || rssArticles.isNotEmpty()) {
+                    Result.success(
+                        workDataOf(
+                            KEY_STATUS to "SUCCESS_FALLBACK",
+                            KEY_NEWS_COUNT to rssArticles.size,
+                            KEY_SYNCED_AT to System.currentTimeMillis()
+                        )
+                    )
+                } else if (runAttemptCount < 3) {
+                    Result.retry()
+                } else {
+                    Result.failure(workDataOf(KEY_STATUS to "FAILED_OFFLINE"))
+                }
+            }
+
+            val brief = BalasoreDailyDataParser.organizeDailyBrief(
+                weather = weatherDigest,
+                rawArticles = rssArticles,
+                sourceLabel = if (rssArticles.isNotEmpty()) "Balasore Local RSS Feeds" else "Cached Local News"
+            )
+
+            // Persist parsed weather, 5-day forecast, RSS news, and unified daily snapshot
+            db.weatherDao().insertOrUpdateWeather(brief.weather.toWeatherCacheEntity())
+            if (brief.weather.dailyForecast.isNotEmpty()) {
+                db.weatherDao().insertDailyForecasts(
+                    brief.weather.dailyForecast.map { it.toRoomEntity(brief.generatedAtMs) }
+                )
+            }
+            if (brief.news.articles.isNotEmpty()) {
+                persistNewsArticles(db, brief.news.articles)
+            }
+            db.dailyNewsWeatherUpdateDao().upsertDailyUpdate(brief.toDailyUpdateEntity())
+            db.cacheMetadataDao().insertOrUpdate(
+                CacheSyncMetadataEntity(
+                    cacheKey = "DAILY_RSS_WEATHER_SYNC",
+                    lastSyncedAt = brief.generatedAtMs,
+                    itemCount = brief.news.totalCount,
+                    status = "FRESH",
+                    cacheLabel = "Daily RSS & OpenWeatherMap",
+                    details = "${brief.weather.provider} • ${brief.news.totalCount} articles"
+                )
+            )
+
+            Log.i(
+                TAG,
+                "Daily RSS + OpenWeatherMap sync succeeded: temp=${brief.weather.temperatureC}°C, news=${brief.news.totalCount}"
+            )
+            Result.success(
+                workDataOf(
+                    KEY_STATUS to "SUCCESS",
+                    KEY_WEATHER_PROVIDER to brief.weather.provider,
+                    KEY_NEWS_COUNT to brief.news.totalCount,
+                    KEY_SYNCED_AT to brief.generatedAtMs
+                )
+            )
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "Daily RSS + weather sync notice: ${e.message}")
+            if (runAttemptCount < 3) Result.retry() else Result.failure(workDataOf(KEY_STATUS to "ERROR"))
+        }
+    }
+
+    private suspend fun fetchParsedWeather(context: Context): ParsedWeatherDigest? {
+        val rawKey = BuildConfig.OPENWEATHERMAP_API_KEY.trim()
+        val hasValidOwmKey = rawKey.length >= 16 &&
+            !rawKey.uppercase().startsWith("YOUR_") &&
+            !rawKey.uppercase().contains("PLACEHOLDER")
+        if (!hasValidOwmKey) {
+            return null
+        }
+
+        return runCatching {
+            val owmService = OpenWeatherMapApiService.create()
+            coroutineScope {
+                val currentDeferred = async {
+                    owmService.getCurrentWeather(
+                        lat = BALASORE_LAT,
+                        lon = BALASORE_LON,
+                        units = "metric",
+                        apiKey = rawKey
+                    )
+                }
+                val forecastDeferred = async {
+                    runCatching {
+                        owmService.getFiveDayForecast(
+                            lat = BALASORE_LAT,
+                            lon = BALASORE_LON,
+                            units = "metric",
+                            apiKey = rawKey
+                        )
+                    }.getOrNull()
+                }
+                BalasoreDailyDataParser.parseOpenWeatherMapResponses(
+                    current = currentDeferred.await(),
+                    forecast = forecastDeferred.await()
+                )
+            }
+        }.onFailure { err ->
+            Log.w(TAG, "OpenWeatherMap fetch fallback triggered: ${err.message}")
+        }.getOrNull()
+    }
+
+    private fun fetchParsedRssNews(httpClient: OkHttpClient): List<ParsedLocalNewsItem> {
+        val collected = mutableListOf<ParsedLocalNewsItem>()
+        for ((sourceLabel, feedUrl, requireRelevance) in ALLOWLISTED_RSS_FEEDS) {
+            runCatching {
+                val request = Request.Builder()
+                    .url(feedUrl)
+                    .header("User-Agent", "Baleshwar360-Android/1.0 (RSS Daily Aggregator)")
+                    .header("Accept", "application/rss+xml, application/xml, text/xml")
+                    .build()
+                httpClient.newCall(request).execute().use { response ->
+                    if (response.isSuccessful) {
+                        val body = response.body?.string().orEmpty()
+                        if (body.isNotBlank() && body.length <= MAX_RSS_BYTES) {
+                            collected.addAll(
+                                BalasoreDailyDataParser.parseRssFeedXml(
+                                    rawXml = body,
+                                    defaultSource = sourceLabel,
+                                    requireBalasoreRelevance = requireRelevance,
+                                    maxItems = 12
+                                )
+                            )
+                        }
+                    }
+                }
+            }.onFailure { err ->
+                Log.w(TAG, "RSS feed fetch failed for $sourceLabel: ${err.message}")
+            }
+        }
+        return BalasoreDailyDataParser.deduplicateNews(collected).take(20)
+    }
+
+    private suspend fun persistNewsArticles(db: AppDatabase, parsed: List<ParsedLocalNewsItem>) {
+        val existingTitles = db.newsDao().getAllArticlesSync()
+            .map { it.title.trim().lowercase() }
+            .toSet()
+        val freshEntities = parsed
+            .filter { it.title.trim().lowercase() !in existingTitles }
+            .map { it.toRoomEntity() }
+        if (freshEntities.isNotEmpty()) {
+            db.newsDao().insertArticles(freshEntities)
+        }
+    }
+
+    companion object {
+        const val TAG = "DailyNewsWeatherSyncWorker"
+        const val WORK_NAME_DAILY = "BalasoreDailyRssWeatherAutoUpdate"
+        const val WORK_NAME_IMMEDIATE = "BalasoreDailyRssWeatherImmediate"
+
+        const val KEY_STATUS = "daily_sync_status"
+        const val KEY_WEATHER_PROVIDER = "daily_weather_provider"
+        const val KEY_NEWS_COUNT = "daily_news_count"
+        const val KEY_SYNCED_AT = "daily_synced_at"
+
+        private const val BALASORE_LAT = 21.4934
+        private const val BALASORE_LON = 86.9135
+        private const val MAX_RSS_BYTES = 1_500_000
+
+        private val ALLOWLISTED_RSS_FEEDS = listOf(
+            Triple(
+                "Google News Balasore",
+                "https://news.google.com/rss/search?q=Balasore+OR+Baleshwar+OR+Chandipur+Odisha&hl=en-IN&gl=IN&ceid=IN:en",
+                false
+            ),
+            Triple(
+                "Sambad English Odisha",
+                "https://sambadenglish.com/feed/",
+                true
+            ),
+            Triple(
+                "Pragativadi Odisha",
+                "https://pragativadi.com/feed/",
+                true
+            )
+        )
+    }
+}

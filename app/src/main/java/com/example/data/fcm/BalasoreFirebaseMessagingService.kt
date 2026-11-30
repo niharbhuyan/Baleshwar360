@@ -78,6 +78,8 @@ class BalasoreFirebaseMessagingService : FirebaseMessagingService() {
                 val previousStatus = data["previous_status"] ?: data["old_status"]
                 val newStatus = data["new_status"] ?: data["status"] ?: "IN_PROGRESS"
                 val reportTitle = data["report_title"] ?: title
+                val reportCategory = data["category"] ?: data["issue_category"] ?: ""
+                val reportWard = data["ward_location"] ?: data["ward"] ?: ""
                 val resolutionNotes = data["resolution_notes"] ?: data["remark"] ?: body
 
                 updateRoomCivicReportStatus(
@@ -93,7 +95,9 @@ class BalasoreFirebaseMessagingService : FirebaseMessagingService() {
                         title = reportTitle,
                         newStatus = newStatus,
                         remark = resolutionNotes,
-                        previousStatus = previousStatus
+                        previousStatus = previousStatus,
+                        category = reportCategory,
+                        wardLocation = reportWard
                     )
                 } else {
                     Log.d(TAG, "Civic Eye report status notification skipped (opt-out active)")
@@ -162,17 +166,41 @@ class BalasoreFirebaseMessagingService : FirebaseMessagingService() {
             }
 
             type.contains("HIGH_TIDE", ignoreCase = true) ||
+                    type.contains("LOW_TIDE", ignoreCase = true) ||
                     type.contains("CHANDIPUR_TIDE", ignoreCase = true) ||
                     title.contains("High Tide", ignoreCase = true) ||
+                    title.contains("Low Tide", ignoreCase = true) ||
                     (title.contains("Chandipur", ignoreCase = true) && title.contains("Tide", ignoreCase = true)) -> {
-                if (FcmManager.isChandipurHighTideAlertsEnabled(applicationContext)) {
-                    FcmManager.dispatchChandipurHighTidePushFromLocalData(
-                        context = applicationContext,
-                        customTitle = title,
-                        customMessage = body
-                    )
+                val tideType = (data["tide_type"] ?: data["tideType"] ?: "").uppercase(Locale.US)
+                val isLowTidePush = tideType == "LOW_TIDE" ||
+                    type.contains("LOW_TIDE", ignoreCase = true) ||
+                    title.contains("Low Tide", ignoreCase = true)
+                val leadMinutes = (data["lead_minutes"] ?: data["leadMinutes"])?.toIntOrNull()?.coerceIn(1, 120) ?: 30
+                val tidePrefs = com.example.data.notification.ChandipurTideReminderPreferences.loadConfig(applicationContext)
+
+                if (isLowTidePush) {
+                    if (tidePrefs.is30MinReminderEnabled && tidePrefs.notifyBeforeLowTide) {
+                        val recessionKm = (data["recession_km"] ?: data["recessionKm"])?.toDoubleOrNull() ?: 3.8
+                        com.example.data.notification.TideAndWeatherNotificationManager.showWalkWindowAboutToOpen(
+                            context = applicationContext,
+                            minutesUntilOpen = leadMinutes,
+                            distanceRecededKm = recessionKm,
+                            windowDurationHours = 3.5
+                        )
+                    } else {
+                        Log.d(TAG, "Chandipur Low Tide 30-min notification skipped (disabled in Settings)")
+                    }
                 } else {
-                    Log.d(TAG, "Chandipur High Tide notification skipped (opt-out active in Settings)")
+                    if ((tidePrefs.is30MinReminderEnabled && tidePrefs.notifyBeforeHighTide) ||
+                        FcmManager.isChandipurHighTideAlertsEnabled(applicationContext)) {
+                        FcmManager.dispatchChandipurHighTidePushFromLocalData(
+                            context = applicationContext,
+                            customTitle = title,
+                            customMessage = body
+                        )
+                    } else {
+                        Log.d(TAG, "Chandipur High Tide notification skipped (opt-out active in Settings)")
+                    }
                 }
             }
 

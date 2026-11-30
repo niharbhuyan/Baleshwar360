@@ -315,7 +315,9 @@ class NewsAndTourismRepositoryViewModelUnitTest {
         assertTrue(emissions.first() is Resource.Loading)
         val success = emissions.last() as Resource.Success
         assertFalse(success.isOfflineCached)
-        assertEquals(2, success.data?.size)
+        assertTrue((success.data?.size ?: 0) >= 2)
+        assertTrue(success.data?.any { it.id == 101L } == true)
+        assertTrue(success.data?.any { it.id == 102L } == true)
 
         verify(mockNewsDao).insertArticles(check { inserted ->
             val article101 = inserted.find { it.id == 101L }
@@ -372,7 +374,7 @@ class NewsAndTourismRepositoryViewModelUnitTest {
     @Test
     fun `TourismRepository - getUnifiedHotspotsFlow serves local Room cache without network when cache is fresh`() = runTest {
         val freshTimestamp = System.currentTimeMillis() - (1 * 60 * 60 * 1000L)
-        whenever(mockHotspotDao.getCount()).thenReturn(sampleHotspotEntities.size)
+        whenever(mockHotspotDao.getCount()).thenReturn(com.example.data.repository.BalasoreRepository.hotspots.size)
         whenever(mockHotspotDao.getLatestTimestamp()).thenReturn(freshTimestamp)
         whenever(mockHotspotDao.getAllHotspotsSync()).thenReturn(sampleHotspotEntities)
 

@@ -132,7 +132,7 @@ fun OdiaCultureScreen(
                             )
                         }
                         Text(
-                            text = if (language == AppLanguage.ODIA) "ଦୈନିକ ପାଞ୍ଜି, ଜ୍ୟୋତିଷ ଓ ବାଲେଶ୍ୱର ଐତିହ୍ୟ" else "Daily Panjika, Astrology API & Balasore Heritage",
+                            text = if (language == AppLanguage.ODIA) "ଦୈନିକ ପାଞ୍ଜି, ଜ୍ୟୋତିଷ ଓ ବାଲେଶ୍ୱର ଐତିହ୍ୟ" else "Daily Panjika, Astrology API & Baleshwar Heritage",
                             fontSize = 11.sp,
                             color = Color(0xFF9A3412)
                         )
@@ -1174,7 +1174,7 @@ fun BalasoreTemplesSection(language: AppLanguage) {
         )
         TempleCard(
             name = "ଇମାମି ଜଗନ୍ନାଥ ମନ୍ଦିର (ବାଲେଶ୍ୱର)",
-            englishName = "Emami Jagannath Temple, Balasore",
+            englishName = "Emami Jagannath Temple, Baleshwar",
             bhog = "ମହାପ୍ରସାଦ ଓ ଅନ୍ନଭୋଗ (Mahaprasad)",
             timing = "ସକାଳ ୦୫:୩୦ - ରାତ୍ରି ୦୮:୩୦",
             significance = "ବାଲେଶ୍ୱରର ନୂତନ ଶ୍ରୀକ୍ଷେତ୍ର ଭାବରେ ପ୍ରସିଦ୍ଧ କଳାକୃତିପୂର୍ଣ୍ଣ ମନ୍ଦିର।"

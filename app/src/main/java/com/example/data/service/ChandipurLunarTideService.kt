@@ -8,6 +8,8 @@ import android.os.Build
 import android.util.Log
 import com.example.data.local.AppDatabase
 import com.example.data.local.ChandipurTideEntity
+import com.example.data.notification.ChandipurTidalTelemetryWorker
+import com.example.data.notification.ChandipurTideReminderPreferences
 import com.example.data.notification.TideAndWeatherNotificationManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
@@ -34,9 +36,11 @@ object ChandipurLunarTideService {
     const val ALARM_REQUEST_CODE_HIGH_TIDE_ALERT = 8830
     const val ALARM_REQUEST_CODE_WALK_OPEN = 8831
     const val ALARM_REQUEST_CODE_WALK_CLOSE = 8832
+    const val ALARM_REQUEST_CODE_LOW_TIDE_ALERT = 8833
 
     // Default alert lead times
     const val DEFAULT_HIGH_TIDE_ADVANCE_MINUTES = 30
+    const val DEFAULT_LOW_TIDE_ADVANCE_MINUTES = 30
     const val DEFAULT_WALK_CLOSE_BUFFER_MINUTES = 25
     const val DEFAULT_WALK_OPEN_ADVANCE_MINUTES = 30
 
@@ -111,7 +115,11 @@ object ChandipurLunarTideService {
         val lunarInfo: LunarTideInfo,
         val safetyAdvisoryEn: String,
         val safetyAdvisoryOdia: String,
-        val telemetrySource: String
+        val telemetrySource: String,
+        val minutesUntilLowTide: Long = 0L,
+        val lowTideAlertEpochMs: Long = peakLowTideEpochMs - (DEFAULT_LOW_TIDE_ADVANCE_MINUTES * 60 * 1000L),
+        val minutesUntilLowTideAlert: Long = 0L,
+        val advanceAlertMinutesBeforeLowTide: Int = DEFAULT_LOW_TIDE_ADVANCE_MINUTES
     )
 
     /**
@@ -283,10 +291,18 @@ object ChandipurLunarTideService {
 
         val minutesUntilHighTide = ((nextHighTideEpochMs - epochMs) / 60000L).coerceAtLeast(0L)
 
+        // Ensure next upcoming low tide peak is strictly in the future for 30-min low tide reminder scheduling
+        val upcomingLowTideMinute = lowTideEvents.firstOrNull { it > currentMinuteOfDay }
+            ?: (morningLowTideMinute + 1440)
+        val upcomingLowTideEpochMs = startOfTodayEpochMs + (upcomingLowTideMinute * 60 * 1000L)
+        val minutesUntilLowTide = ((upcomingLowTideEpochMs - epochMs) / 60000L).coerceAtLeast(0L)
+        val lowTideAlertEpochMs = upcomingLowTideEpochMs - (DEFAULT_LOW_TIDE_ADVANCE_MINUTES * 60 * 1000L)
+        val minutesUntilLowTideAlert = ((lowTideAlertEpochMs - epochMs) / 60000L).coerceAtLeast(0L)
+
         // Closing soon advisory if within 25 minutes of window closing
         val isClosingSoon = isCurrentlySafeToWalk && minutesRemainingInWindow <= DEFAULT_WALK_CLOSE_BUFFER_MINUTES
 
-        // Pre-High Tide notification alert calculation
+        // Pre-High Tide notification alert calculation (default 30 mins before high tide)
         val advanceAlertMinutesBeforeHighTide = TideAndWeatherNotificationManager.getAdvanceWarningMinutes(context)
             .coerceIn(15, 60)
         val highTideAlertEpochMs = nextHighTideEpochMs - (advanceAlertMinutesBeforeHighTide * 60 * 1000L)
@@ -353,19 +369,36 @@ object ChandipurLunarTideService {
             lunarInfo = lunarInfo,
             safetyAdvisoryEn = safetyAdvisoryEn,
             safetyAdvisoryOdia = safetyAdvisoryOdia,
-            telemetrySource = telemetrySource
+            telemetrySource = telemetrySource,
+            minutesUntilLowTide = minutesUntilLowTide,
+            lowTideAlertEpochMs = lowTideAlertEpochMs,
+            minutesUntilLowTideAlert = minutesUntilLowTideAlert,
+            advanceAlertMinutesBeforeLowTide = DEFAULT_LOW_TIDE_ADVANCE_MINUTES
         )
     }
 
     /**
-     * Schedules exact Android local notifications and alarms with AlarmManager to:
-     * 1. Alert users BEFORE HIGH TIDE (e.g. 30m before high tide peak)
-     * 2. Alert users when SAFE WALK WINDOW is about to close (return to shore)
-     * 3. Alert users when SAFE WALK WINDOW is opening (seabed accessible)
+     * Schedules proactive 30-minute reminders for BOTH next High Tide and next Low Tide
+     * at Chandipur Beach using AlarmManager (Play-policy compliant on API 33+) plus WorkManager backups.
+     */
+    fun scheduleHighAndLowTideReminders(
+        context: Context,
+        advanceMinutes: Int = DEFAULT_HIGH_TIDE_ADVANCE_MINUTES
+    ): SafeWalkWindowInfo? {
+        return schedulePreHighTideAlerts(context, advanceMinutes)
+    }
+
+    /**
+     * Schedules local push notification reminders and alarms to:
+     * 1. Alert users 30 minutes BEFORE NEXT HIGH TIDE (return to shore safety warning)
+     * 2. Alert users 30 minutes BEFORE NEXT LOW TIDE (safe seabed walk planning reminder)
+     * 3. Alert users when SAFE WALK WINDOW is about to open / close
      */
     fun schedulePreHighTideAlerts(context: Context, advanceMinutesBeforeHighTide: Int = DEFAULT_HIGH_TIDE_ADVANCE_MINUTES): SafeWalkWindowInfo? {
         val appContext = context.applicationContext
-        if (!TideAndWeatherNotificationManager.isTideAlertsEnabled(appContext) &&
+        val reminderConfig = ChandipurTideReminderPreferences.loadConfig(appContext)
+        if (!reminderConfig.is30MinReminderEnabled &&
+            !TideAndWeatherNotificationManager.isTideAlertsEnabled(appContext) &&
             !TideAndWeatherNotificationManager.isWalkWindowAlertsEnabled(appContext)) {
             Log.d(TAG, "Tidal notifications disabled in user preferences. Cancelling alarms.")
             cancelAlerts(appContext)
@@ -373,15 +406,18 @@ object ChandipurLunarTideService {
         }
 
         TideAndWeatherNotificationManager.createNotificationChannels(appContext)
+        ChandipurTideReminderPreferences.ensureConfiguredNotificationChannel(appContext)
         val info = calculateSafeWalkWindow(appContext)
         val alarmManager = appContext.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return null
         val now = System.currentTimeMillis()
+        val effectiveLeadMinutes = advanceMinutesBeforeHighTide.coerceIn(15, 60)
 
-        // 1. Schedule Pre-High Tide Warning Alarm (e.g. 30 mins before high tide arrives)
-        if (info.highTideAlertEpochMs > now) {
+        // 1. Schedule 30-Min Pre-High Tide Warning Alarm
+        val highTriggerMs = info.nextHighTideEpochMs - (effectiveLeadMinutes * 60 * 1000L)
+        if (reminderConfig.notifyBeforeHighTide && highTriggerMs > now) {
             val highTideIntent = Intent(appContext, ChandipurTideAlarmReceiver::class.java).apply {
                 action = ChandipurTideAlarmReceiver.ACTION_TRIGGER_HIGH_TIDE_WARNING
-                putExtra(ChandipurTideAlarmReceiver.EXTRA_MINUTES_UNTIL_HIGH_TIDE, info.advanceAlertMinutesBeforeHighTide)
+                putExtra(ChandipurTideAlarmReceiver.EXTRA_MINUTES_UNTIL_HIGH_TIDE, effectiveLeadMinutes)
                 putExtra(ChandipurTideAlarmReceiver.EXTRA_TIDE_HEIGHT, info.lunarInfo.estimatedPeakHighTideMeters)
                 putExtra(ChandipurTideAlarmReceiver.EXTRA_LUNAR_PHASE, info.lunarInfo.phaseNameEn)
                 putExtra(ChandipurTideAlarmReceiver.EXTRA_IS_SPRING_TIDE, info.lunarInfo.isSpringTide)
@@ -395,13 +431,35 @@ object ChandipurLunarTideService {
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
 
-            scheduleAlarmExact(alarmManager, info.highTideAlertEpochMs, highTidePendingIntent)
-            Log.i(TAG, "Scheduled Pre-High Tide alarm at epoch: ${info.highTideAlertEpochMs} (in ${info.minutesUntilHighTideAlert}m)")
+            scheduleAlarmReliable(alarmManager, highTriggerMs, highTidePendingIntent)
+            Log.i(TAG, "Scheduled 30-Min Pre-High Tide reminder at epoch: $highTriggerMs (in ${(highTriggerMs - now) / 60000L}m)")
         }
 
-        // 2. Schedule Safe Walk Window Ending / Return to Shore Alarm
+        // 2. Schedule 30-Min Pre-Low Tide Reminder Alarm (Safe Seabed Walk Planning)
+        val lowTriggerMs = info.lowTideAlertEpochMs
+        if (reminderConfig.notifyBeforeLowTide && lowTriggerMs > now) {
+            val lowTideIntent = Intent(appContext, ChandipurTideAlarmReceiver::class.java).apply {
+                action = ChandipurTideAlarmReceiver.ACTION_TRIGGER_LOW_TIDE_REMINDER
+                putExtra(ChandipurTideAlarmReceiver.EXTRA_MINUTES_UNTIL_OPEN, info.advanceAlertMinutesBeforeLowTide)
+                putExtra(ChandipurTideAlarmReceiver.EXTRA_RECEDED_KM, info.maxRecessionKm)
+                putExtra(ChandipurTideAlarmReceiver.EXTRA_WINDOW_DURATION_HOURS, info.safeWindowDurationHours)
+                putExtra(ChandipurTideAlarmReceiver.EXTRA_LUNAR_PHASE, info.lunarInfo.phaseNameEn)
+            }
+
+            val lowTidePendingIntent = PendingIntent.getBroadcast(
+                appContext,
+                ALARM_REQUEST_CODE_LOW_TIDE_ALERT,
+                lowTideIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+
+            scheduleAlarmReliable(alarmManager, lowTriggerMs, lowTidePendingIntent)
+            Log.i(TAG, "Scheduled 30-Min Pre-Low Tide reminder at epoch: $lowTriggerMs (in ${info.minutesUntilLowTideAlert}m)")
+        }
+
+        // 3. Schedule Safe Walk Window Ending / Return to Shore Alarm
         val walkCloseAlertEpochMs = info.windowCloseEpochMs - (DEFAULT_WALK_CLOSE_BUFFER_MINUTES * 60 * 1000L)
-        if (walkCloseAlertEpochMs > now) {
+        if (reminderConfig.notifyBeforeHighTide && walkCloseAlertEpochMs > now) {
             val endingIntent = Intent(appContext, ChandipurTideAlarmReceiver::class.java).apply {
                 action = ChandipurTideAlarmReceiver.ACTION_TRIGGER_SAFE_WALK_ENDING
                 putExtra(ChandipurTideAlarmReceiver.EXTRA_MINUTES_REMAINING, DEFAULT_WALK_CLOSE_BUFFER_MINUTES)
@@ -416,13 +474,13 @@ object ChandipurLunarTideService {
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
 
-            scheduleAlarmExact(alarmManager, walkCloseAlertEpochMs, endingPendingIntent)
+            scheduleAlarmReliable(alarmManager, walkCloseAlertEpochMs, endingPendingIntent)
             Log.i(TAG, "Scheduled Walk Window Close alarm at epoch: $walkCloseAlertEpochMs")
         }
 
-        // 3. Schedule Safe Walk Window Opening Alarm (30m before opening)
+        // 4. Schedule Safe Walk Window Opening Alarm (30m before opening)
         val walkOpenAlertEpochMs = info.windowOpenEpochMs - (DEFAULT_WALK_OPEN_ADVANCE_MINUTES * 60 * 1000L)
-        if (walkOpenAlertEpochMs > now) {
+        if (reminderConfig.notifyBeforeLowTide && walkOpenAlertEpochMs > now) {
             val openIntent = Intent(appContext, ChandipurTideAlarmReceiver::class.java).apply {
                 action = ChandipurTideAlarmReceiver.ACTION_TRIGGER_SAFE_WALK_APPROACHING
                 putExtra(ChandipurTideAlarmReceiver.EXTRA_MINUTES_UNTIL_OPEN, DEFAULT_WALK_OPEN_ADVANCE_MINUTES)
@@ -437,15 +495,31 @@ object ChandipurLunarTideService {
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
 
-            scheduleAlarmExact(alarmManager, walkOpenAlertEpochMs, openPendingIntent)
+            scheduleAlarmReliable(alarmManager, walkOpenAlertEpochMs, openPendingIntent)
             Log.i(TAG, "Scheduled Walk Window Open alarm at epoch: $walkOpenAlertEpochMs")
+        }
+
+        // 5. Pair with WorkManager targeted 30-min backup jobs for BOTH High Tide and Low Tide
+        runCatching {
+            ChandipurTidalTelemetryWorker.scheduleTargetedHighAndLowTideWork(
+                context = appContext,
+                nextLowTideEpochMs = if (reminderConfig.notifyBeforeLowTide) {
+                    info.lowTideAlertEpochMs + (info.advanceAlertMinutesBeforeLowTide * 60 * 1000L)
+                } else null,
+                nextHighTideEpochMs = if (reminderConfig.notifyBeforeHighTide) {
+                    info.nextHighTideEpochMs
+                } else null,
+                leadMinutes = effectiveLeadMinutes
+            )
+        }.onFailure { err ->
+            Log.w(TAG, "WorkManager backup scheduling notice: ${err.message}")
         }
 
         return info
     }
 
     /**
-     * Cancels all pending lunar and high tide alarms.
+     * Cancels all pending lunar high tide and low tide alarms.
      */
     fun cancelAlerts(context: Context) {
         val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
@@ -460,6 +534,17 @@ object ChandipurLunarTideService {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
         alarmManager.cancel(highTidePending)
+
+        val lowTideIntent = Intent(context, ChandipurTideAlarmReceiver::class.java).apply {
+            action = ChandipurTideAlarmReceiver.ACTION_TRIGGER_LOW_TIDE_REMINDER
+        }
+        val lowTidePending = PendingIntent.getBroadcast(
+            context,
+            ALARM_REQUEST_CODE_LOW_TIDE_ALERT,
+            lowTideIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        alarmManager.cancel(lowTidePending)
 
         val closeIntent = Intent(context, ChandipurTideAlarmReceiver::class.java).apply {
             action = ChandipurTideAlarmReceiver.ACTION_TRIGGER_SAFE_WALK_ENDING
@@ -483,11 +568,11 @@ object ChandipurLunarTideService {
         )
         alarmManager.cancel(openPending)
 
-        Log.i(TAG, "Cancelled all Chandipur lunar high tide alarms.")
+        Log.i(TAG, "Cancelled all Chandipur lunar high & low tide alarms.")
     }
 
     /**
-     * Immediately dispatches a test push notification simulating the pre-high tide warning.
+     * Immediately dispatches a test push notification simulating the 30-min pre-high tide warning.
      */
     fun triggerImmediateHighTideAlert(context: Context, advanceMinutes: Int = DEFAULT_HIGH_TIDE_ADVANCE_MINUTES) {
         val info = calculateSafeWalkWindow(context)
@@ -500,16 +585,23 @@ object ChandipurLunarTideService {
     }
 
     /**
-     * Immediately dispatches a test push notification simulating the safe walk window opening alert.
+     * Immediately dispatches a test push notification simulating the 30-min pre-low tide reminder.
      */
-    fun triggerImmediateSafeWalkOpenAlert(context: Context) {
+    fun triggerImmediateLowTideReminder(context: Context, advanceMinutes: Int = DEFAULT_LOW_TIDE_ADVANCE_MINUTES) {
         val info = calculateSafeWalkWindow(context)
         TideAndWeatherNotificationManager.showWalkWindowAboutToOpen(
             context = context,
-            minutesUntilOpen = DEFAULT_WALK_OPEN_ADVANCE_MINUTES,
+            minutesUntilOpen = advanceMinutes,
             distanceRecededKm = info.maxRecessionKm,
             windowDurationHours = info.safeWindowDurationHours
         )
+    }
+
+    /**
+     * Immediately dispatches a test push notification simulating the safe walk window opening alert.
+     */
+    fun triggerImmediateSafeWalkOpenAlert(context: Context) {
+        triggerImmediateLowTideReminder(context, DEFAULT_WALK_OPEN_ADVANCE_MINUTES)
     }
 
     /**
@@ -524,9 +616,21 @@ object ChandipurLunarTideService {
         )
     }
 
-    private fun scheduleAlarmExact(alarmManager: AlarmManager, triggerEpochMs: Long, pendingIntent: PendingIntent) {
+    /**
+     * Play-policy compliant alarm scheduling:
+     * - On Android 12 (API 31-32) and below where SCHEDULE_EXACT_ALARM is permitted, uses setExactAndAllowWhileIdle.
+     * - On Android 13+ (API 33+) where SCHEDULE_EXACT_ALARM is intentionally omitted, uses setAndAllowWhileIdle
+     *   (Doze-safe, no restricted permission required), paired with WorkManager backup jobs.
+     */
+    private fun scheduleAlarmReliable(alarmManager: AlarmManager, triggerEpochMs: Long, pendingIntent: PendingIntent) {
         try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                alarmManager.setAndAllowWhileIdle(
+                    AlarmManager.RTC_WAKEUP,
+                    triggerEpochMs,
+                    pendingIntent
+                )
+            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
                 alarmManager.setExactAndAllowWhileIdle(
                     AlarmManager.RTC_WAKEUP,
                     triggerEpochMs,
@@ -540,12 +644,20 @@ object ChandipurLunarTideService {
                 )
             }
         } catch (e: SecurityException) {
-            alarmManager.set(
-                AlarmManager.RTC_WAKEUP,
-                triggerEpochMs,
-                pendingIntent
-            )
-            Log.w(TAG, "Exact alarm permission restricted; fallback to standard alarm: ${e.message}")
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                alarmManager.setAndAllowWhileIdle(
+                    AlarmManager.RTC_WAKEUP,
+                    triggerEpochMs,
+                    pendingIntent
+                )
+            } else {
+                alarmManager.set(
+                    AlarmManager.RTC_WAKEUP,
+                    triggerEpochMs,
+                    pendingIntent
+                )
+            }
+            Log.w(TAG, "Exact alarm restricted; using Doze-safe setAndAllowWhileIdle: ${e.message}")
         }
     }
 }

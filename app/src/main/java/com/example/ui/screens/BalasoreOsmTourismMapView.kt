@@ -49,8 +49,16 @@ import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material.icons.filled.Navigation
 import androidx.compose.material.icons.filled.RateReview
 import androidx.compose.material.icons.filled.Refresh
+import com.example.ui.features.map.CivicEyeMapFilterState
+import com.example.ui.features.map.CivicEyeStatusBucket
+import com.example.ui.features.map.CivicEyeStatusFilterBar
 import com.example.ui.features.map.TourismMapDirectionsHelper
 import com.example.ui.features.map.TourismSpotReviewsAndDirectionsSheet
+import com.example.ui.features.map.applyOsmCivicEyeClusteredOverlays
+import com.example.ui.features.map.rememberRoomCivicReportsState
+import org.osmdroid.events.MapListener
+import org.osmdroid.events.ScrollEvent
+import org.osmdroid.events.ZoomEvent
 import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Share
@@ -228,8 +236,24 @@ fun BalasoreOsmTourismMapView(
         }
     }
 
+    val (resolvedCivicReports, handleAdvanceReportStatus) = rememberRoomCivicReportsState(
+        externalReports = civicReports,
+        externalOnAdvanceStatus = onReportStatusChange
+    )
+
     var showTourismLayer by remember { mutableStateOf(!initialShowCivicEye) }
-    var showCivicEyeLayer by remember { mutableStateOf(initialShowCivicEye || civicReports.isNotEmpty()) }
+    var civicFilterState by remember {
+        mutableStateOf(
+            CivicEyeMapFilterState(
+                layerEnabled = true,
+                showPending = true,
+                showInProgress = true,
+                showResolved = true,
+                categoryFilter = "ALL"
+            )
+        )
+    }
+    val showCivicEyeLayer = civicFilterState.layerEnabled
     var showLiveBusLayer by remember { mutableStateOf(true) }
     var isDarkMapStyle by remember { mutableStateOf(true) }
     var selectedCivicReport by remember { mutableStateOf<CivicReportEntity?>(null) }
@@ -259,24 +283,18 @@ fun BalasoreOsmTourismMapView(
         }
     }
 
-    var civicCategoryFilter by remember { mutableStateOf("ALL") } // "ALL", "POTHOLE", "DRAINAGE", "SANITATION", "STREETLIGHT"
-    var civicStatusFilter by remember { mutableStateOf("ALL") } // "ALL", "ACTIVE", "RESOLVED"
+    val civicStatusCounts = remember(resolvedCivicReports, civicFilterState.categoryFilter) {
+        civicFilterState.computeStatusCounts(resolvedCivicReports)
+    }
 
-    val filteredCivicReports = remember(civicReports, civicCategoryFilter, civicStatusFilter) {
-        civicReports.filter { report ->
-            val matchesCategory = when (civicCategoryFilter) {
-                "POTHOLE" -> report.category.contains("Pothole", ignoreCase = true) || report.category.contains("Road", ignoreCase = true)
-                "DRAINAGE" -> report.category.contains("Drain", ignoreCase = true) || report.category.contains("Water", ignoreCase = true)
-                "SANITATION" -> report.category.contains("Garbage", ignoreCase = true) || report.category.contains("Waste", ignoreCase = true)
-                "STREETLIGHT" -> report.category.contains("Light", ignoreCase = true) || report.category.contains("Lamp", ignoreCase = true)
-                else -> true
-            }
-            val matchesStatus = when (civicStatusFilter) {
-                "ACTIVE" -> report.status != "RESOLVED"
-                "RESOLVED" -> report.status == "RESOLVED"
-                else -> true
-            }
-            matchesCategory && matchesStatus
+    val filteredCivicReports = remember(resolvedCivicReports, civicFilterState) {
+        civicFilterState.filterReports(resolvedCivicReports, ignoreLayerToggle = true)
+    }
+
+    // Keep selected report synced when its status is updated in Room
+    LaunchedEffect(resolvedCivicReports) {
+        selectedCivicReport?.let { current ->
+            selectedCivicReport = resolvedCivicReports.find { it.id == current.id }
         }
     }
 
@@ -346,7 +364,7 @@ fun BalasoreOsmTourismMapView(
                 title = {
                     Column {
                         Text(
-                            text = if (language == AppLanguage.ODIA) "ବାଲେଶ୍ୱର ମ୍ୟାପ୍ (OSMDroid)" else "Balasore Map (OSMDroid)",
+                            text = if (language == AppLanguage.ODIA) "ବାଲେଶ୍ୱର ମ୍ୟାପ୍ (OSMDroid)" else "Baleshwar Map (OSMDroid)",
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
                             color = BentoSlate900
@@ -422,7 +440,7 @@ fun BalasoreOsmTourismMapView(
                         onClick = {
                             if (!isCachingAll) {
                                 isCachingAll = true
-                                Toast.makeText(context, "Caching offline tiles for all Balasore spots...", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, "Caching offline tiles for all Baleshwar spots...", Toast.LENGTH_SHORT).show()
                                 tileProvider.prefetchAllTourismSpots { progress ->
                                     cacheProgress = progress
                                     if (progress >= 1f) {
@@ -484,6 +502,48 @@ fun BalasoreOsmTourismMapView(
                         val scaleBarOverlay = ScaleBarOverlay(this)
                         scaleBarOverlay.setCentred(true)
                         overlays.add(scaleBarOverlay)
+
+                        addMapListener(object : MapListener {
+                            override fun onScroll(event: ScrollEvent?): Boolean = false
+                            override fun onZoom(event: ZoomEvent?): Boolean {
+                                updateOsmMarkers(
+                                    mapView = this@apply,
+                                    spots = filteredSpots,
+                                    civicReports = filteredCivicReports,
+                                    liveBuses = liveBuses,
+                                    showTourism = showTourismLayer,
+                                    showCivicEye = showCivicEyeLayer,
+                                    showLiveBuses = showLiveBusLayer,
+                                    context = ctx,
+                                    language = language,
+                                    onSpotClick = { spot ->
+                                        selectedSpot = spot
+                                        selectedCivicReport = null
+                                        selectedLiveBus = null
+                                        showDetailSheet = true
+                                        controller.animateTo(GeoPoint(spot.latitude, spot.longitude))
+                                    },
+                                    onCivicReportClick = { report ->
+                                        selectedCivicReport = report
+                                        selectedSpot = null
+                                        selectedLiveBus = null
+                                        showDetailSheet = true
+                                        val lat = report.latitude ?: 21.4934
+                                        val lng = report.longitude ?: 86.9135
+                                        controller.animateTo(GeoPoint(lat, lng))
+                                    },
+                                    onLiveBusClick = { bus ->
+                                        selectedLiveBus = bus
+                                        selectedSpot = null
+                                        selectedCivicReport = null
+                                        showDetailSheet = true
+                                        controller.animateTo(GeoPoint(bus.latitude, bus.longitude))
+                                    }
+                                )
+                                invalidate()
+                                return false
+                            }
+                        })
 
                         updateOsmMarkers(
                             mapView = this,
@@ -648,7 +708,7 @@ fun BalasoreOsmTourismMapView(
                                         }
                                         Toast.makeText(
                                             context,
-                                            "OSMDroid tiles pre-cached for all ${BALASORE_TOURIST_LOCATIONS.size} Balasore hotspots",
+                                            "OSMDroid tiles pre-cached for all ${BALASORE_TOURIST_LOCATIONS.size} Baleshwar hotspots",
                                             Toast.LENGTH_SHORT
                                         ).show()
                                     }
@@ -808,7 +868,7 @@ fun BalasoreOsmTourismMapView(
 
                     FilterChip(
                         selected = showCivicEyeLayer,
-                        onClick = { showCivicEyeLayer = !showCivicEyeLayer },
+                        onClick = { civicFilterState = civicFilterState.toggleLayer() },
                         label = {
                             Text(
                                 text = if (language == AppLanguage.ODIA) "📸 ସିଭିକ୍ ଆଇ (${filteredCivicReports.size})" else "📸 Civic Eye (${filteredCivicReports.size})",
@@ -853,27 +913,39 @@ fun BalasoreOsmTourismMapView(
                     )
                 }
 
-                // Row 2: Secondary Category / Filter Chips
+                // Row 2: Civic Eye Status Toggles (Pending / In-Progress / Resolved) + Category Filters
                 if (showCivicEyeLayer) {
+                    CivicEyeStatusFilterBar(
+                        filterState = civicFilterState,
+                        statusCounts = civicStatusCounts,
+                        language = language,
+                        onTogglePending = { civicFilterState = civicFilterState.togglePending() },
+                        onToggleInProgress = { civicFilterState = civicFilterState.toggleInProgress() },
+                        onToggleResolved = { civicFilterState = civicFilterState.toggleResolved() },
+                        tagPrefix = "osm_civic_toggle",
+                        showHeaderPill = false,
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 2.dp)
+                    )
+
                     LazyRow(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(top = 4.dp),
+                            .padding(top = 2.dp),
                         contentPadding = PaddingValues(horizontal = 14.dp),
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         val civicFilters = listOf(
-                            "ALL" to (if (language == AppLanguage.ODIA) "ସବୁ ଅଭିଯୋଗ" else "All (${civicReports.size})"),
+                            "ALL" to (if (language == AppLanguage.ODIA) "ସବୁ ବର୍ଗ (${resolvedCivicReports.size})" else "All Categories (${resolvedCivicReports.size})"),
                             "POTHOLE" to (if (language == AppLanguage.ODIA) "🕳️ ରାସ୍ତା ଖାଲ" else "🕳️ Potholes"),
                             "DRAINAGE" to (if (language == AppLanguage.ODIA) "🌊 ଡ୍ରେନେଜ୍" else "🌊 Drainage"),
                             "SANITATION" to (if (language == AppLanguage.ODIA) "🗑️ ଆବର୍ଜନା" else "🗑️ Waste"),
                             "STREETLIGHT" to (if (language == AppLanguage.ODIA) "💡 ଲାଇଟ୍" else "💡 Lights")
                         )
                         items(civicFilters) { (key, label) ->
-                            val isSel = civicCategoryFilter == key
+                            val isSel = civicFilterState.categoryFilter == key
                             FilterChip(
                                 selected = isSel,
-                                onClick = { civicCategoryFilter = key },
+                                onClick = { civicFilterState = civicFilterState.withCategory(key) },
                                 label = { Text(text = label, fontSize = 11.sp, fontWeight = if (isSel) FontWeight.Bold else FontWeight.Normal) },
                                 colors = FilterChipDefaults.filterChipColors(
                                     selectedContainerColor = Color(0xFF1E293B),
@@ -881,22 +953,8 @@ fun BalasoreOsmTourismMapView(
                                     containerColor = Color(0xFFF1F5F9),
                                     labelColor = BentoSlate800
                                 ),
-                                shape = RoundedCornerShape(8.dp)
-                            )
-                        }
-
-                        // Status toggle filter
-                        item {
-                            val isActiveFilter = civicStatusFilter == "ACTIVE"
-                            FilterChip(
-                                selected = isActiveFilter,
-                                onClick = { civicStatusFilter = if (isActiveFilter) "ALL" else "ACTIVE" },
-                                label = { Text(text = if (language == AppLanguage.ODIA) "ଚାଲୁ ଅଛି" else "Active Only", fontSize = 11.sp) },
-                                colors = FilterChipDefaults.filterChipColors(
-                                    selectedContainerColor = Color(0xFF2563EB),
-                                    selectedLabelColor = Color.White
-                                ),
-                                shape = RoundedCornerShape(8.dp)
+                                shape = RoundedCornerShape(8.dp),
+                                modifier = Modifier.testTag("osm_civic_category_${key.lowercase()}")
                             )
                         }
                     }
@@ -913,6 +971,7 @@ fun BalasoreOsmTourismMapView(
                             "ALL" to (if (language == AppLanguage.ODIA) "ସମସ୍ତ ସ୍ଥାନ (${BALASORE_TOURIST_LOCATIONS.size})" else "All Attractions (${BALASORE_TOURIST_LOCATIONS.size})"),
                             "BEACH" to (if (language == AppLanguage.ODIA) "🌊 ବେଳାଭୂମି" else "🌊 Beaches"),
                             "TEMPLE" to (if (language == AppLanguage.ODIA) "🛕 ମନ୍ଦିର" else "🛕 Temples"),
+                            "PICNIC" to (if (language == AppLanguage.ODIA) "🧺 ପିକନିକ୍ ସ୍ଥଳ" else "🧺 Picnic Spots"),
                             "NATURE" to (if (language == AppLanguage.ODIA) "🌿 ବନ୍ୟପ୍ରାଣୀ ଓ ପ୍ରକୃତି" else "🌿 Nature & Wildlife"),
                             "HERITAGE" to (if (language == AppLanguage.ODIA) "🏛️ ଐତିହ୍ୟ ଓ ଦୁର୍ଗ" else "🏛️ Heritage & Forts")
                         )
@@ -1266,7 +1325,7 @@ fun BalasoreOsmTourismMapView(
                     CivicReportDetailCard(
                         report = report,
                         language = language,
-                        onAdvanceStatus = onReportStatusChange,
+                        onAdvanceStatus = handleAdvanceReportStatus,
                         onNavigate = { lat: Double, lng: Double, name: String ->
                             val geoUri = Uri.parse("geo:$lat,$lng?q=$lat,$lng(${Uri.encode(name)})")
                             val mapIntent = Intent(Intent.ACTION_VIEW, geoUri).apply {
@@ -1486,6 +1545,7 @@ private fun createOsmMarkerDrawable(context: Context, emoji: String, categoryGro
     val pinColor = when (categoryGroup) {
         "BEACH" -> android.graphics.Color.rgb(2, 132, 199) // Ocean Blue
         "TEMPLE" -> android.graphics.Color.rgb(217, 119, 6) // Amber/Saffron
+        "PICNIC" -> android.graphics.Color.rgb(22, 163, 74) // Picnic Forest Green
         "NATURE" -> android.graphics.Color.rgb(16, 185, 129) // Emerald Green
         else -> android.graphics.Color.rgb(99, 102, 241) // Indigo
     }
@@ -1535,23 +1595,16 @@ private fun updateOsmCivicMarkers(
     language: AppLanguage,
     onReportClick: (CivicReportEntity) -> Unit
 ) {
-    for (report in reports) {
-        val lat = report.latitude ?: 21.4934
-        val lng = report.longitude ?: 86.9135
-        val marker = Marker(mapView).apply {
-            position = GeoPoint(lat, lng)
-            title = report.title
-            snippet = "${report.category} • ${report.status} (${report.wardLocation})"
-            setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
-            icon = createOsmCivicMarkerDrawable(context, report)
-            setOnMarkerClickListener { _, _ ->
-                onReportClick(report)
-                showInfoWindow()
-                true
-            }
-        }
-        mapView.overlays.add(marker)
-    }
+    applyOsmCivicEyeClusteredOverlays(
+        mapView = mapView,
+        context = context,
+        reports = reports,
+        zoomLevel = mapView.zoomLevelDouble,
+        language = language,
+        selectedReportId = null,
+        clusteringEnabled = true,
+        onSingleReportTapped = onReportClick
+    )
 }
 
 /**
@@ -1562,20 +1615,8 @@ private fun createOsmCivicMarkerDrawable(context: Context, report: CivicReportEn
     val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(bitmap)
 
-    val (emoji, pinColor) = when {
-        report.category.contains("Pothole", ignoreCase = true) || report.category.contains("Road", ignoreCase = true) ->
-            "🕳️" to android.graphics.Color.rgb(234, 88, 12)
-        report.category.contains("Water", ignoreCase = true) || report.category.contains("Drain", ignoreCase = true) ->
-            "🌊" to android.graphics.Color.rgb(2, 132, 199)
-        report.category.contains("Light", ignoreCase = true) ->
-            "💡" to android.graphics.Color.rgb(234, 179, 8)
-        report.category.contains("Waste", ignoreCase = true) || report.category.contains("Sanitation", ignoreCase = true) ->
-            "🗑️" to android.graphics.Color.rgb(16, 185, 129)
-        report.urgency == "CRITICAL" ->
-            "🚨" to android.graphics.Color.rgb(220, 38, 38)
-        else ->
-            "⚠️" to android.graphics.Color.rgb(124, 58, 237)
-    }
+    val bucket = CivicEyeMapFilterState.bucketForStatus(report.status)
+    val emoji = CivicEyeMapFilterState.categoryEmoji(report.category)
 
     val shadowPaint = Paint().apply {
         isAntiAlias = true
@@ -1586,7 +1627,7 @@ private fun createOsmCivicMarkerDrawable(context: Context, report: CivicReportEn
 
     val bgPaint = Paint().apply {
         isAntiAlias = true
-        color = if (report.status == "RESOLVED") android.graphics.Color.rgb(16, 185, 129) else pinColor
+        color = bucket.androidColorInt
         style = Paint.Style.FILL
     }
     canvas.drawCircle(48f, 44f, 36f, bgPaint)
@@ -1603,7 +1644,7 @@ private fun createOsmCivicMarkerDrawable(context: Context, report: CivicReportEn
         textSize = 28f
         textAlign = Paint.Align.CENTER
     }
-    canvas.drawText(if (report.status == "RESOLVED") "✅" else emoji, 48f, 54f, textPaint)
+    canvas.drawText(if (bucket == CivicEyeStatusBucket.RESOLVED) "✅" else emoji, 48f, 54f, textPaint)
 
     return BitmapDrawable(context.resources, bitmap)
 }
@@ -1620,25 +1661,10 @@ fun CivicReportDetailCard(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val statusColor = when (report.status) {
-        "RESOLVED" -> EmeraldGreen
-        "IN_PROGRESS" -> OceanBlue
-        else -> AmberGold
-    }
-
-    val statusText = when (report.status) {
-        "RESOLVED" -> if (language == AppLanguage.ODIA) "ସମାଧାନ ହୋଇଛି" else "Resolved"
-        "IN_PROGRESS" -> if (language == AppLanguage.ODIA) "କାର୍ଯ୍ୟ ଚାଲିଛି" else "In Progress"
-        else -> if (language == AppLanguage.ODIA) "ବକେୟା" else "Pending"
-    }
-
-    val categoryEmoji = when {
-        report.category.contains("Pothole", ignoreCase = true) || report.category.contains("Road", ignoreCase = true) -> "🕳️"
-        report.category.contains("Water", ignoreCase = true) || report.category.contains("Drain", ignoreCase = true) -> "🌊"
-        report.category.contains("Light", ignoreCase = true) -> "💡"
-        report.category.contains("Waste", ignoreCase = true) || report.category.contains("Sanitation", ignoreCase = true) -> "🗑️"
-        else -> "⚠️"
-    }
+    val bucket = CivicEyeMapFilterState.bucketForStatus(report.status)
+    val statusColor = bucket.color
+    val statusText = if (language == AppLanguage.ODIA) bucket.labelOr else bucket.labelEn
+    val categoryEmoji = CivicEyeMapFilterState.categoryEmoji(report.category)
 
     Card(
         modifier = modifier

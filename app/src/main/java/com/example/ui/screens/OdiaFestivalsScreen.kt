@@ -72,10 +72,10 @@ fun OdiaFestivalsScreen(
     var showPosterScanner by remember { mutableStateOf(false) }
     var showOrganizerForm by remember { mutableStateOf(false) }
     var orgEventTitle by remember { mutableStateOf("") }
-    var orgName by remember { mutableStateOf("Balasore Cultural & Tourism Committee") }
+    var orgName by remember { mutableStateOf("Baleshwar Cultural & Tourism Committee") }
     var orgEventDate by remember { mutableStateOf("20 Nov 2026") }
     var orgEventTime by remember { mutableStateOf("05:00 PM – 08:30 PM IST") }
-    var orgEventVenue by remember { mutableStateOf("Gandhi Smruti Bhawan, Balasore Town") }
+    var orgEventVenue by remember { mutableStateOf("Gandhi Smruti Bhawan, Baleshwar Town") }
     var orgEventCategory by remember { mutableStateOf("Folk & Fair") }
     var orgEventDescription by remember { mutableStateOf("") }
 
@@ -452,7 +452,7 @@ fun OdiaFestivalsScreen(
                             ) {
                                 Text(
                                     text = if (language == AppLanguage.ODIA) "📅 ନୂତନ ବାଲେଶ୍ୱର କାର୍ଯ୍ୟକ୍ରମ ପଞ୍ଜୀକରଣ (Organizer Input)"
-                                    else "📅 Submit Upcoming Balasore Event (For Event Organizers)",
+                                    else "📅 Submit Upcoming Baleshwar Event (For Event Organizers)",
                                     fontWeight = FontWeight.ExtraBold,
                                     fontSize = 13.sp,
                                     color = Color(0xFF78350F)
@@ -498,7 +498,7 @@ fun OdiaFestivalsScreen(
                                 OutlinedTextField(
                                     value = orgEventVenue,
                                     onValueChange = { orgEventVenue = it },
-                                    label = { Text("Venue in Balasore", fontSize = 11.sp) },
+                                    label = { Text("Venue in Baleshwar", fontSize = 11.sp) },
                                     singleLine = true,
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -531,7 +531,7 @@ fun OdiaFestivalsScreen(
                                             selectedCategory = "All"
                                             Toast.makeText(
                                                 context,
-                                                "Published '${added.titleEn}' to Balasore Event Calendar!",
+                                                "Published '${added.titleEn}' to Baleshwar Event Calendar!",
                                                 Toast.LENGTH_SHORT
                                             ).show()
                                         }
@@ -543,7 +543,7 @@ fun OdiaFestivalsScreen(
                                         .testTag("festivals_org_submit_btn")
                                 ) {
                                     Text(
-                                        text = if (language == AppLanguage.ODIA) "କ୍ୟାଲେଣ୍ଡରରେ ପ୍ରକାଶ କରନ୍ତୁ" else "Publish Event to Balasore Calendar",
+                                        text = if (language == AppLanguage.ODIA) "କ୍ୟାଲେଣ୍ଡରରେ ପ୍ରକାଶ କରନ୍ତୁ" else "Publish Event to Baleshwar Calendar",
                                         fontWeight = FontWeight.Bold,
                                         fontSize = 12.sp
                                     )

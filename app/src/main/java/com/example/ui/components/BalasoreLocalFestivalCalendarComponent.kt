@@ -144,7 +144,7 @@ fun BalasoreLocalFestivalCalendarComponent(
                     ) {
                         Icon(
                             imageVector = Icons.Default.Event,
-                            contentDescription = "Balasore Festival Calendar",
+                            contentDescription = "Baleshwar Festival Calendar",
                             tint = Color.White,
                             modifier = Modifier.size(22.dp)
                         )
@@ -155,7 +155,7 @@ fun BalasoreLocalFestivalCalendarComponent(
                             text = if (isOdia)
                                 "ବାଲେଶ୍ୱର ପର୍ବପର୍ବାଣୀ କ୍ୟାଲେଣ୍ଡର (Room DB)"
                             else
-                                "Balasore Local Festival Calendar",
+                                "Baleshwar Local Festival Calendar",
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.ExtraBold,
                             color = MaterialTheme.colorScheme.onSurface
@@ -365,7 +365,7 @@ fun BalasoreLocalFestivalCalendarComponent(
                                 putExtra(Intent.EXTRA_SUBJECT, festival.titleEn)
                                 putExtra(Intent.EXTRA_TEXT, shareText)
                             }
-                            context.startActivity(Intent.createChooser(intent, "Share Balasore Festival"))
+                            context.startActivity(Intent.createChooser(intent, "Share Baleshwar Festival"))
                         }
                     )
                 }
@@ -394,7 +394,7 @@ fun BalasoreLocalFestivalCalendarComponent(
                         text = if (isOdia)
                             "ସମ୍ପୂର୍ଣ୍ଣ ବାଲେଶ୍ୱର ପର୍ବପର୍ବାଣୀ ପଞ୍ଜିକା ଦେଖନ୍ତୁ"
                         else
-                            "Open Full Balasore Cultural & Festival Panjika",
+                            "Open Full Baleshwar Cultural & Festival Panjika",
                         fontWeight = FontWeight.Bold,
                         color = Color(0xFFB45309),
                         fontSize = 13.sp
@@ -408,7 +408,7 @@ fun BalasoreLocalFestivalCalendarComponent(
     if (showAddFestivalDialog) {
         var newTitle by remember { mutableStateOf("") }
         var newDate by remember { mutableStateOf("14 April 2026") }
-        var newVenue by remember { mutableStateOf("Chandipur Beach / Balasore Town") }
+        var newVenue by remember { mutableStateOf("Chandipur Beach / Baleshwar Town") }
         var newCategory by remember { mutableStateOf("Maritime & Beach") }
         var newDescription by remember { mutableStateOf("") }
 
@@ -445,7 +445,7 @@ fun BalasoreLocalFestivalCalendarComponent(
                     OutlinedTextField(
                         value = newVenue,
                         onValueChange = { newVenue = it },
-                        label = { Text(if (isOdia) "ସ୍ଥାନ" else "Venue in Balasore") },
+                        label = { Text(if (isOdia) "ସ୍ଥାନ" else "Venue in Baleshwar") },
                         singleLine = true,
                         modifier = Modifier
                             .fillMaxWidth()
@@ -469,13 +469,13 @@ fun BalasoreLocalFestivalCalendarComponent(
                         coroutineScope.launch {
                             val saved = repository.addOrganizerEvent(
                                 title = newTitle.ifBlank { "Chandipur Coastal Cultural Utsav" },
-                                organizerName = "Balasore Cultural Committee",
+                                organizerName = "Baleshwar Cultural Committee",
                                 eventDate = newDate,
                                 eventTime = "06:00 AM – 09:00 PM IST",
                                 venue = newVenue,
                                 category = newCategory,
                                 description = newDescription.ifBlank {
-                                    "Community cultural celebration in Balasore featuring traditional Odia music, handlooms, and coastal delicacies."
+                                    "Community cultural celebration in Baleshwar featuring traditional Odia music, handlooms, and coastal delicacies."
                                 }
                             )
                             expandedFestivalId = saved.festivalId
