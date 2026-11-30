@@ -192,19 +192,6 @@ const memoryCache = {
   news: { data: null, expiresAt: 0 },
 };
 
-function decodeXmlEntities(text) {
-  return String(text || '')
-    .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
-    .replace(/&amp;/g, '&')
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, "'")
-    .replace(/<[^>]+>/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
-}
-
 function classifyNewsCategory(title, summary = '') {
   return classifyBalasoreNewsSection(title, summary);
 }

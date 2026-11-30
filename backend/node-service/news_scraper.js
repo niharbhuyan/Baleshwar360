@@ -49,19 +49,105 @@ const NEWS_SECTIONS = Object.freeze([
 ]);
 
 function decodeEntitiesAndStripHtml(text) {
-  return String(text || '')
-    .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
-    .replace(/<script[\s\S]*?<\/script>/gi, ' ')
-    .replace(/<style[\s\S]*?<\/style>/gi, ' ')
-    .replace(/<[^>]+>/g, ' ')
-    .replace(/&amp;/g, '&')
-    .replace(/&lt;/g, '<')
+  let value = String(text || '');
+  if (value.length > 1_500_000) value = value.slice(0, 1_500_000);
+
+  value = value.replace(/&lt;/g, '<')
     .replace(/&gt;/g, '>')
     .replace(/&quot;/g, '"')
     .replace(/&#0*39;|&#x27;|&apos;/gi, "'")
     .replace(/&nbsp;/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
+    .replace(/&amp;/g, '&');
+
+  const cdataOpen = '<![CDATA[';
+  const cdataClose = ']]>';
+  let cdataStart = value.indexOf(cdataOpen);
+  while (cdataStart >= 0) {
+    const cdataEnd = value.indexOf(cdataClose, cdataStart + cdataOpen.length);
+    if (cdataEnd < 0) break;
+    value = value.slice(0, cdataStart) + value.slice(cdataStart + cdataOpen.length, cdataEnd) + value.slice(cdataEnd + cdataClose.length);
+    cdataStart = value.indexOf(cdataOpen);
+  }
+
+  for (const tagName of ['script', 'style']) {
+    const lower = value.toLowerCase();
+    const openTag = `<${tagName}`;
+    let open = lower.indexOf(openTag);
+    while (open >= 0) {
+      const openEnd = lower.indexOf('>', open);
+      const closeTag = `</${tagName}>`;
+      const close = lower.indexOf(closeTag, openEnd >= 0 ? openEnd + 1 : open);
+      if (openEnd < 0) break;
+      if (close < 0) {
+        value = value.slice(0, open);
+        break;
+      }
+      value = value.slice(0, open) + ' ' + value.slice(close + closeTag.length);
+      const nextLower = value.toLowerCase();
+      open = nextLower.indexOf(openTag);
+    }
+  }
+
+  let plain = '';
+  let inTag = false;
+  for (const char of value) {
+    if (char === '<') inTag = true;
+    else if (char === '>') inTag = false;
+    else if (!inTag) plain += char;
+  }
+  return plain.replace(/\s+/g, ' ').trim();
+}
+
+function findTagBlocks(source, tagName) {
+  const blocks = [];
+  const lower = String(source || '').toLowerCase();
+  const needle = `<${tagName.toLowerCase()}`;
+  let from = 0;
+  while (blocks.length < 100) {
+    const start = lower.indexOf(needle, from);
+    if (start < 0) break;
+    const openEnd = lower.indexOf('>', start);
+    if (openEnd < 0) break;
+    const close = lower.indexOf(`</${tagName.toLowerCase()}>`, openEnd + 1);
+    if (close < 0) break;
+    blocks.push({
+      attributes: String(source).slice(start, openEnd + 1),
+      content: String(source).slice(openEnd + 1, close),
+    });
+    from = close + tagName.length + 3;
+  }
+  return blocks;
+}
+
+function findTagAttribute(source, tagName, attributeName) {
+  const lower = String(source || '').toLowerCase();
+  const needle = `<${tagName.toLowerCase()}`;
+  const start = lower.indexOf(needle);
+  if (start < 0) return '';
+  const openEnd = lower.indexOf('>', start);
+  if (openEnd < 0) return '';
+  const tag = lower.slice(start, openEnd);
+  const attrName = attributeName.toLowerCase();
+  let attrStart = tag.indexOf(attrName);
+  while (attrStart >= 0) {
+    const equal = tag.indexOf('=', attrStart + attrName.length);
+    if (equal < 0) break;
+    let quote = tag[equal + 1];
+    if (quote !== '"' && quote !== "'") {
+      attrStart = tag.indexOf(attrName, attrStart + attrName.length);
+      continue;
+    }
+    const valueStart = equal + 2;
+    const valueEnd = tag.indexOf(quote, valueStart);
+    if (valueEnd >= 0) return String(source).slice(start + valueStart, start + valueEnd);
+    break;
+  }
+  return '';
+}
+
+function findFirstTagContent(source, tagName) {
+  const block = findTagBlocks(source, tagName)[0];
+  return block ? block.content : '';
 }
 
 function sanitizeArticleUrl(rawUrl, baseOrigin = '') {
@@ -143,30 +229,35 @@ function parseRssFeedXml(xmlText, {
 } = {}) {
   const items = [];
   const rawXml = String(xmlText || '');
-  const entryRegex = /<(item|entry)\b[^>]*>([\s\S]*?)<\/\1>/gi;
-  let match;
+  const entryBlocks = [
+    ...findTagBlocks(rawXml, 'item'),
+    ...findTagBlocks(rawXml, 'entry'),
+  ];
 
-  while ((match = entryRegex.exec(rawXml)) !== null && items.length < limit) {
-    const block = match[2];
-    const titleMatch = block.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
-    const linkHrefMatch = block.match(/<link[^>]+href=["']([^"']+)["'][^>]*\/?>/i);
-    const linkTagMatch = block.match(/<link[^>]*>([\s\S]*?)<\/link>/i);
-    const pubDateMatch = block.match(/<(?:pubDate|published|updated)[^>]*>([\s\S]*?)<\/(?:pubDate|published|updated)>/i);
-    const sourceMatch = block.match(/<source[^>]*>([\s\S]*?)<\/source>/i);
-    const descMatch = block.match(/<(?:description|summary|content:encoded)[^>]*>([\s\S]*?)<\/(?:description|summary|content:encoded)>/i);
-
-    const title = decodeEntitiesAndStripHtml(titleMatch ? titleMatch[1] : '');
+  for (const entry of entryBlocks) {
+    if (items.length >= limit) break;
+    const block = entry.content;
+    const title = decodeEntitiesAndStripHtml(findFirstTagContent(block, 'title'));
     if (!title || title.length < 8) continue;
 
-    const summary = decodeEntitiesAndStripHtml(descMatch ? descMatch[1] : title).slice(0, 240);
+    const descRaw = findFirstTagContent(block, 'description') ||
+      findFirstTagContent(block, 'summary') ||
+      findFirstTagContent(block, 'content:encoded') ||
+      title;
+    const summary = decodeEntitiesAndStripHtml(descRaw).slice(0, 240);
     if (!alwaysDistrictRelevant && !BALASORE_DISTRICT_PATTERN.test(`${title} ${summary}`)) {
       continue;
     }
 
-    const rawLink = linkHrefMatch ? linkHrefMatch[1] : (linkTagMatch ? linkTagMatch[1] : '');
+    const rawLink = findTagAttribute(block, 'link', 'href') ||
+      findFirstTagContent(block, 'link');
     const url = sanitizeArticleUrl(decodeEntitiesAndStripHtml(rawLink));
-    const sourceName = decodeEntitiesAndStripHtml(sourceMatch ? sourceMatch[1] : defaultSourceName) || defaultSourceName;
-    const publishedRaw = pubDateMatch ? decodeEntitiesAndStripHtml(pubDateMatch[1]) : '';
+    const sourceName = decodeEntitiesAndStripHtml(findFirstTagContent(block, 'source')) || defaultSourceName;
+    const publishedRaw = decodeEntitiesAndStripHtml(
+      findFirstTagContent(block, 'pubDate') ||
+      findFirstTagContent(block, 'published') ||
+      findFirstTagContent(block, 'updated')
+    );
     const parsedTime = publishedRaw ? Date.parse(publishedRaw) : NaN;
     const publishedAt = Number.isFinite(parsedTime) ? new Date(parsedTime).toISOString() : new Date().toISOString();
 
@@ -202,29 +293,34 @@ function scrapeBalasoreHtmlHeadlines(htmlText, {
   const seenTitles = new Set();
 
   // Pass 1: Structured <article> blocks
-  const articleRegex = /<article\b[^>]*>([\s\S]*?)<\/article>/gi;
-  let artMatch;
-  while ((artMatch = articleRegex.exec(html)) !== null && results.length < limit) {
-    const block = artMatch[1];
-    const headingLink =
-      block.match(/<h[1-4][^>]*>[\s\S]*?<a\b[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>[\s\S]*?<\/h[1-4]>/i) ||
-      block.match(/<a\b[^>]*href=["']([^"']+)["'][^>]*>[\s\S]*?<h[1-4][^>]*>([\s\S]*?)<\/h[1-4]>[\s\S]*?<\/a>/i);
-    if (!headingLink) continue;
-
-    const url = sanitizeArticleUrl(headingLink[1], baseOrigin);
-    const title = decodeEntitiesAndStripHtml(headingLink[2]);
+  for (const article of findTagBlocks(html, 'article')) {
+    const block = article.content;
+    let url = '';
+    let title = '';
+    for (let level = 1; level <= 4 && !title; level += 1) {
+      const heading = findTagBlocks(block, `h${level}`)[0];
+      if (!heading) continue;
+      const link = findTagAttribute(heading.attributes + heading.content, 'a', 'href');
+      if (!link) continue;
+      const linkText = findFirstTagContent(heading.content, 'a');
+      url = sanitizeArticleUrl(link, baseOrigin);
+      title = decodeEntitiesAndStripHtml(linkText);
+    }
+    if (!title) continue;
     if (!title || title.length < 12) continue;
 
-    const pMatch = block.match(/<p[^>]*>([\s\S]*?)<\/p>/i);
-    const summary = decodeEntitiesAndStripHtml(pMatch ? pMatch[1] : title).slice(0, 240);
+    const summary = decodeEntitiesAndStripHtml(findFirstTagContent(block, 'p') || title).slice(0, 240);
     if (!alwaysDistrictRelevant && !BALASORE_DISTRICT_PATTERN.test(`${title} ${summary}`)) continue;
 
     const norm = title.toLowerCase();
     if (seenTitles.has(norm)) continue;
     seenTitles.add(norm);
 
-    const timeMatch = block.match(/<time[^>]*datetime=["']([^"']+)["'][^>]*>/i) || block.match(/<time[^>]*>([\s\S]*?)<\/time>/i);
-    const parsedTime = timeMatch ? Date.parse(decodeEntitiesAndStripHtml(timeMatch[1])) : NaN;
+    const timeBlock = findTagBlocks(block, 'time')[0];
+    const timeValue = timeBlock
+      ? (findTagAttribute(timeBlock.attributes, 'time', 'datetime') || timeBlock.content)
+      : '';
+    const parsedTime = timeValue ? Date.parse(decodeEntitiesAndStripHtml(timeValue)) : NaN;
     const publishedAt = Number.isFinite(parsedTime) ? new Date(parsedTime).toISOString() : new Date().toISOString();
 
     results.push({
@@ -241,11 +337,14 @@ function scrapeBalasoreHtmlHeadlines(htmlText, {
 
   // Pass 2: Fallback heading anchors outside <article> tags if needed
   if (results.length < limit) {
-    const headingRegex = /<h[2-3][^>]*>[\s\S]*?<a\b[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>[\s\S]*?<\/h[2-3]>/gi;
-    let hMatch;
-    while ((hMatch = headingRegex.exec(html)) !== null && results.length < limit) {
-      const url = sanitizeArticleUrl(hMatch[1], baseOrigin);
-      const title = decodeEntitiesAndStripHtml(hMatch[2]);
+    for (let level = 2; level <= 3 && results.length < limit; level += 1) {
+      for (const heading of findTagBlocks(html, `h${level}`)) {
+        if (results.length >= limit) break;
+        const link = findTagAttribute(heading.attributes + heading.content, 'a', 'href');
+        const linkText = findFirstTagContent(heading.content, 'a');
+        if (!link || !linkText) continue;
+        const url = sanitizeArticleUrl(link, baseOrigin);
+        const title = decodeEntitiesAndStripHtml(linkText);
       if (!title || title.length < 15) continue;
       if (!alwaysDistrictRelevant && !BALASORE_DISTRICT_PATTERN.test(title)) continue;
       const norm = title.toLowerCase();
@@ -263,6 +362,7 @@ function scrapeBalasoreHtmlHeadlines(htmlText, {
         ingestionMethod: 'WEB_SCRAPER',
       });
     }
+  }
   }
 
   return results;

@@ -5620,19 +5620,19 @@
           var statusText = r.status === 'in-progress' ? 'In-Progress' : (r.status === 'resolved' ? 'Resolved' : 'Pending');
           var daysAgo = Math.max(1, Math.round((NOW_MS - r.createdAt) / DAY_MS));
           var advanceBtnHtml = r.status === 'pending'
-            ? '<button type="button" class="civic-advance-btn" onclick="advanceCivicReportStatus(\'' + r.id + '\')">🔔 Mark In-Progress &amp; Send Push Alert</button>'
+            ? '<button type="button" class="civic-advance-btn" onclick="advanceCivicReportStatus(\'' + escapeCivicHtml(r.id) + '\')">🔔 Mark In-Progress &amp; Send Push Alert</button>'
             : (r.status === 'in-progress'
-              ? '<button type="button" class="civic-advance-btn" style="background:#f0fdf4;border-color:#86efac;color:#15803d;" onclick="advanceCivicReportStatus(\'' + r.id + '\')">✅ Mark Resolved &amp; Send Push Alert</button>'
+              ? '<button type="button" class="civic-advance-btn" style="background:#f0fdf4;border-color:#86efac;color:#15803d;" onclick="advanceCivicReportStatus(\'' + escapeCivicHtml(r.id) + '\')">✅ Mark Resolved &amp; Send Push Alert</button>'
               : '');
           return '<article class="civic-report-card">' +
             '<div class="civic-report-top">' +
-              '<span class="civic-status-pill civic-status-' + statusKey + '">' + statusText + '</span>' +
-              '<span class="civic-priority-pill priority-' + r.priority.toLowerCase() + '">' + r.priority + ' Priority</span>' +
+              '<span class="civic-status-pill civic-status-' + escapeCivicHtml(statusKey) + '">' + escapeCivicHtml(statusText) + '</span>' +
+              '<span class="civic-priority-pill priority-' + escapeCivicHtml(r.priority.toLowerCase()) + '">' + escapeCivicHtml(r.priority) + ' Priority</span>' +
             '</div>' +
-            '<h3 class="civic-report-title">' + r.title + '</h3>' +
-            '<p class="civic-report-desc">' + r.description + '</p>' +
+            '<h3 class="civic-report-title">' + escapeCivicHtml(r.title) + '</h3>' +
+            '<p class="civic-report-desc">' + escapeCivicHtml(r.description) + '</p>' +
             '<div class="civic-report-meta">' +
-              '<span>📍 ' + r.ward + '</span>' +
+              '<span>📍 ' + escapeCivicHtml(r.ward) + '</span>' +
               '<span>▲ ' + r.upvotes + ' • ' + daysAgo + 'd ago</span>' +
             '</div>' +
             advanceBtnHtml +
@@ -5744,8 +5744,8 @@
               return '<div class="civic-push-inbox-item">' +
                 '<div>' +
                   '<span style="display:inline-block;padding:2px 7px;border-radius:999px;font-weight:800;font-size:10.5px;background:' + badgeBg + ';color:' + badgeColor + ';">' + item.transitionLabel + '</span>' +
-                  '<div style="font-weight:700;color:#0f172a;margin-top:4px;">' + item.title + '</div>' +
-                  '<div style="font-size:11px;color:#475569;">' + item.category + ' • ' + item.ward + '</div>' +
+                  '<div style="font-weight:700;color:#0f172a;margin-top:4px;">' + escapeCivicHtml(item.title) + '</div>' +
+                  '<div style="font-size:11px;color:#475569;">' + escapeCivicHtml(item.category) + ' • ' + escapeCivicHtml(item.ward) + '</div>' +
                 '</div>' +
                 '<span style="font-size:10.5px;color:#64748b;white-space:nowrap;">' + item.timeLabel + '</span>' +
               '</div>';
@@ -5759,7 +5759,7 @@
         if (!stack) return;
         var toast = document.createElement('div');
         toast.className = 'civic-push-toast' + (isResolved ? ' resolved' : '');
-        toast.innerHTML = '<div style="font-weight:800;margin-bottom:2px;">🔔 ' + title + '</div><div>' + body + '</div>';
+        toast.innerHTML = '<div style="font-weight:800;margin-bottom:2px;">🔔 ' + escapeCivicHtml(title) + '</div><div>' + escapeCivicHtml(body) + '</div>';
         stack.appendChild(toast);
         setTimeout(function () {
           if (toast.parentNode) toast.parentNode.removeChild(toast);

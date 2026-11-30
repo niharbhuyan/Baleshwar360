@@ -311,6 +311,9 @@ class DownloadHandler(http.server.SimpleHTTPRequestHandler):
         if not os.path.exists(filepath):
             self.send_error(404, "File not found")
             return
+        safe_filename = os.path.basename(filename).replace("\r", "").replace("\n", "").replace('"', "").strip()
+        if not safe_filename:
+            safe_filename = "download"
         file_size = os.path.getsize(filepath)
         range_header = self.headers.get("Range")
         start = 0
@@ -329,7 +332,7 @@ class DownloadHandler(http.server.SimpleHTTPRequestHandler):
         content_length = end - start + 1
         self.send_response(status_code)
         self.send_header("Content-Type", content_type)
-        self.send_header("Content-Disposition", f'attachment; filename="{filename}"')
+        self.send_header("Content-Disposition", f'attachment; filename="{safe_filename}"')
         self.send_header("Accept-Ranges", "bytes")
         self.send_header("Content-Length", str(content_length))
         if status_code == 206:
