@@ -187,9 +187,13 @@ HTML_CONTENT = """<!DOCTYPE html>
             <p class="subtitle">Production Signed Android App Bundle (.AAB) & Upload Key Reset Utilities</p>
 
             <div class="btn-group">
-                <a href="/Balasore360-v1.2.0-b13-playstore.aab" class="btn-primary" download="Balasore360-v1.2.0-b13-playstore.aab">
+                <a href="/download/aab" class="btn-primary" download="Baleshwar360-v1.0.0-playstore-signed.aab">
                     <span>📥</span>
-                    <span>Download Signed .AAB (20 MB)</span>
+                    <span>Download Signed Release .AAB (48 MB)</span>
+                </a>
+                <a href="/play_store_release_kit/baleshwar360_google_play_kit.zip" class="btn-primary" style="background: linear-gradient(135deg, #059669 0%, #047857 100%); box-shadow: 0 4px 14px rgba(5, 150, 105, 0.35);" download="baleshwar360_google_play_kit.zip">
+                    <span>🗂️</span>
+                    <span>Download Complete Play Store Release Kit (.ZIP)</span>
                 </a>
                 <a href="/upload_certificate.pem" class="btn-secondary btn-cert" download="upload_certificate.pem">
                     <span>🔑</span>
@@ -234,19 +238,19 @@ HTML_CONTENT = """<!DOCTYPE html>
             <div class="meta-grid">
                 <div class="meta-row">
                     <strong>Package Name</strong>
-                    <span>com.niharsales.balasore360</span>
+                    <span>com.niharsales.baleshwar360</span>
                 </div>
                 <div class="meta-row">
                     <strong>Version Name / Code</strong>
-                    <span>1.2.0 &bull; Code: 13</span>
+                    <span>1.0.0 &bull; Code: 1</span>
                 </div>
                 <div class="meta-row">
                     <strong>Current Upload Key SHA-1</strong>
-                    <code>C8:34:A2:A8:DB:E7:1C:F5:F6:43:F0:59:9A:25:C7:85:10:66:DC:26</code>
+                    <code>AD:1A:0B:22:C4:EB:1A:AD:C6:AE:E6:C8:2D:80:68:87:D9:11:20:39</code>
                 </div>
                 <div class="meta-row">
                     <strong>Current Upload Key SHA-256</strong>
-                    <code>7A:78:E2:F7:48:16:A2:76:96:8E:2B:60:42:52:DD:DB:BF:6D:36:78:57:B4:0D:69:C5:3D:D5:38:D8:5B:91:8E</code>
+                    <code>9C:97:61:13:E6:06:72:47:82:BB:01:25:A2:34:38:26:42:C0:C7:54:ED:FF:D5:16:FB:38:D7:3D:95:51:E9:03</code>
                 </div>
                 <div class="meta-row">
                     <strong>Target SDK</strong>
