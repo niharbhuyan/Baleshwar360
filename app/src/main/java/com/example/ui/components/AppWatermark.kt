@@ -25,6 +25,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -122,8 +123,9 @@ fun CenterEmblemWatermark(
                 Image(
                     painter = painterResource(id = R.drawable.ic_app_icon_circle),
                     contentDescription = "Baleshwar 360 Logo Watermark",
+                    contentScale = ContentScale.Crop,
                     modifier = Modifier
-                        .size(110.dp)
+                        .size(118.dp)
                         .clip(CircleShape)
                 )
             }
@@ -218,8 +220,9 @@ private fun WatermarkTileItem(brandColor: Color) {
         Image(
             painter = painterResource(id = R.drawable.ic_app_icon_circle),
             contentDescription = null,
+            contentScale = ContentScale.Crop,
             modifier = Modifier
-                .size(24.dp)
+                .size(26.dp)
                 .clip(CircleShape)
         )
         Text(
@@ -263,8 +266,9 @@ fun CornerStampWatermark(
             Image(
                 painter = painterResource(id = R.drawable.ic_app_icon_circle),
                 contentDescription = null,
+                contentScale = ContentScale.Crop,
                 modifier = Modifier
-                    .size(22.dp)
+                    .size(24.dp)
                     .clip(CircleShape)
             )
             Column {

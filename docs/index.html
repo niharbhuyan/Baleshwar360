@@ -4,6 +4,8 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Baleshwar 360 - Official Android App & Privacy Policy</title>
+  <link rel="icon" type="image/png" href="/assets/aistudio/Baleshwar_360_new_icon_0bc4844c.png">
+  <link rel="apple-touch-icon" href="/assets/aistudio/Baleshwar_360_new_icon_0bc4844c.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Noto+Sans+Oriya:wght@500;700&display=swap" rel="stylesheet">
@@ -2543,14 +2545,64 @@
         grid-template-columns: 1fr;
       }
     }
+    .nav-logo-icon {
+      width: 34px;
+      height: 34px;
+      border-radius: 9px;
+      object-fit: cover;
+      box-shadow: 0 2px 8px rgba(1, 34, 86, 0.28);
+      vertical-align: middle;
+    }
+    .hero-brand-emblem {
+      width: 84px;
+      height: 84px;
+      border-radius: 22px;
+      object-fit: cover;
+      box-shadow: 0 10px 28px rgba(1, 34, 86, 0.35);
+      border: 2px solid rgba(255, 255, 255, 0.45);
+      margin: 0 auto 14px;
+      display: block;
+    }
+    #baleshwarFullAppWatermark {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 999;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      opacity: 0.055;
+      transform: rotate(-14deg);
+      user-select: none;
+    }
+    #baleshwarFullAppWatermark img {
+      width: 190px;
+      height: 190px;
+      border-radius: 50%;
+      object-fit: cover;
+      margin-bottom: 10px;
+    }
+    #baleshwarFullAppWatermark .wm-text {
+      font-size: 24px;
+      font-weight: 900;
+      letter-spacing: 5px;
+      color: #012256;
+    }
   </style>
 </head>
 <body>
 
+  <!-- Full-App Subtle Touch-Transparent Brand Watermark -->
+  <div id="baleshwarFullAppWatermark" aria-hidden="true">
+    <img src="/assets/aistudio/Baleshwar_360_new_icon_0bc4844c.png" alt="">
+    <div class="wm-text">BALESHWAR 360</div>
+  </div>
+
   <!-- Navigation Bar -->
   <nav class="nav-bar">
     <a href="#" class="nav-logo">
-      <span>🌐</span> Baleshwar 360
+      <img class="nav-logo-icon" src="/assets/aistudio/Baleshwar_360_new_icon_0bc4844c.png" alt="Baleshwar 360 Logo"> Baleshwar 360
     </a>
     <div class="nav-links">
       <a href="#features" class="nav-link">Features</a>
@@ -2568,6 +2620,7 @@
 
   <!-- Hero Header Card -->
   <header class="header-card">
+    <img class="hero-brand-emblem" src="/assets/aistudio/Baleshwar_360_new_icon_0bc4844c.png" alt="Baleshwar 360 App Icon">
     <div class="badges-row">
       <div class="badge">✦ OFFICIAL COMMUNITY APP</div>
       <div class="badge badge-compliance">✓ GOOGLE PLAY COMPLIANT</div>
