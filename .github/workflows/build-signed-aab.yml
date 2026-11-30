@@ -1,0 +1,65 @@
+name: Build Signed Google Play AAB
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main, master ]
+
+jobs:
+  build-release-aab:
+    name: Build & Sign Release AAB (Google Play)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Gradle 9.3.1
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.3.1'
+
+      - name: Restore Upload Keystore
+        env:
+          UPLOAD_KEYSTORE_BASE64: ${{ secrets.UPLOAD_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$UPLOAD_KEYSTORE_BASE64" ]; then
+            echo "$UPLOAD_KEYSTORE_BASE64" | base64 -d > my-upload-key.jks
+          elif [ -f my-upload-key.jks.base64 ]; then
+            base64 -d my-upload-key.jks.base64 > my-upload-key.jks
+          else
+            echo "::error::Missing upload keystore. Add UPLOAD_KEYSTORE_BASE64 secret or keep my-upload-key.jks.base64 in a private repo."
+            exit 1
+          fi
+
+      - name: Build Signed Release Android App Bundle (.aab)
+        env:
+          MAPS_API_KEY: ${{ secrets.MAPS_API_KEY }}
+          OPENWEATHERMAP_API_KEY: ${{ secrets.OPENWEATHERMAP_API_KEY }}
+          NEWS_API_KEY: ${{ secrets.NEWS_API_KEY }}
+        run: gradle :app:bundleRelease --no-daemon
+
+      - name: Verify Signed AAB Signature
+        run: |
+          ls -lh app/build/outputs/bundle/release/app-release.aab
+          jarsigner -verify -certs app/build/outputs/bundle/release/app-release.aab | tail -n 5
+
+      - name: Upload Signed AAB (Direct Download Artifact)
+        uses: actions/upload-artifact@v4
+        with:
+          name: Baleshwar360-signed-release-aab
+          path: app/build/outputs/bundle/release/app-release.aab
+          if-no-files-found: error
+
+      - name: Upload Play Store Release Kit Assets
+        uses: actions/upload-artifact@v4
+        with:
+          name: Baleshwar360-play-store-release-kit
+          path: play_store_release_kit/
+          if-no-files-found: warn
