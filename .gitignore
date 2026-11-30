@@ -19,6 +19,7 @@ debug.keystore
 *.apk
 *.aab
 *.zip
+!/play_store_release_kit/baleshwar360_google_play_kit.zip
 *.log
 *.jks
 .build-outputs/
