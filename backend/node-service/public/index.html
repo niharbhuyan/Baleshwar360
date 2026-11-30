@@ -2969,9 +2969,13 @@
       if (currentLocationQuery) params.set('q', currentLocationQuery);
       if (selectedMaxDistanceKm !== 'ALL') params.set('maxDistanceKm', String(selectedMaxDistanceKm));
 
-      const res = await fetch(`/api/tourism/locations?${params.toString()}`);
+      const res = await fetch(`/api/tourism/hotspots?${params.toString()}`);
       const data = await res.json();
-      currentLocations = Array.isArray(data.locations) ? data.locations : [];
+      currentLocations = Array.isArray(data.hotspots)
+        ? data.hotspots
+        : Array.isArray(data.locations)
+        ? data.locations
+        : [];
 
       if (selectedLocationId && !currentLocations.some((l) => l.id === selectedLocationId)) {
         selectedLocationId = null;
@@ -3177,7 +3181,7 @@
       statusEl.textContent = 'Saving tourist location…';
 
       try {
-        const res = await fetch('/api/tourism/locations', {
+        const res = await fetch('/api/tourism/hotspots', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(payload),
@@ -3192,7 +3196,7 @@
           return;
         }
 
-        const created = json.location;
+        const created = json.hotspot || json.location;
         form.reset();
         statusEl.className = 'form-status success';
         statusEl.textContent = `Saved "${created.name}" to Balasore map!`;

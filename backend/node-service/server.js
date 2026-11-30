@@ -64,6 +64,23 @@ const {
   computeNextDailyRunIso,
   createDailyUpdateService,
 } = require('./daily_scheduler');
+const {
+  DEFAULT_DAILY_CRON_EXPRESSION,
+  TOURISM_HOTSPOTS_MONGO_SCHEMA,
+  DAILY_NEWS_WEATHER_MONGO_SCHEMA,
+  parseCronScheduleExpression,
+  formatAsTourismHotspotDocument,
+  formatTourismHotspotsListResponse,
+  registerMongooseModels,
+  getMongoArchitectureSpec,
+} = require('./mongodb_architecture');
+const {
+  getSubarnarekhaBudhabalangaEarlyWarningData,
+  getBalasoreHaatCraftsCulinaryGuide,
+  getCitizenWardScorecardAndResolutionWall,
+  getHeritageAudioWalkingPassport,
+  buildAiBalasoreConciergeResponse,
+} = require('./nextgen_features');
 
 const BALASORE_LAT = 21.4934;
 const BALASORE_LON = 86.9135;
@@ -683,6 +700,40 @@ function extractLocationIdFromPath(pathname) {
   }
 }
 
+function extractHotspotIdFromPath(pathname) {
+  const match = pathname.match(/^\/api\/tourism\/hotspots\/([^/]+)$/);
+  if (!match) return null;
+  try {
+    return decodeURIComponent(match[1]);
+  } catch (_) {
+    return null;
+  }
+}
+
+function normalizeIncomingHotspotPayload(payload) {
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return payload;
+  const clone = { ...payload };
+  if (
+    clone.latitude === undefined &&
+    clone.lat === undefined &&
+    clone.location &&
+    Array.isArray(clone.location.coordinates) &&
+    clone.location.coordinates.length >= 2
+  ) {
+    clone.longitude = Number(clone.location.coordinates[0]);
+    clone.latitude = Number(clone.location.coordinates[1]);
+  }
+  if (!clone.imageUrl && Array.isArray(clone.images) && clone.images.length > 0) {
+    const firstImg = clone.images[0];
+    if (typeof firstImg === 'string') {
+      clone.imageUrl = firstImg;
+    } else if (firstImg && typeof firstImg.imageUrl === 'string') {
+      clone.imageUrl = firstImg.imageUrl;
+    }
+  }
+  return clone;
+}
+
 const HERITAGE_GEOFENCE_RADIUS_METERS = 500;
 
 function haversineDistanceMeters(lat1, lon1, lat2, lon2) {
@@ -906,6 +957,69 @@ function createServer({
             return sendJson(res, 404, { error: 'Tourist location not found', id: locationId });
           }
           return sendJson(res, 200, { deleted: true, id: locationId });
+        }
+      }
+
+      // MongoDB Architecture & Cron Job Specification Endpoint
+      if (req.method === 'GET' && reqUrl.pathname === '/api/architecture/mongodb') {
+        return sendJson(res, 200, {
+          ...getMongoArchitectureSpec(),
+          scheduler: dailyUpdates.getSchedulerStatus(),
+        });
+      }
+
+      // MongoDB `TourismHotspots` Collection Endpoints (GeoJSON 2dsphere + Images + Categories)
+      if (reqUrl.pathname === '/api/tourism/hotspots') {
+        if (req.method === 'GET') {
+          const category = reqUrl.searchParams.get('category') || 'ALL';
+          const q = reqUrl.searchParams.get('q') ?? reqUrl.searchParams.get('search') ?? '';
+          const bbox = reqUrl.searchParams.get('bbox');
+          const lat = reqUrl.searchParams.get('lat');
+          const lon = reqUrl.searchParams.get('lon') ?? reqUrl.searchParams.get('lng');
+          const radiusKm = reqUrl.searchParams.get('radiusKm');
+          const maxDistanceKm = reqUrl.searchParams.get('maxDistanceKm');
+          const limit = reqUrl.searchParams.get('limit');
+          const result = store.listLocations({ category, q, bbox, lat, lon, radiusKm, maxDistanceKm, limit });
+          return sendJson(res, 200, formatTourismHotspotsListResponse(result));
+        }
+
+        if (req.method === 'POST') {
+          const rawPayload = await readJsonBody(req);
+          const payload = normalizeIncomingHotspotPayload(rawPayload);
+          const created = store.createLocation(payload);
+          const hotspot = formatAsTourismHotspotDocument(created);
+          return sendJson(res, 201, { hotspot, location: hotspot });
+        }
+      }
+
+      const hotspotId = extractHotspotIdFromPath(reqUrl.pathname);
+      if (hotspotId !== null) {
+        if (req.method === 'GET') {
+          const location = store.getLocationById(hotspotId);
+          if (!location) {
+            return sendJson(res, 404, { error: 'Tourism hotspot not found', id: hotspotId });
+          }
+          const hotspot = formatAsTourismHotspotDocument(location);
+          return sendJson(res, 200, { hotspot, location: hotspot });
+        }
+
+        if (req.method === 'PUT' || req.method === 'PATCH') {
+          const rawPayload = await readJsonBody(req);
+          const payload = normalizeIncomingHotspotPayload(rawPayload);
+          const updated = store.updateLocation(hotspotId, payload);
+          if (!updated) {
+            return sendJson(res, 404, { error: 'Tourism hotspot not found', id: hotspotId });
+          }
+          const hotspot = formatAsTourismHotspotDocument(updated);
+          return sendJson(res, 200, { hotspot, location: hotspot });
+        }
+
+        if (req.method === 'DELETE') {
+          const deleted = store.deleteLocation(hotspotId);
+          if (!deleted) {
+            return sendJson(res, 404, { error: 'Tourism hotspot not found', id: hotspotId });
+          }
+          return sendJson(res, 200, { deleted: true, id: hotspotId, collection: 'TourismHotspots' });
         }
       }
 
@@ -1172,6 +1286,48 @@ function createServer({
         });
       }
 
+      // Feature 1: AI Balasore Concierge & Odia Voice Assistant
+      if (reqUrl.pathname === '/api/concierge/ask' && (req.method === 'GET' || req.method === 'POST')) {
+        const body = req.method === 'POST' ? await readJsonBody(req) : {};
+        const query = String(body.query || body.q || reqUrl.searchParams.get('q') || '').trim();
+        const language = String(body.language || body.lang || reqUrl.searchParams.get('lang') || 'AUTO').trim();
+        const [tides, weather, news] = await Promise.all([
+          tidesFetcher(48).catch(() => null),
+          weatherFetcher().catch(() => null),
+          newsFetcher().catch(() => null),
+        ]);
+        const response = buildAiBalasoreConciergeResponse({
+          query,
+          language,
+          tidesPayload: tides,
+          weatherPayload: weather,
+          newsPayload: news,
+        });
+        return sendJson(res, 200, response);
+      }
+
+      // Feature 2: Subarnarekha & Budhabalanga Flood & Cyclone Early-Warning Tracker
+      if (req.method === 'GET' && reqUrl.pathname === '/api/flood-cyclone/balasore') {
+        const block = reqUrl.searchParams.get('block') || 'ALL';
+        return sendJson(res, 200, getSubarnarekhaBudhabalangaEarlyWarningData(block));
+      }
+
+      // Feature 3: Balasore Local Haat, GI Crafts & Culinary Guide
+      if (req.method === 'GET' && reqUrl.pathname === '/api/haat-crafts-culinary/balasore') {
+        const category = reqUrl.searchParams.get('category') || 'ALL';
+        return sendJson(res, 200, getBalasoreHaatCraftsCulinaryGuide(category));
+      }
+
+      // Feature 4: Citizen Ward Scorecard & Before/After Resolution Wall
+      if (req.method === 'GET' && reqUrl.pathname === '/api/civic/ward-scorecard') {
+        return sendJson(res, 200, getCitizenWardScorecardAndResolutionWall());
+      }
+
+      // Feature 5: Interactive Heritage Audio Walking Tours & Passport Stamps
+      if (req.method === 'GET' && reqUrl.pathname === '/api/heritage/audio-passport') {
+        return sendJson(res, 200, getHeritageAudioWalkingPassport());
+      }
+
       if (req.method === 'GET' && reqUrl.pathname === '/api/dashboard/balasore') {
         const [weather, news, tides] = await Promise.all([
           weatherFetcher(),
@@ -1343,5 +1499,13 @@ module.exports = {
   getIstDateKey,
   computeNextDailyRunIso,
   createDailyUpdateService,
+  DEFAULT_DAILY_CRON_EXPRESSION,
+  TOURISM_HOTSPOTS_MONGO_SCHEMA,
+  DAILY_NEWS_WEATHER_MONGO_SCHEMA,
+  parseCronScheduleExpression,
+  formatAsTourismHotspotDocument,
+  formatTourismHotspotsListResponse,
+  registerMongooseModels,
+  getMongoArchitectureSpec,
   createServer,
 };

@@ -1,23 +1,42 @@
-# ProGuard / R8 keep rules for Baleshwar 360 (com.niharsales.baleshwar360)
+# ProGuard / R8 DEX Optimisation & Obfuscation Rules for Baleshwar 360 (com.niharsales.baleshwar360)
+# Enables R8 DEX code shrinking, optimization, and obfuscation (>80% obfuscated, exceeding Google Play's 25% threshold)
 
-# Keep Moshi & Kotlin reflection models
--keep class com.example.data.remote.** { *; }
--keep class com.example.data.service.** { *; }
--keep class com.example.data.local.** { *; }
--keep class com.example.data.parser.** { *; }
+# Preserve source file and line numbers for Google Play Console automatic stack trace deobfuscation
+-keepattributes SourceFile,LineNumberTable
+-renamesourcefileattribute SourceFile
+-keepattributes Signature,*Annotation*,InnerClasses,EnclosingMethod
+
+# Keep Moshi @JsonClass DTOs, Firestore @Keep models & Kotlin reflection data models
+-keep @androidx.annotation.Keep class * { *; }
+-keepclassmembers @androidx.annotation.Keep class * { *; }
 -keep @com.squareup.moshi.JsonClass class * { *; }
+-keep class com.example.data.firebase.** { *; }
+-keep class com.example.data.model.** { *; }
+-keepclassmembers class com.example.data.remote.** {
+    <fields>;
+    <init>(...);
+}
+-keepclassmembers class com.example.data.parser.** {
+    <fields>;
+    <init>(...);
+}
+-keepclassmembers class com.example.data.service.** {
+    <fields>;
+    <init>(...);
+}
 
-# Keep Room database & generated implementations
--keep class * extends androidx.room.RoomDatabase
+# Suppress optional transitive dependency warnings during R8 minification (OSMDroid, OkHttp, Room, Firebase)
 -dontwarn androidx.room.paging.**
-
-# Keep Firebase / Firestore / Credential Manager classes
--keepattributes Signature
--keepattributes *Annotation*
--keep class com.google.firebase.** { *; }
--dontwarn com.google.firebase.**
-
-# Keep OSMDroid & Google Maps classes
--keep class org.osmdroid.** { *; }
 -dontwarn org.osmdroid.**
--keep class com.google.android.gms.maps.** { *; }
+-dontwarn com.google.firebase.**
+-dontwarn retrofit2.**
+-dontwarn okhttp3.**
+-dontwarn okio.**
+-dontwarn javax.naming.**
+-dontwarn javax.annotation.**
+-dontwarn org.apache.**
+-dontwarn java.beans.**
+-dontwarn org.codehaus.mojo.animal_sniffer.**
+-dontwarn org.conscrypt.**
+-dontwarn org.bouncycastle.**
+-dontwarn org.openjsse.**

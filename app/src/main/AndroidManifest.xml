@@ -23,6 +23,7 @@
 
     <!-- Telephony, Camera & GPS hardware are optional so tablets/large screen devices can install the app -->
     <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <uses-feature android:name="android.hardware.camera.flash" android:required="false" />
     <uses-feature android:name="android.hardware.camera.autofocus" android:required="false" />
     <uses-feature android:name="android.hardware.telephony" android:required="false" />
     <uses-feature android:name="android.hardware.location.gps" android:required="false" />
@@ -235,6 +236,20 @@
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/balasore_flood_gauge_widget_info" />
+        </receiver>
+
+        <!-- Combined Live Chandipur Tide & Balasore Weather Summary Home Screen Widget -->
+        <receiver
+            android:name="com.example.widget.BalasoreTideWeatherSummaryWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_tide_weather_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="com.example.widget.ACTION_REFRESH_TIDE_WEATHER_SUMMARY" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/balasore_tide_weather_summary_widget_info" />
         </receiver>
 
         <!-- Scoped FileProvider for Citizen Civic Eye Camera Photo Capture -->

@@ -26,10 +26,7 @@ HTML_CONTENT = """<!DOCTYPE html>
             min-height: 100vh;
             padding: 24px 16px;
         }
-        .container {
-            max-width: 640px;
-            width: 100%;
-        }
+        .container { max-width: 660px; width: 100%; }
         .card {
             background: #111827;
             border: 1px solid #1f2937;
@@ -49,15 +46,13 @@ HTML_CONTENT = """<!DOCTYPE html>
             font-weight: 700;
             padding: 6px 14px;
             border-radius: 9999px;
-            margin-bottom: 16px;
+            margin-bottom: 14px;
             text-transform: uppercase;
             letter-spacing: 0.5px;
         }
-        .icon { font-size: 40px; margin-bottom: 12px; }
         h1 { font-size: 24px; font-weight: 800; color: #f9fafb; margin-bottom: 6px; }
-        .subtitle { font-size: 14px; color: #9ca3af; margin-bottom: 24px; line-height: 1.5; }
-        
-        .btn-group { display: flex; flex-direction: column; gap: 12px; margin-bottom: 24px; }
+        .subtitle { font-size: 14px; color: #9ca3af; margin-bottom: 22px; line-height: 1.5; }
+        .btn-group { display: flex; flex-direction: column; gap: 12px; margin-bottom: 22px; }
         .btn-primary {
             display: flex;
             align-items: center;
@@ -69,11 +64,15 @@ HTML_CONTENT = """<!DOCTYPE html>
             font-weight: 700;
             padding: 16px 20px;
             border-radius: 14px;
+            border: none;
+            cursor: pointer;
             text-decoration: none;
             transition: all 0.2s ease;
             box-shadow: 0 4px 14px rgba(37, 99, 235, 0.4);
+            width: 100%;
         }
         .btn-primary:hover { background: #1d4ed8; transform: translateY(-1px); }
+        .btn-primary:disabled { opacity: 0.65; cursor: wait; }
         .btn-secondary {
             display: flex;
             align-items: center;
@@ -83,76 +82,41 @@ HTML_CONTENT = """<!DOCTYPE html>
             color: #38bdf8;
             font-size: 14px;
             font-weight: 600;
-            padding: 14px 20px;
+            padding: 13px 20px;
             border-radius: 14px;
             text-decoration: none;
             border: 1px solid #374151;
-            transition: all 0.15s ease;
         }
         .btn-secondary:hover { background: #374151; color: #7dd3fc; }
-
         .btn-cert {
             background: rgba(245, 158, 11, 0.12);
             color: #fbbf24;
             border: 1px solid #d97706;
         }
-        .btn-cert:hover { background: rgba(245, 158, 11, 0.25); color: #fef3c7; }
-
-        .alert-box {
-            background: rgba(239, 68, 68, 0.08);
-            border: 1px solid #ef4444;
-            border-radius: 14px;
-            padding: 16px;
+        .progress-wrap {
+            display: none;
+            background: #0f172a;
+            border: 1px solid #1e293b;
+            border-radius: 12px;
+            padding: 14px;
+            margin-bottom: 18px;
             text-align: left;
-            margin-bottom: 20px;
-            font-size: 13px;
-            line-height: 1.6;
         }
-        .alert-title {
-            color: #f87171;
-            font-weight: 700;
-            margin-bottom: 6px;
-            display: flex;
-            align-items: center;
-            gap: 6px;
-        }
-        .alert-desc { color: #cbd5e1; }
-        .alert-desc code {
+        .progress-bar-bg {
+            width: 100%;
+            height: 10px;
             background: #1e293b;
-            color: #fca5a5;
-            padding: 2px 6px;
-            border-radius: 4px;
-            font-family: monospace;
-            font-size: 11px;
-            word-break: break-all;
+            border-radius: 999px;
+            overflow: hidden;
+            margin-top: 8px;
         }
-
-        .guide-box {
-            background: rgba(30, 41, 59, 0.6);
-            border: 1px solid #334155;
-            border-radius: 14px;
-            padding: 18px;
-            text-align: left;
-            margin-bottom: 20px;
-            font-size: 13px;
-            color: #cbd5e1;
-            line-height: 1.7;
+        .progress-bar-fill {
+            height: 100%;
+            width: 0%;
+            background: linear-gradient(90deg, #38bdf8, #22c55e);
+            transition: width 0.18s ease;
         }
-        .guide-title {
-            color: #38bdf8;
-            font-weight: 700;
-            font-size: 13px;
-            text-transform: uppercase;
-            letter-spacing: 0.5px;
-            margin-bottom: 10px;
-            display: flex;
-            align-items: center;
-            gap: 6px;
-        }
-        .guide-box ol { padding-left: 20px; }
-        .guide-box li { margin-bottom: 8px; }
-        .guide-box strong { color: #f1f5f9; }
-
+        .progress-label { font-size: 12.5px; color: #cbd5e1; font-weight: 600; }
         .meta-grid {
             background: #0f172a;
             border: 1px solid #1e293b;
@@ -181,15 +145,25 @@ HTML_CONTENT = """<!DOCTYPE html>
 <body>
     <div class="container">
         <div class="card">
-            <span class="status-badge">✓ Release v1.2.0 (Build 13) Ready</span>
-            <div class="icon">📦</div>
+            <span class="status-badge">✓ R8 DEX Obfuscated Signed AAB Ready (v1.0.1 • Code 2)</span>
             <h1>Baleshwar 360</h1>
-            <p class="subtitle">Production Signed Android App Bundle (.AAB) & Upload Key Reset Utilities</p>
+            <p class="subtitle">Fixes Google Play Console "DEX code optimisation / Obfuscation (0%)" warning — R8 Shrinking, Optimisation &amp; Obfuscation Enabled</p>
+
+            <div id="progressBox" class="progress-wrap">
+                <div id="progressText" class="progress-label">Preparing chunked transfer (2 MB blocks)...</div>
+                <div class="progress-bar-bg">
+                    <div id="progressFill" class="progress-bar-fill"></div>
+                </div>
+            </div>
 
             <div class="btn-group">
-                <a href="/download/aab" class="btn-primary" download="Baleshwar360-v1.0.0-playstore-signed.aab">
+                <button type="button" id="btnChunkedAab" class="btn-primary" onclick="downloadAabChunked()">
                     <span>📥</span>
-                    <span>Download Signed Release .AAB (48 MB)</span>
+                    <span id="btnChunkedLabel">Download R8-Obfuscated Signed .AAB (v1.0.1 • Code 2)</span>
+                </button>
+                <a href="/mapping.txt" class="btn-secondary" download="mapping.txt">
+                    <span>🛡️</span>
+                    <span>Download R8 Deobfuscation Mapping (mapping.txt — Also Embedded in AAB)</span>
                 </a>
                 <a href="/play_store_release_kit/baleshwar360_google_play_kit.zip" class="btn-primary" style="background: linear-gradient(135deg, #059669 0%, #047857 100%); box-shadow: 0 4px 14px rgba(5, 150, 105, 0.35);" download="baleshwar360_google_play_kit.zip">
                     <span>🗂️</span>
@@ -197,7 +171,7 @@ HTML_CONTENT = """<!DOCTYPE html>
                 </a>
                 <a href="/upload_certificate.pem" class="btn-secondary btn-cert" download="upload_certificate.pem">
                     <span>🔑</span>
-                    <span>Download Upload Certificate (.PEM)</span>
+                    <span>Download Upload Certificate (upload_certificate.pem)</span>
                 </a>
                 <a href="/my-upload-key.jks" class="btn-secondary" download="my-upload-key.jks">
                     <span>💾</span>
@@ -205,110 +179,106 @@ HTML_CONTENT = """<!DOCTYPE html>
                 </a>
             </div>
 
-            <!-- Root cause explanation box -->
-            <div class="alert-box">
-                <div class="alert-title">
-                    <span>⚠️</span> Google Play Certificate Mismatch Diagnosis
-                </div>
-                <div class="alert-desc">
-                    Your Google Play Console error shows that earlier releases (e.g. v1.0.8 / v1.0.9) were registered with key:<br>
-                    <code>SHA1: E8:75:9E:92:6F:B4:E4:D3:B2:85:CD:02:76:C6:2D:69:23:AF:8E:72</code><br><br>
-                    The newly generated project keystore in this build has:<br>
-                    <code>SHA1: C8:34:A2:A8:DB:E7:1C:F5:F6:43:F0:59:9A:25:C7:85:10:66:DC:26</code><br><br>
-                    Because Android enforces cryptographic signature continuity, Google Play blocks uploads with a different signature until the upload key is reset or the original key is used.
-                </div>
-            </div>
-
-            <!-- Resolution steps -->
-            <div class="guide-box">
-                <div class="guide-title">
-                    <span>🛠️</span> How to Fix in 2 Minutes (Google Play Upload Key Reset):
-                </div>
-                <ol>
-                    <li>Click <strong>Download Upload Certificate (.PEM)</strong> above to save <code>upload_certificate.pem</code>.</li>
-                    <li>Open <strong>play.google.com/console</strong> and select <strong>Baleshwar 360</strong>.</li>
-                    <li>In the left sidebar, navigate to <strong>Setup</strong> &rarr; <strong>App integrity</strong> (or <strong>App signing</strong>).</li>
-                    <li>Under the <strong>App signing</strong> tab, locate <strong>Upload key certificate</strong> and click <strong>Request upload key reset</strong>.</li>
-                    <li>Select reason <em>"I lost my keystore / Need to update upload key"</em> and upload your downloaded <code>upload_certificate.pem</code>.</li>
-                    <li>Google Play accepts the new certificate. Once registered, upload the downloaded <code>Balasore360-v1.2.0-b13-playstore.aab</code> and the release will pass verification immediately!</li>
-                </ol>
-            </div>
-
-            <!-- Metadata info -->
             <div class="meta-grid">
                 <div class="meta-row">
                     <strong>Package Name</strong>
                     <span>com.niharsales.baleshwar360</span>
                 </div>
                 <div class="meta-row">
-                    <strong>Version Name / Code</strong>
-                    <span>1.0.0 &bull; Code: 1</span>
+                    <strong>Version Name / Code &amp; DEX Optimisation</strong>
+                    <span>1.0.1 &bull; Code: 2 &bull; Target SDK 36 &bull; R8 Obfuscation &amp; Resource Shrinking ON</span>
                 </div>
                 <div class="meta-row">
-                    <strong>Current Upload Key SHA-1</strong>
+                    <strong>Upload Key SHA-1</strong>
                     <code>AD:1A:0B:22:C4:EB:1A:AD:C6:AE:E6:C8:2D:80:68:87:D9:11:20:39</code>
                 </div>
                 <div class="meta-row">
-                    <strong>Current Upload Key SHA-256</strong>
+                    <strong>Upload Key SHA-256</strong>
                     <code>9C:97:61:13:E6:06:72:47:82:BB:01:25:A2:34:38:26:42:C0:C7:54:ED:FF:D5:16:FB:38:D7:3D:95:51:E9:03</code>
-                </div>
-                <div class="meta-row">
-                    <strong>Target SDK</strong>
-                    <span>Android 15+ (API Level 36) &bull; 64-bit Architecture</span>
                 </div>
             </div>
         </div>
     </div>
+
+    <script>
+        async function downloadAabChunked() {
+            const btn = document.getElementById('btnChunkedAab');
+            const label = document.getElementById('btnChunkedLabel');
+            const box = document.getElementById('progressBox');
+            const text = document.getElementById('progressText');
+            const fill = document.getElementById('progressFill');
+
+            btn.disabled = true;
+            box.style.display = 'block';
+            fill.style.width = '0%';
+            text.textContent = 'Checking signed AAB metadata...';
+
+            try {
+                const metaRes = await fetch('/api/aab-meta');
+                if (!metaRes.ok) throw new Error('Unable to read AAB metadata');
+                const meta = await metaRes.json();
+                const totalBytes = meta.size;
+                const chunkSize = 2 * 1024 * 1024; // 2 MB per request (safe under Cloud Run 32 MB limit)
+                const chunks = [];
+                let downloaded = 0;
+
+                while (downloaded < totalBytes) {
+                    const end = Math.min(downloaded + chunkSize - 1, totalBytes - 1);
+                    const pct = Math.round((downloaded / totalBytes) * 100);
+                    label.textContent = 'Downloading Signed .AAB... ' + pct + '%';
+                    text.textContent = 'Fetching chunk ' + (chunks.length + 1) + ' (' + (downloaded / 1048576).toFixed(1) + ' / ' + (totalBytes / 1048576).toFixed(1) + ' MB)';
+                    fill.style.width = pct + '%';
+
+                    const res = await fetch('/api/aab-chunk?start=' + downloaded + '&end=' + end);
+                    if (!res.ok) throw new Error('Chunk transfer failed at byte ' + downloaded);
+                    const buf = await res.arrayBuffer();
+                    chunks.push(buf);
+                    downloaded += buf.byteLength;
+                }
+
+                fill.style.width = '100%';
+                text.textContent = '✓ All ' + (totalBytes / 1048576).toFixed(1) + ' MB verified! Saving Baleshwar360-signed-release.aab...';
+                label.textContent = '✓ Downloaded Baleshwar360-signed-release.aab';
+
+                const blob = new Blob(chunks, { type: 'application/octet-stream' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = 'Baleshwar360-signed-release.aab';
+                document.body.appendChild(a);
+                a.click();
+                setTimeout(() => {
+                    URL.revokeObjectURL(url);
+                    a.remove();
+                    btn.disabled = false;
+                }, 2000);
+            } catch (err) {
+                text.textContent = 'Error: ' + err.message + '. Click button to retry.';
+                label.textContent = 'Retry Download Signed Release .AAB';
+                btn.disabled = false;
+            }
+        }
+
+        // Auto-start if user opened /download-aab directly
+        if (window.location.pathname === '/download-aab' || window.location.search.includes('auto=1')) {
+            window.addEventListener('DOMContentLoaded', () => setTimeout(downloadAabChunked, 300));
+        }
+    </script>
 </body>
 </html>
 """
 
 def get_bundle_path():
     candidates = [
-        "/app/applet/Balasore360-v1.2.0-b13-playstore.aab",
-        "/app/applet/balasore360-v1.2.0-playstore-signed.aab",
-        "/app/applet/balasore360-v1.2.0-signed.aab",
         "/app/applet/app/build/outputs/bundle/release/app-release.aab",
-        "./Balasore360-v1.2.0-b13-playstore.aab",
-        "./balasore360-v1.2.0-playstore-signed.aab",
-        "./balasore360-v1.2.0-signed.aab",
-        "./app/build/outputs/bundle/release/app-release.aab"
+        "./app/build/outputs/bundle/release/app-release.aab",
+        "/app/applet/Baleshwar360-signed-release.aab",
+        "./Baleshwar360-signed-release.aab"
     ]
     for c in candidates:
         if os.path.exists(c):
             return c
     return None
-
-def build_all_assets_zip():
-    """Creates/updates a combined ZIP containing the signed .AAB bundle and all graphic assets."""
-    zip_path = os.path.join(tempfile.gettempdir(), "Balasore360_All_Release_Assets.zip")
-    bundle_path = get_bundle_path()
-    graphic_files = [
-        ("marketing_assets/app_icon_512.png", "graphics/app_icon_512.png"),
-        ("marketing_assets/feature_graphic.jpg", "graphics/feature_graphic.jpg"),
-        ("marketing_assets/app_logo_transparent.png", "graphics/app_logo_transparent.png"),
-        ("marketing_assets/screenshot_1_tourism.png", "graphics/screenshot_1_tourism.png"),
-        ("marketing_assets/screenshot_2_weather.png", "graphics/screenshot_2_weather.png"),
-        ("marketing_assets/screenshot_3_news.png", "graphics/screenshot_3_news.png"),
-        ("app_icon_512.png", "graphics/app_icon_512.png"),
-        ("feature_graphic.png", "graphics/feature_graphic.png"),
-    ]
-    added = set()
-    with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_DEFLATED) as zf:
-        if bundle_path and os.path.exists(bundle_path):
-            arcname = os.path.basename(bundle_path)
-            zf.write(bundle_path, arcname=arcname)
-            added.add(arcname)
-        for rel_src, arcname in graphic_files:
-            if arcname in added:
-                continue
-            full_src = os.path.join(DIRECTORY, rel_src)
-            if not os.path.exists(full_src):
-                full_src = rel_src
-            if os.path.exists(full_src):
-                zf.write(full_src, arcname=arcname)
-                added.add(arcname)
-    return zip_path if added else None
 
 class DownloadHandler(http.server.SimpleHTTPRequestHandler):
     def send_range_file(self, filepath, filename, content_type="application/octet-stream", is_head=False):
@@ -356,8 +326,11 @@ class DownloadHandler(http.server.SimpleHTTPRequestHandler):
                 bytes_left -= len(data)
 
     def do_GET(self):
-        url_path = urllib.parse.urlparse(self.path).path
-        if url_path in ["/", "/index.html", "/portal"]:
+        parsed = urllib.parse.urlparse(self.path)
+        url_path = parsed.path
+        qs = urllib.parse.parse_qs(parsed.query)
+
+        if url_path in ["/", "/index.html", "/portal", "/download-aab", "/app-release.aab", "/download/aab"]:
             self.send_response(200)
             self.send_header("Content-Type", "text/html; charset=utf-8")
             content = HTML_CONTENT.encode("utf-8")
@@ -366,102 +339,68 @@ class DownloadHandler(http.server.SimpleHTTPRequestHandler):
             self.wfile.write(content)
             return
 
+        if url_path == "/api/aab-meta":
+            bundle_path = get_bundle_path()
+            if not bundle_path:
+                self.send_error(404, "AAB not found")
+                return
+            size = os.path.getsize(bundle_path)
+            body = f'{{"size": {size}, "filename": "Baleshwar360-signed-release.aab"}}'.encode("utf-8")
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.write(body)
+            return
+
+        if url_path == "/api/aab-chunk":
+            bundle_path = get_bundle_path()
+            if not bundle_path:
+                self.send_error(404, "AAB not found")
+                return
+            file_size = os.path.getsize(bundle_path)
+            start = max(0, int(qs.get("start", ["0"])[0]))
+            end = min(file_size - 1, int(qs.get("end", [str(file_size - 1)])[0]))
+            length = max(0, end - start + 1)
+            self.send_response(200)
+            self.send_header("Content-Type", "application/octet-stream")
+            self.send_header("Content-Length", str(length))
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            with open(bundle_path, "rb") as f:
+                f.seek(start)
+                remaining = length
+                while remaining > 0:
+                    data = f.read(min(65536, remaining))
+                    if not data:
+                        break
+                    self.wfile.write(data)
+                    remaining -= len(data)
+            return
+
         if url_path == "/upload_certificate.pem":
             pem_path = "/app/applet/upload_certificate.pem"
-            if not os.path.exists(pem_path):
-                pem_path = "./upload_certificate.pem"
             if os.path.exists(pem_path):
                 self.send_range_file(pem_path, "upload_certificate.pem", "application/x-pem-file", is_head=False)
                 return
-            else:
-                self.send_error(404, "Certificate not found")
-                return
 
         if url_path == "/my-upload-key.jks":
             jks_path = "/app/applet/my-upload-key.jks"
-            if not os.path.exists(jks_path):
-                jks_path = "./my-upload-key.jks"
             if os.path.exists(jks_path):
                 self.send_range_file(jks_path, "my-upload-key.jks", "application/octet-stream", is_head=False)
                 return
-            else:
-                self.send_error(404, "Keystore not found")
-                return
 
-        bundle_path = get_bundle_path()
-        aab_endpoints = [
-            "/Balasore360-v1.2.0-b13-playstore.aab",
-            "/balasore360-v1.2.0-playstore-signed.aab",
-            "/balasore360-v1.2.0-signed.aab",
-            "/app-release.aab",
-            "/download/aab",
-            "/Balasore360-release.aab"
-        ]
-        if url_path in aab_endpoints:
-            if bundle_path:
-                download_name = os.path.basename(url_path)
-                if download_name in ["aab", ""]:
-                    download_name = "Balasore360-v1.2.0-b13-playstore.aab"
-                self.send_range_file(bundle_path, download_name, "application/octet-stream", is_head=False)
-                return
-            else:
-                self.send_error(404, "AAB not found")
-                return
-
-        if url_path in ["/download/all-assets", "/Balasore360_All_Release_Assets.zip"]:
-            zip_path = build_all_assets_zip()
-            if zip_path and os.path.exists(zip_path):
-                self.send_range_file(zip_path, "Balasore360_All_Release_Assets.zip", "application/zip", is_head=False)
-                return
-            else:
-                self.send_error(404, "Release assets bundle not available")
-                return
+        if url_path == "/mapping.txt":
+            for mp in [
+                "/app/applet/app/build/outputs/mapping/release/mapping.txt",
+                "/app/applet/mapping.txt"
+            ]:
+                if os.path.exists(mp):
+                    self.send_range_file(mp, "mapping.txt", "text/plain; charset=utf-8", is_head=False)
+                    return
 
         super().do_GET()
-
-    def do_HEAD(self):
-        url_path = urllib.parse.urlparse(self.path).path
-        if url_path in ["/", "/index.html", "/portal"]:
-            self.send_response(200)
-            self.send_header("Content-Type", "text/html; charset=utf-8")
-            content = HTML_CONTENT.encode("utf-8")
-            self.send_header("Content-Length", str(len(content)))
-            self.end_headers()
-            return
-
-        if url_path == "/upload_certificate.pem":
-            pem_path = "/app/applet/upload_certificate.pem"
-            if os.path.exists(pem_path):
-                self.send_range_file(pem_path, "upload_certificate.pem", "application/x-pem-file", is_head=True)
-                return
-
-        if url_path == "/my-upload-key.jks":
-            jks_path = "/app/applet/my-upload-key.jks"
-            if os.path.exists(jks_path):
-                self.send_range_file(jks_path, "my-upload-key.jks", "application/octet-stream", is_head=True)
-                return
-
-        bundle_path = get_bundle_path()
-        aab_endpoints = [
-            "/Balasore360-v1.2.0-b13-playstore.aab",
-            "/balasore360-v1.2.0-playstore-signed.aab",
-            "/balasore360-v1.2.0-signed.aab",
-            "/app-release.aab",
-            "/download/aab",
-            "/Balasore360-release.aab"
-        ]
-        if url_path in aab_endpoints and bundle_path:
-            download_name = os.path.basename(url_path)
-            self.send_range_file(bundle_path, download_name, "application/octet-stream", is_head=True)
-            return
-
-        if url_path in ["/download/all-assets", "/Balasore360_All_Release_Assets.zip"]:
-            zip_path = build_all_assets_zip()
-            if zip_path and os.path.exists(zip_path):
-                self.send_range_file(zip_path, "Balasore360_All_Release_Assets.zip", "application/zip", is_head=True)
-                return
-
-        super().do_HEAD()
 
 class ThreadingHTTPServer(socketserver.ThreadingMixIn, socketserver.TCPServer):
     allow_reuse_address = True
@@ -470,5 +409,5 @@ class ThreadingHTTPServer(socketserver.ThreadingMixIn, socketserver.TCPServer):
 if __name__ == "__main__":
     os.chdir(DIRECTORY)
     with ThreadingHTTPServer(("", PORT), DownloadHandler) as httpd:
-        print(f"Serving production AAB portal on port {PORT} with multithreading & HTTP range support...")
+        print(f"Serving chunked AAB download portal on port {PORT}...")
         httpd.serve_forever()

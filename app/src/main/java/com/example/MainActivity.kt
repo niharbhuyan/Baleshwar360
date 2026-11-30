@@ -298,6 +298,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        com.example.data.firebase.configureAppCheck(this, intent)
         enableEdgeToEdge()
 
         try {
@@ -357,6 +358,7 @@ class MainActivity : ComponentActivity() {
                         com.example.data.service.ChandipurSafeWalkService.startService(appCtx)
                         com.example.data.service.ChandipurLunarTideService.schedulePreHighTideAlerts(appCtx)
                         com.example.widget.ChandipurSafeWalkWidgetProvider.updateAllWidgets(appCtx)
+                        com.example.widget.BalasoreTideWeatherSummaryWidgetProvider.updateAllWidgets(appCtx)
                         com.example.widget.BalasoreSosWidgetProvider.updateAllWidgets(appCtx)
                         com.example.widget.BalasoreFloodGaugeWidgetProvider.updateAllWidgets(appCtx)
                         com.example.data.notification.DailyNewsDigestManager.createNotificationChannel(appCtx)
@@ -429,6 +431,14 @@ class MainActivity : ComponentActivity() {
         if (intent.action == "com.example.action.OPEN_CYCLONE_SHELTERS" || featureSheet == "CYCLONE_SHELTERS") {
             viewModel.selectTab(3)
             viewModel.openFeatureSheet(UniqueFeatureSheetType.COASTAL_CYCLONE_SHELTER_NETWORK)
+            return
+        }
+
+        if (intent.action == com.example.widget.BalasoreTideWeatherSummaryWidgetProvider.ACTION_OPEN_TIDE_WEATHER_HUB ||
+            featureSheet == "TIDE_WEATHER_GLANCE_WIDGET_HUB"
+        ) {
+            viewModel.selectTab(1)
+            viewModel.openFeatureSheet(UniqueFeatureSheetType.TIDE_WEATHER_GLANCE_WIDGET_HUB)
             return
         }
 
@@ -3187,6 +3197,125 @@ fun BalasoreApp(
                             articles = uiState.newsArticles,
                             dailyPulse = uiState.dailyPulse,
                             initialLanguage = uiState.language,
+                            onClose = { viewModel.closeFeatureSheet() }
+                        )
+                    }
+                }
+                UniqueFeatureSheetType.SUBARNAREKHA_BUDHABALANGA_EARLY_WARNING -> {
+                    ModalBottomSheet(
+                        onDismissRequest = { viewModel.closeFeatureSheet() },
+                        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+                    ) {
+                        com.example.ui.features.nextgen.SubarnarekhaBudhabalangaEarlyWarningSheet(
+                            language = uiState.language,
+                            onClose = { viewModel.closeFeatureSheet() }
+                        )
+                    }
+                }
+                UniqueFeatureSheetType.BALASORE_HAAT_GI_CRAFTS_CULINARY -> {
+                    ModalBottomSheet(
+                        onDismissRequest = { viewModel.closeFeatureSheet() },
+                        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+                    ) {
+                        com.example.ui.features.nextgen.BalasoreHaatGiCraftsCulinarySheet(
+                            language = uiState.language,
+                            onClose = { viewModel.closeFeatureSheet() }
+                        )
+                    }
+                }
+                UniqueFeatureSheetType.CITIZEN_WARD_SCORECARD_RESOLUTION_WALL -> {
+                    ModalBottomSheet(
+                        onDismissRequest = { viewModel.closeFeatureSheet() },
+                        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+                    ) {
+                        com.example.ui.features.nextgen.CitizenWardScorecardResolutionWallSheet(
+                            language = uiState.language,
+                            onClose = { viewModel.closeFeatureSheet() }
+                        )
+                    }
+                }
+                UniqueFeatureSheetType.HERITAGE_AUDIO_WALKING_PASSPORT -> {
+                    ModalBottomSheet(
+                        onDismissRequest = { viewModel.closeFeatureSheet() },
+                        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+                    ) {
+                        com.example.ui.features.nextgen.HeritageAudioWalkingPassportSheet(
+                            language = uiState.language,
+                            onClose = { viewModel.closeFeatureSheet() }
+                        )
+                    }
+                }
+                UniqueFeatureSheetType.AI_CIVIC_GRIEVANCE_DRAFTER -> {
+                    ModalBottomSheet(
+                        onDismissRequest = { viewModel.closeFeatureSheet() },
+                        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+                    ) {
+                        com.example.ui.features.nextgen.AiCivicGrievanceDrafterSheet(
+                            language = uiState.language,
+                            onSaveToCivicEye = { title, category, ward, description, urgency ->
+                                viewModel.submitCivicReport(
+                                    title = title,
+                                    category = category,
+                                    wardLocation = ward,
+                                    description = description,
+                                    urgency = urgency
+                                )
+                            },
+                            onClose = { viewModel.closeFeatureSheet() }
+                        )
+                    }
+                }
+                UniqueFeatureSheetType.TIDE_WEATHER_GLANCE_WIDGET_HUB -> {
+                    ModalBottomSheet(
+                        onDismissRequest = { viewModel.closeFeatureSheet() },
+                        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+                    ) {
+                        com.example.ui.features.nextgen.TideWeatherGlanceWidgetHubSheet(
+                            language = uiState.language,
+                            onClose = { viewModel.closeFeatureSheet() }
+                        )
+                    }
+                }
+                UniqueFeatureSheetType.AI_ODIA_SIGNBOARD_TRANSLATOR -> {
+                    ModalBottomSheet(
+                        onDismissRequest = { viewModel.closeFeatureSheet() },
+                        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+                    ) {
+                        com.example.ui.features.nextgen.AiOdiaSignboardTranslatorSheet(
+                            language = uiState.language,
+                            onClose = { viewModel.closeFeatureSheet() }
+                        )
+                    }
+                }
+                UniqueFeatureSheetType.BALASORE_CARPOOL_SHARE -> {
+                    ModalBottomSheet(
+                        onDismissRequest = { viewModel.closeFeatureSheet() },
+                        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+                    ) {
+                        com.example.ui.features.nextgen.BalasoreCarpoolShareSheet(
+                            language = uiState.language,
+                            onClose = { viewModel.closeFeatureSheet() }
+                        )
+                    }
+                }
+                UniqueFeatureSheetType.CLOUD_HERITAGE_PASSPORT_SYNC -> {
+                    ModalBottomSheet(
+                        onDismissRequest = { viewModel.closeFeatureSheet() },
+                        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+                    ) {
+                        com.example.ui.features.nextgen.CloudHeritagePassportSyncSheet(
+                            language = uiState.language,
+                            onClose = { viewModel.closeFeatureSheet() }
+                        )
+                    }
+                }
+                UniqueFeatureSheetType.OFFLINE_CYCLONE_SOS_BEACON -> {
+                    ModalBottomSheet(
+                        onDismissRequest = { viewModel.closeFeatureSheet() },
+                        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+                    ) {
+                        com.example.ui.features.nextgen.OfflineCycloneSosBeaconSheet(
+                            language = uiState.language,
                             onClose = { viewModel.closeFeatureSheet() }
                         )
                     }

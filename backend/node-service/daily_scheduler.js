@@ -7,6 +7,10 @@ const {
   parseOpenWeatherMapPayload,
   organizeDailyUpdatePayload,
 } = require('./data_parser');
+const {
+  DEFAULT_DAILY_CRON_EXPRESSION,
+  parseCronScheduleExpression,
+} = require('./mongodb_architecture');
 
 const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000;
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -46,22 +50,28 @@ function computeNextDailyRunIso(hourIst = 6, minuteIst = 0, nowDate = new Date()
   return {
     nextRunIso: new Date(targetEpochMs).toISOString(),
     delayMs: Math.max(1000, targetEpochMs - now.getTime()),
+    cronExpression: `${safeMinute} ${safeHour} * * *`,
     scheduleLabel: `Daily at ${String(safeHour).padStart(2, '0')}:${String(safeMinute).padStart(2, '0')} IST`,
   };
 }
 
 /**
- * SQLite-backed daily automatic update service that fetches local Balasore RSS feeds
- * and weather telemetry (OpenWeatherMap with keyless fallback), organizes them through
- * the Data Parsing Layer, and stores daily snapshots for instant frontend retrieval.
+ * Daily automatic update service (MongoDB-compatible document store with SQLite persistence)
+ * that fetches local Balasore RSS feeds and weather telemetry via cron schedule (`0 6 * * *` IST),
+ * organizes them through the Data Parsing Layer, and stores daily snapshots for frontend retrieval.
  */
 function createDailyUpdateService({
   dbPath = ':memory:',
   weatherFetcher,
   newsFetcher,
-  dailyHourIst = Number(process.env.DAILY_UPDATE_HOUR_IST ?? 6),
-  dailyMinuteIst = Number(process.env.DAILY_UPDATE_MINUTE_IST ?? 0),
+  cronExpression = process.env.DAILY_CRON_SCHEDULE || DEFAULT_DAILY_CRON_EXPRESSION,
+  dailyHourIst = process.env.DAILY_UPDATE_HOUR_IST !== undefined ? Number(process.env.DAILY_UPDATE_HOUR_IST) : null,
+  dailyMinuteIst = process.env.DAILY_UPDATE_MINUTE_IST !== undefined ? Number(process.env.DAILY_UPDATE_MINUTE_IST) : null,
 } = {}) {
+  const parsedCron = parseCronScheduleExpression(cronExpression, 6, 0);
+  const resolvedHourIst = Number.isFinite(dailyHourIst) ? dailyHourIst : parsedCron.hourIst;
+  const resolvedMinuteIst = Number.isFinite(dailyMinuteIst) ? dailyMinuteIst : parsedCron.minuteIst;
+  const resolvedCronExpression = `${Math.max(0, Math.min(59, Math.floor(resolvedMinuteIst)))} ${Math.max(0, Math.min(23, Math.floor(resolvedHourIst)))} * * *`;
   if (dbPath !== ':memory:') {
     fs.mkdirSync(path.dirname(dbPath), { recursive: true });
   }
@@ -128,7 +138,7 @@ function createDailyUpdateService({
 
     const safeNow = nowDate instanceof Date && !Number.isNaN(nowDate.getTime()) ? nowDate : new Date();
     const dateKey = getIstDateKey(safeNow);
-    const nextSchedule = computeNextDailyRunIso(dailyHourIst, dailyMinuteIst, safeNow);
+    const nextSchedule = computeNextDailyRunIso(resolvedHourIst, resolvedMinuteIst, safeNow);
     const errors = [];
 
     const [weatherResult, newsResult] = await Promise.all([
@@ -248,7 +258,7 @@ function createDailyUpdateService({
       clearTimeout(schedulerTimer);
       schedulerTimer = null;
     }
-    const next = computeNextDailyRunIso(dailyHourIst, dailyMinuteIst, new Date());
+    const next = computeNextDailyRunIso(resolvedHourIst, resolvedMinuteIst, new Date());
     nextRunIso = next.nextRunIso;
     schedulerTimer = setTimeout(() => {
       runDailySync({ trigger: 'SCHEDULED_DAILY' })
@@ -284,9 +294,12 @@ function createDailyUpdateService({
   }
 
   function getSchedulerStatus() {
-    const next = computeNextDailyRunIso(dailyHourIst, dailyMinuteIst, new Date());
+    const next = computeNextDailyRunIso(resolvedHourIst, resolvedMinuteIst, new Date());
     return {
       schedulerRunning,
+      cronExpression: resolvedCronExpression,
+      timezone: 'Asia/Kolkata',
+      collection: 'DailyNewsWeatherUpdates',
       scheduleLabel: next.scheduleLabel,
       nextScheduledAt: schedulerRunning ? (nextRunIso || next.nextRunIso) : next.nextRunIso,
       totalRuns,

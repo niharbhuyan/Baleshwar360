@@ -228,4 +228,7 @@
     <string name="bus_schedule_stops_collapse">Hide stop timings</string>
     <string name="bus_schedule_popular_corridors">Popular District Corridors</string>
     <string name="bus_schedule_upcoming_only">Upcoming Only</string>
+    <string name="widget_tide_weather_name">Chandipur Tide &amp; Baleshwar Weather</string>
+    <string name="widget_tide_weather_desc">Glanceable Chandipur live tide height, next safe walk countdown, Baleshwar temperature &amp; weather alert badge</string>
+    <string name="widget_tide_weather_refresh_cd">Refresh Chandipur Tide and Baleshwar Weather widget</string>
 </resources>

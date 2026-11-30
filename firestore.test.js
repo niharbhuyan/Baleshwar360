@@ -176,3 +176,203 @@ test("Cross-user isolation: another user cannot overwrite or delete Alice's Civi
     bobDb.collection("user_reports").doc("BLS-CIVIC-2026-5555").delete()
   );
 });
+
+const { FieldValue } = require(
+  require.resolve("firebase/compat/app", {
+    paths: [require.resolve("@firebase/rules-unit-testing")],
+  })
+).firestore;
+
+function buildValidCarpoolRide(userId, overrides = {}) {
+  return {
+    userId,
+    driverName: "Alice Mohanty",
+    origin: "Balasore Railway Station",
+    destination: "Balgopalpur Industrial Estate",
+    corridor: "BALGOPALPUR_INDUSTRIAL",
+    departureWindow: "Daily 08:30 AM",
+    seatsAvailable: 3,
+    fareContributionInr: 40,
+    vehicleType: "Hatchback",
+    contactHint: "Near Station Gate #2",
+    status: "OPEN",
+    createdAt: FieldValue.serverTimestamp(),
+    updatedAt: FieldValue.serverTimestamp(),
+    ...overrides,
+  };
+}
+
+function buildValidPassportStamp(userId, stampId = "stamp_chandipur", overrides = {}) {
+  return {
+    userId,
+    stampId,
+    siteTitle: "Chandipur Vanishing Sea & Horseshoe Crab Coast",
+    stampBadge: "Vanishing Sea Explorer",
+    notes: "Walked 3km during low tide at 7 AM.",
+    earnedAt: FieldValue.serverTimestamp(),
+    updatedAt: FieldValue.serverTimestamp(),
+    ...overrides,
+  };
+}
+
+function buildValidCloudJournalEntry(userId, overrides = {}) {
+  return {
+    userId,
+    title: "Sunrise at Chandipur",
+    locationName: "Chandipur Beach",
+    category: "Beach",
+    notes: "Witnessed receding sea and red ghost crabs along the coast.",
+    moodTag: "Serene",
+    rating: 5,
+    createdAt: FieldValue.serverTimestamp(),
+    updatedAt: FieldValue.serverTimestamp(),
+    ...overrides,
+  };
+}
+
+test("Carpool Rides: unauthenticated access denied; signed-in driver CRUD, aligned list query & cross-user isolation enforced", async () => {
+  const unauthDb = testEnv.unauthenticatedContext().firestore();
+  const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
+  const bobDb = testEnv.authenticatedContext(BOB_UID).firestore();
+
+  // Unauthenticated cannot list or create carpool rides
+  await assertFails(
+    unauthDb.collection("carpool_rides").where("status", "in", ["OPEN", "FULL"]).get()
+  );
+  await assertFails(
+    unauthDb.collection("carpool_rides").doc("ride_1").set(buildValidCarpoolRide(ALICE_UID))
+  );
+
+  // Spoofed userId rejected
+  await assertFails(
+    aliceDb.collection("carpool_rides").doc("ride_spoof").set(buildValidCarpoolRide(BOB_UID))
+  );
+
+  // Invalid corridor or seat count rejected
+  await assertFails(
+    aliceDb
+      .collection("carpool_rides")
+      .doc("ride_bad_corridor")
+      .set(buildValidCarpoolRide(ALICE_UID, { corridor: "UNKNOWN_ROUTE" }))
+  );
+  await assertFails(
+    aliceDb
+      .collection("carpool_rides")
+      .doc("ride_bad_seats")
+      .set(buildValidCarpoolRide(ALICE_UID, { seatsAvailable: 12 }))
+  );
+
+  // Alice creates valid carpool ride
+  await assertSucceeds(
+    aliceDb.collection("carpool_rides").doc("ride_alice_1").set(buildValidCarpoolRide(ALICE_UID))
+  );
+
+  // Bob (signed-in) can list OPEN/FULL rides using rule-aligned query
+  await assertSucceeds(
+    bobDb.collection("carpool_rides").where("status", "in", ["OPEN", "FULL"]).get()
+  );
+
+  // Bob cannot update or delete Alice's ride
+  await assertFails(
+    bobDb.collection("carpool_rides").doc("ride_alice_1").update({
+      seatsAvailable: 1,
+      updatedAt: FieldValue.serverTimestamp(),
+    })
+  );
+  await assertFails(bobDb.collection("carpool_rides").doc("ride_alice_1").delete());
+
+  // Alice can update seats/status while preserving createdAt & userId
+  await assertSucceeds(
+    aliceDb.collection("carpool_rides").doc("ride_alice_1").update({
+      seatsAvailable: 0,
+      status: "FULL",
+      updatedAt: FieldValue.serverTimestamp(),
+    })
+  );
+
+  // Alice can delete her own ride
+  await assertSucceeds(aliceDb.collection("carpool_rides").doc("ride_alice_1").delete());
+});
+
+test("Cloud Heritage Passport & Travel Journal: strict owner-only isolation under /users/{userId}", async () => {
+  const unauthDb = testEnv.unauthenticatedContext().firestore();
+  const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
+  const bobDb = testEnv.authenticatedContext(BOB_UID).firestore();
+
+  // Unauthenticated denied
+  await assertFails(
+    unauthDb.collection("users").doc(ALICE_UID).collection("heritage_passport").get()
+  );
+  await assertFails(
+    unauthDb.collection("users").doc(ALICE_UID).collection("travel_journal").get()
+  );
+
+  // Alice creates and reads her own passport stamp
+  await assertSucceeds(
+    aliceDb
+      .collection("users")
+      .doc(ALICE_UID)
+      .collection("heritage_passport")
+      .doc("stamp_chandipur")
+      .set(buildValidPassportStamp(ALICE_UID, "stamp_chandipur"))
+  );
+  await assertSucceeds(
+    aliceDb.collection("users").doc(ALICE_UID).collection("heritage_passport").get()
+  );
+
+  // Alice updates note preserving earnedAt
+  await assertSucceeds(
+    aliceDb
+      .collection("users")
+      .doc(ALICE_UID)
+      .collection("heritage_passport")
+      .doc("stamp_chandipur")
+      .update({
+        notes: "Updated sunrise memory at Chandipur!",
+        updatedAt: FieldValue.serverTimestamp(),
+      })
+  );
+
+  // Bob cannot read, write, or delete Alice's passport stamps
+  await assertFails(
+    bobDb.collection("users").doc(ALICE_UID).collection("heritage_passport").get()
+  );
+  await assertFails(
+    bobDb
+      .collection("users")
+      .doc(ALICE_UID)
+      .collection("heritage_passport")
+      .doc("stamp_remuna")
+      .set(buildValidPassportStamp(ALICE_UID, "stamp_remuna"))
+  );
+  await assertFails(
+    bobDb
+      .collection("users")
+      .doc(ALICE_UID)
+      .collection("heritage_passport")
+      .doc("stamp_chandipur")
+      .delete()
+  );
+
+  // Alice creates, reads, updates, and deletes her cloud travel journal entry
+  await assertSucceeds(
+    aliceDb
+      .collection("users")
+      .doc(ALICE_UID)
+      .collection("travel_journal")
+      .doc("entry_1")
+      .set(buildValidCloudJournalEntry(ALICE_UID))
+  );
+  await assertSucceeds(
+    aliceDb.collection("users").doc(ALICE_UID).collection("travel_journal").get()
+  );
+  await assertFails(
+    bobDb.collection("users").doc(ALICE_UID).collection("travel_journal").get()
+  );
+  await assertFails(
+    bobDb.collection("users").doc(ALICE_UID).collection("travel_journal").doc("entry_1").delete()
+  );
+  await assertSucceeds(
+    aliceDb.collection("users").doc(ALICE_UID).collection("travel_journal").doc("entry_1").delete()
+  );
+});

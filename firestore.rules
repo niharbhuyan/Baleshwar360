@@ -353,6 +353,57 @@ service cloud.firestore {
         data.updatedAtMs is int;
     }
 
+    function isValidCarpoolRide(data) {
+      return data.keys().hasAll([
+          'userId', 'driverName', 'origin', 'destination', 'corridor',
+          'departureWindow', 'seatsAvailable', 'fareContributionInr', 'status', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'userId', 'driverName', 'origin', 'destination', 'corridor',
+          'departureWindow', 'seatsAvailable', 'fareContributionInr',
+          'vehicleType', 'contactHint', 'status', 'createdAt', 'updatedAt'
+        ]) &&
+        data.userId is string && data.userId.size() > 0 && data.userId.size() <= 128 &&
+        data.driverName is string && data.driverName.size() > 0 && data.driverName.size() <= 100 &&
+        data.origin is string && data.origin.size() > 0 && data.origin.size() <= 120 &&
+        data.destination is string && data.destination.size() > 0 && data.destination.size() <= 120 &&
+        data.corridor in ['STATION_REMUNA', 'BALGOPALPUR_INDUSTRIAL', 'FM_UNIVERSITY', 'NH16_CUTTACK_BBSR', 'CHANDIPUR_COAST'] &&
+        data.departureWindow is string && data.departureWindow.size() > 0 && data.departureWindow.size() <= 80 &&
+        data.seatsAvailable is int && data.seatsAvailable >= 0 && data.seatsAvailable <= 6 &&
+        data.fareContributionInr is int && data.fareContributionInr >= 0 && data.fareContributionInr <= 2000 &&
+        (!('vehicleType' in data) || (data.vehicleType is string && data.vehicleType.size() <= 40)) &&
+        (!('contactHint' in data) || (data.contactHint is string && data.contactHint.size() <= 120)) &&
+        data.status in ['OPEN', 'FULL', 'CANCELLED'] &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidHeritagePassportStamp(data) {
+      return data.keys().hasAll(['userId', 'stampId', 'siteTitle', 'stampBadge', 'notes', 'earnedAt', 'updatedAt']) &&
+        data.keys().hasOnly(['userId', 'stampId', 'siteTitle', 'stampBadge', 'notes', 'earnedAt', 'updatedAt']) &&
+        data.userId is string && data.userId.size() > 0 && data.userId.size() <= 128 &&
+        data.stampId is string && data.stampId.size() > 0 && data.stampId.size() <= 128 &&
+        data.siteTitle is string && data.siteTitle.size() > 0 && data.siteTitle.size() <= 180 &&
+        data.stampBadge is string && data.stampBadge.size() > 0 && data.stampBadge.size() <= 100 &&
+        data.notes is string && data.notes.size() <= 500 &&
+        data.earnedAt is timestamp && data.earnedAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidCloudTravelJournalEntry(data) {
+      return data.keys().hasAll(['userId', 'title', 'locationName', 'category', 'notes', 'moodTag', 'rating', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['userId', 'title', 'locationName', 'category', 'notes', 'moodTag', 'rating', 'createdAt', 'updatedAt']) &&
+        data.userId is string && data.userId.size() > 0 && data.userId.size() <= 128 &&
+        data.title is string && data.title.size() > 0 && data.title.size() <= 160 &&
+        data.locationName is string && data.locationName.size() > 0 && data.locationName.size() <= 160 &&
+        data.category is string && data.category.size() > 0 && data.category.size() <= 60 &&
+        data.notes is string && data.notes.size() > 0 && data.notes.size() <= 2000 &&
+        data.moodTag is string && data.moodTag.size() <= 50 &&
+        data.rating is int && data.rating >= 1 && data.rating <= 5 &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
     // 1. User Profiles & Subcollections
     match /users/{userId} {
       allow get: if isOwner(userId) || isAdmin();
@@ -415,6 +466,38 @@ service cloud.firestore {
           isValidId(bookmarkId) &&
           isValidTourismBookmark(request.resource.data) &&
           request.resource.data.userId == userId;
+        allow delete: if isOwner(userId) || isAdmin();
+      }
+
+      // Cloud-Synced Heritage Audio Walking Passport Stamps subcollection
+      match /heritage_passport/{stampId} {
+        allow get, list: if isOwner(userId) || isAdmin();
+        allow create: if isOwner(userId) &&
+          isValidId(stampId) &&
+          isValidHeritagePassportStamp(request.resource.data) &&
+          request.resource.data.userId == userId &&
+          request.resource.data.stampId == stampId;
+        allow update: if isOwner(userId) &&
+          isValidId(stampId) &&
+          isValidHeritagePassportStamp(request.resource.data) &&
+          request.resource.data.userId == resource.data.userId &&
+          request.resource.data.stampId == resource.data.stampId &&
+          request.resource.data.earnedAt == resource.data.earnedAt;
+        allow delete: if isOwner(userId) || isAdmin();
+      }
+
+      // Cloud-Synced Personal Travel Journal subcollection
+      match /travel_journal/{entryId} {
+        allow get, list: if isOwner(userId) || isAdmin();
+        allow create: if isOwner(userId) &&
+          isValidId(entryId) &&
+          isValidCloudTravelJournalEntry(request.resource.data) &&
+          request.resource.data.userId == userId;
+        allow update: if isOwner(userId) &&
+          isValidId(entryId) &&
+          isValidCloudTravelJournalEntry(request.resource.data) &&
+          request.resource.data.userId == resource.data.userId &&
+          request.resource.data.createdAt == resource.data.createdAt;
         allow delete: if isOwner(userId) || isAdmin();
       }
     }
@@ -537,6 +620,26 @@ service cloud.firestore {
         isValidId(spotId) &&
         isValidTourismHotspot(request.resource.data);
       allow delete: if isAdmin();
+    }
+
+    // 14. Balasore Daily Carpool & NH-16 Commute Share (Google Sign-In gated, owner-controlled)
+    match /carpool_rides/{rideId} {
+      allow get, list: if isSignedIn() && (
+        resource.data.status in ['OPEN', 'FULL'] ||
+        resource.data.userId == request.auth.uid ||
+        isAdmin()
+      );
+      allow create: if isSignedIn() &&
+        isValidId(rideId) &&
+        request.resource.data.userId == request.auth.uid &&
+        isValidCarpoolRide(request.resource.data);
+      allow update: if isSignedIn() &&
+        (resource.data.userId == request.auth.uid || isAdmin()) &&
+        isValidId(rideId) &&
+        isValidCarpoolRide(request.resource.data) &&
+        request.resource.data.userId == resource.data.userId &&
+        request.resource.data.createdAt == resource.data.createdAt;
+      allow delete: if (isSignedIn() && resource.data.userId == request.auth.uid) || isAdmin();
     }
   }
 }

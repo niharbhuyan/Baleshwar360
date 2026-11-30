@@ -308,6 +308,59 @@
         "updatedAtMs": { "type": "integer", "description": "Last updated epoch timestamp in ms" }
       },
       "required": ["spotId", "regionCode", "nameEn", "nameOr", "shortDescription", "description", "category", "heroImageUrl", "latitude", "longitude", "address", "rating", "isFeatured", "updatedAtMs"]
+    },
+    "CarpoolRide": {
+      "title": "CarpoolRide",
+      "description": "Balasore daily carpool and NH-16 commute share listing",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Driver Firebase Auth UID" },
+        "driverName": { "type": "string", "description": "Driver public display name" },
+        "origin": { "type": "string", "description": "Pickup origin hub in Balasore" },
+        "destination": { "type": "string", "description": "Drop-off destination hub" },
+        "corridor": { "type": "string", "description": "Corridor tag (STATION_REMUNA, BALGOPALPUR_INDUSTRIAL, FM_UNIVERSITY, NH16_CUTTACK_BBSR, CHANDIPUR_COAST)" },
+        "departureWindow": { "type": "string", "description": "Departure time window (e.g., Today 08:30 AM)" },
+        "seatsAvailable": { "type": "integer", "description": "Available commuter seats (0-6)" },
+        "fareContributionInr": { "type": "integer", "description": "Shared fuel contribution in INR (0-2000)" },
+        "vehicleType": { "type": "string", "description": "Optional vehicle type (Hatchback, Sedan, SUV, Auto Share, 2-Wheeler)" },
+        "contactHint": { "type": "string", "description": "Optional non-PII pickup landmark or chat handle" },
+        "status": { "type": "string", "description": "Ride status: OPEN, FULL, CANCELLED" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server creation timestamp" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server update timestamp" }
+      },
+      "required": ["userId", "driverName", "origin", "destination", "corridor", "departureWindow", "seatsAvailable", "fareContributionInr", "status", "createdAt", "updatedAt"]
+    },
+    "HeritagePassportStamp": {
+      "title": "HeritagePassportStamp",
+      "description": "Cloud-synced Balasore heritage audio passport stamp earned by a signed-in user",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID" },
+        "stampId": { "type": "string", "description": "Heritage stop identifier (e.g., stamp_chandipur)" },
+        "siteTitle": { "type": "string", "description": "Heritage site title" },
+        "stampBadge": { "type": "string", "description": "Badge label earned" },
+        "notes": { "type": "string", "description": "Optional visitor memory or check-in note" },
+        "earnedAt": { "type": "string", "format": "date-time", "description": "Server timestamp when stamp was earned" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server update timestamp" }
+      },
+      "required": ["userId", "stampId", "siteTitle", "stampBadge", "notes", "earnedAt", "updatedAt"]
+    },
+    "CloudTravelJournalEntry": {
+      "title": "CloudTravelJournalEntry",
+      "description": "Cloud-synced Balasore personal travel journal entry",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID" },
+        "title": { "type": "string", "description": "Journal entry headline" },
+        "locationName": { "type": "string", "description": "Balasore place or landmark name" },
+        "category": { "type": "string", "description": "Spot category (Beach, Temple, Heritage, Wildlife, Food)" },
+        "notes": { "type": "string", "description": "Personal travel story or observation" },
+        "moodTag": { "type": "string", "description": "Mood or highlight tag" },
+        "rating": { "type": "integer", "description": "Personal visit rating 1-5" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server creation timestamp" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server update timestamp" }
+      },
+      "required": ["userId", "title", "locationName", "category", "notes", "moodTag", "rating", "createdAt", "updatedAt"]
     }
   },
   "firestore": {
@@ -334,6 +387,18 @@
     "/users/{userId}/bookmarks/{bookmarkId}": {
       "schema": "TourismBookmark",
       "description": "User cloud-synced tourism bookmarks"
+    },
+    "/users/{userId}/heritage_passport/{stampId}": {
+      "schema": "HeritagePassportStamp",
+      "description": "User cloud-synced Balasore heritage audio passport stamps"
+    },
+    "/users/{userId}/travel_journal/{entryId}": {
+      "schema": "CloudTravelJournalEntry",
+      "description": "User cloud-synced Balasore travel journal notes"
+    },
+    "/carpool_rides/{rideId}": {
+      "schema": "CarpoolRide",
+      "description": "Balasore daily carpool and NH-16 commute share listings"
     },
     "/tourism_reviews/{reviewId}": {
       "schema": "TourismReview",

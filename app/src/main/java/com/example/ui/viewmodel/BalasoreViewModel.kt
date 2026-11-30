@@ -693,7 +693,22 @@ enum class UniqueFeatureSheetType {
     // Smart Commute (BLS-BBS/HWH Trains & Local Buses) + Balaramgadi Harbor & Motiganj Mandi Price Board
     SMART_COMMUTE_MANDI_BOARD,
     // Odia & English Voice News Reader & Audio Briefings ("Listen to Balasore Today")
-    BALASORE_AUDIO_BRIEFING
+    BALASORE_AUDIO_BRIEFING,
+    // Subarnarekha & Budhabalanga Flood & Cyclone Early-Warning Tracker
+    SUBARNAREKHA_BUDHABALANGA_EARLY_WARNING,
+    // Balasore Local Haat, GI Crafts & Culinary Guide
+    BALASORE_HAAT_GI_CRAFTS_CULINARY,
+    // Citizen Ward Scorecard & Before/After Resolution Wall
+    CITIZEN_WARD_SCORECARD_RESOLUTION_WALL,
+    // Interactive Heritage Audio Walking Tours & Passport Stamps
+    HERITAGE_AUDIO_WALKING_PASSPORT,
+    // 6 New Smart AI, Widget, Carpool, Cloud Passport & Offline SOS Suites:
+    AI_CIVIC_GRIEVANCE_DRAFTER,
+    TIDE_WEATHER_GLANCE_WIDGET_HUB,
+    AI_ODIA_SIGNBOARD_TRANSLATOR,
+    BALASORE_CARPOOL_SHARE,
+    CLOUD_HERITAGE_PASSPORT_SYNC,
+    OFFLINE_CYCLONE_SOS_BEACON
 }
 
 data class GroundingState(

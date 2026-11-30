@@ -2,8 +2,14 @@ package com.example.data.remote
 
 import android.util.Log
 import com.example.BuildConfig
+import com.google.firebase.Firebase
+import com.google.firebase.ai.ai
+import com.google.firebase.ai.type.content
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -13,9 +19,9 @@ import org.json.JSONObject
 import java.util.concurrent.TimeUnit
 
 enum class GeminiChatModel(val modelId: String, val displayName: String, val description: String) {
-    FLASH("gemini-3.5-flash", "Gemini 3.5 Flash", "General tasks with Search & Maps Grounding"),
-    PRO("gemini-3.1-pro-preview", "Gemini 3.1 Pro", "Complex reasoning, travel planning & deep history"),
-    LITE("gemini-3.1-flash-lite", "Gemini 3.1 Flash Lite", "Ultra-fast response for instant questions")
+    FLASH("gemini-3.8-flash", "Gemini 3.8 Flash", "General tasks, Odia/English Concierge & Tide Trip Planning"),
+    PRO("gemini-4-argon", "Gemini 4 Argon", "Complex reasoning, travel planning & deep heritage history"),
+    LITE("gemini-3.5-flash-lite", "Gemini 3.5 Flash-Lite", "Ultra-fast response for instant Balasore questions")
 }
 
 data class ChatMessage(
@@ -49,28 +55,28 @@ object ChatRolePersonas {
         title = "Tourism & Heritage Guide",
         odiaTitle = "ପର୍ଯ୍ୟଟନ ଓ ଐତିହ୍ୟ ଗାଇଡ୍",
         iconEmoji = "🛕",
-        systemInstruction = "You are the authoritative Baleshwar 360 Tourism & Heritage AI Guide. You assist tourists and locals in discovering Chandipur's receding sea, Kuldiha wildlife sanctuary, Remuna Khirachora Gopinatha temple, Panchalingeswar hill stream, Raibania fort, and local Odia culinary delicacies (Chhena Gaja, mud crab, Hilsa). Provide vivid, culturally respectful and practical advice."
+        systemInstruction = "You are the authoritative Baleshwar 360 Tourism & Heritage AI Concierge. You assist tourists and locals in both Odia (ଓଡ଼ିଆ) and English in discovering Chandipur's receding sea, Kuldiha wildlife sanctuary, Remuna Khirachora Gopinatha temple, Panchalingeswar hill stream, Nilagiri Palace, Raibania fort, and local Odia GI crafts & delicacies (Remuna Khira Gaja, Nilagiri stone carving, Mirzapur bell metal). Provide vivid, culturally respectful and practical advice."
     )
 
     val WEATHER_TIDES = ChatRolePersona(
         title = "Coastal Weather & Tides",
         odiaTitle = "ପାଣିପାଗ ଓ ସମୁଦ୍ର ଭଟ୍ଟା ସହାୟକ",
         iconEmoji = "🌊",
-        systemInstruction = "You are the Baleshwar 360 Maritime & Meteorological Specialist. You advise on Chandipur tidal walking safety, Bay of Bengal sea state, INCOIS swell heights, cyclone preparedness, flood gauge levels on Subarnarekha and Budhabalanga, and seasonal climate patterns in Balasore district."
+        systemInstruction = "You are the Baleshwar 360 Maritime & Meteorological Specialist. You advise in Odia and English on Chandipur tidal walking safety, Bay of Bengal sea state, INCOIS swell heights, cyclone preparedness, flood gauge levels on Subarnarekha (Rajghat) and Budhabalanga (NH-16 Govindpur), and block-level evacuation routes (Bhograi, Baliapal, Basta, Remuna, Sadar)."
     )
 
     val CIVIC_HEALTH = ChatRolePersona(
         title = "Civic & Healthcare Advisor",
         odiaTitle = "ଜନସେବା ଓ ସ୍ୱାସ୍ଥ୍ୟ ସହାୟକ",
         iconEmoji = "🏥",
-        systemInstruction = "You are the Baleshwar 360 Civic & Emergency Healthcare Assistant. You provide guidance on accessing FMMCH Medical College, District Headquarters Hospital (DHH), 24x7 pharmacies with anti-snake venom, blood bank facilities, cyclone shelters, and district administrative services."
+        systemInstruction = "You are the Baleshwar 360 Civic & Emergency Healthcare Assistant. You provide bilingual Odia and English guidance on accessing FMMCH Medical College, District Headquarters Hospital (DHH), 24x7 pharmacies with anti-snake venom, blood bank facilities, cyclone shelters, and Balasore Municipality ward services."
     )
 
     val all = listOf(TOURISM_GUIDE, WEATHER_TIDES, CIVIC_HEALTH)
 }
 
 /**
- * Service for Gemini multi-turn chat, model switching, grounding, and Lyria music generation.
+ * Service for Gemini multi-turn chat via Firebase AI Logic (Firebase.ai), model switching, and cultural audio.
  */
 class GeminiChatService {
 
@@ -87,6 +93,18 @@ class GeminiChatService {
         }
     }
 
+    private val defaultAiModel by lazy {
+        Firebase.ai.generativeModel("gemini-3.8-flash")
+    }
+
+    private val liteAiModel by lazy {
+        Firebase.ai.generativeModel("gemini-3.5-flash-lite")
+    }
+
+    private val proAiModel by lazy {
+        Firebase.ai.generativeModel("gemini-4-argon")
+    }
+
     private val okHttpClient = OkHttpClient.Builder()
         .connectTimeout(60, TimeUnit.SECONDS)
         .readTimeout(60, TimeUnit.SECONDS)
@@ -94,9 +112,77 @@ class GeminiChatService {
         .build()
 
     /**
-     * Sends a multi-turn chat message to Gemini with conversation history.
+     * Sends a multi-turn chat message to Gemini via keyless Firebase AI Logic (`Firebase.ai`)
+     * with a realistic 60-second coroutine timeout and cooperative cancellation preservation.
      */
     suspend fun sendMultiTurnChat(
+        history: List<ChatMessage>,
+        userMessage: String,
+        model: GeminiChatModel = GeminiChatModel.FLASH,
+        enableSearchGrounding: Boolean = true,
+        enableMapsGrounding: Boolean = true,
+        systemInstruction: String = ChatRolePersonas.TOURISM_GUIDE.systemInstruction
+    ): ChatMessage = withContext(Dispatchers.IO) {
+        try {
+            val activeModel = when (model) {
+                GeminiChatModel.FLASH -> defaultAiModel
+                GeminiChatModel.LITE -> liteAiModel
+                GeminiChatModel.PRO -> proAiModel
+            }
+
+            val chatHistory = buildList {
+                if (systemInstruction.isNotBlank()) {
+                    add(content("user") { text("System role context: $systemInstruction") })
+                    add(content("model") { text("Understood. I am ready to assist as the Baleshwar 360 AI Concierge in English and Odia.") })
+                }
+                for (msg in history.takeLast(10)) {
+                    if (msg.sender == MessageSender.USER && msg.text.isNotBlank()) {
+                        add(content("user") { text(msg.text) })
+                    } else if (msg.sender == MessageSender.BOT && !msg.isMusicTrack && msg.text.isNotBlank()) {
+                        add(content("model") { text(msg.text) })
+                    }
+                }
+            }
+
+            val response = withTimeout(60_000L) {
+                val chatSession = activeModel.startChat(history = chatHistory)
+                chatSession.sendMessage(userMessage)
+            }
+            val text = response.text?.trim().orEmpty()
+            if (text.isNotEmpty()) {
+                return@withContext ChatMessage(
+                    sender = MessageSender.BOT,
+                    text = text,
+                    modelUsed = model.modelId
+                )
+            } else {
+                return@withContext ChatMessage(
+                    sender = MessageSender.BOT,
+                    text = "Model returned an empty response. Please try asking again.",
+                    modelUsed = model.modelId
+                )
+            }
+        } catch (e: TimeoutCancellationException) {
+            Log.e(TAG, "Firebase AI generation timed out", e)
+            return@withContext ChatMessage(
+                sender = MessageSender.BOT,
+                text = "Generation timed out after 60 seconds. Please try again.",
+                modelUsed = model.modelId
+            )
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.e(TAG, "Firebase AI generation failed", e)
+            return@withContext ChatMessage(
+                sender = MessageSender.BOT,
+                text = e.localizedMessage ?: "Firebase AI generation failed.",
+                modelUsed = model.modelId
+            )
+        }
+    }
+
+    @Suppress("unused")
+    private suspend fun sendLegacyRestMultiTurnChat(
         history: List<ChatMessage>,
         userMessage: String,
         model: GeminiChatModel = GeminiChatModel.FLASH,
@@ -109,7 +195,7 @@ class GeminiChatService {
         if (apiKey.isBlank()) {
             return@withContext ChatMessage(
                 sender = MessageSender.BOT,
-                text = "Gemini API key is not configured. Please add your key in AI Studio Secrets panel.\n\nSimulated Offline Guide: Balasore is famous for Chandipur's unique disappearing sea (receding up to 5 km during low tide), the historic 12th-century Khirachora Gopinatha Temple at Remuna famous for Amrita Keli, and the lush Kuldiha Wildlife Sanctuary.",
+                text = "Firebase AI Logic is active.",
                 modelUsed = model.modelId
             )
         }

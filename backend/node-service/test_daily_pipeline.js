@@ -262,6 +262,92 @@ test('Daily update service and HTTP API endpoints persist, serve, and refresh da
     assert.ok(Array.isArray(spotBody.location.images) && spotBody.location.images.length >= 2);
     assert.equal(spotBody.location.images[0].isPrimary, true);
     assert.ok(spotBody.location.imageUrl.includes('img_chandipur_beach.jpg'));
+
+    // Verify MongoDB Architecture & Cron Job specification endpoint
+    const archRes = await fetch(`${baseUrl}/api/architecture/mongodb`);
+    assert.equal(archRes.status, 200);
+    const archBody = await archRes.json();
+    assert.equal(archBody.cronJob.cronExpression, '0 6 * * *');
+    assert.equal(archBody.collections.TourismHotspots.collectionName, 'TourismHotspots');
+    assert.equal(archBody.collections.DailyNewsWeatherUpdates.collectionName, 'DailyNewsWeatherUpdates');
+    assert.equal(archBody.scheduler.cronExpression, '0 6 * * *');
+
+    // Verify MongoDB `TourismHotspots` collection endpoints (GeoJSON Point + images + Google Maps links)
+    const hotspotsRes = await fetch(`${baseUrl}/api/tourism/hotspots?category=BEACH`);
+    assert.equal(hotspotsRes.status, 200);
+    const hotspotsBody = await hotspotsRes.json();
+    assert.equal(hotspotsBody.collection, 'TourismHotspots');
+    assert.equal(hotspotsBody.geoIndex, '2dsphere');
+    assert.ok(Array.isArray(hotspotsBody.hotspots) && hotspotsBody.hotspots.length >= 2);
+    const chandipurHotspot = hotspotsBody.hotspots.find((h) => h.id === 'chandipur_beach');
+    assert.ok(chandipurHotspot);
+    assert.equal(chandipurHotspot.location.type, 'Point');
+    assert.deepEqual(chandipurHotspot.location.coordinates, [
+      chandipurHotspot.longitude,
+      chandipurHotspot.latitude,
+    ]);
+    assert.ok(chandipurHotspot.googleMaps.viewUrl.includes('google.com/maps'));
+    assert.ok(chandipurHotspot.googleMaps.directionsUrl.includes('destination='));
+
+    // Verify creating a new hotspot using GeoJSON location.coordinates [lng, lat]
+    const createHotspotRes = await fetch(`${baseUrl}/api/tourism/hotspots`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        id: 'bichitrapur_mangrove_wetland',
+        name: 'Bichitrapur Mangrove Sanctuary',
+        category: 'ECO_TOURISM',
+        shortDescription: 'Coastal mangrove wetland & Olive Ridley turtle habitat near Subarnarekha estuary.',
+        location: {
+          type: 'Point',
+          coordinates: [87.4285, 21.5842],
+        },
+        images: [{ imageUrl: 'https://images.example.org/bichitrapur.jpg', caption: 'Mangrove boardwalk' }],
+      }),
+    });
+    assert.equal(createHotspotRes.status, 201);
+    const createdHotspotBody = await createHotspotRes.json();
+    assert.equal(createdHotspotBody.hotspot.id, 'bichitrapur_mangrove_wetland');
+    assert.equal(createdHotspotBody.hotspot.latitude, 21.5842);
+    assert.equal(createdHotspotBody.hotspot.longitude, 87.4285);
+    assert.deepEqual(createdHotspotBody.hotspot.location.coordinates, [87.4285, 21.5842]);
+
+    // Verify all 5 Next-Gen District Suite API Endpoints
+    const conciergeRes = await fetch(`${baseUrl}/api/concierge/ask`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ query: 'ଚାନ୍ଦିପୁର ଜୁଆର ସମୟ କେତେ?', language: 'ODIA' }),
+    });
+    assert.equal(conciergeRes.status, 200);
+    const conciergeBody = await conciergeRes.json();
+    assert.equal(conciergeBody.intent, 'TIDE_DAY_TRIP');
+    assert.equal(conciergeBody.language, 'ODIA');
+    assert.ok(conciergeBody.answerOdia.includes('ଚାନ୍ଦିପୁର'));
+
+    const floodRes = await fetch(`${baseUrl}/api/flood-cyclone/balasore?block=BHOGRAI`);
+    assert.equal(floodRes.status, 200);
+    const floodBody = await floodRes.json();
+    assert.equal(floodBody.selectedBlock, 'BHOGRAI');
+    assert.ok(Array.isArray(floodBody.riverGauges) && floodBody.riverGauges.length === 3);
+    assert.ok(Array.isArray(floodBody.evacuationRoutes) && floodBody.evacuationRoutes.length === 1);
+
+    const haatRes = await fetch(`${baseUrl}/api/haat-crafts-culinary/balasore?category=GI_CRAFT`);
+    assert.equal(haatRes.status, 200);
+    const haatBody = await haatRes.json();
+    assert.equal(haatBody.selectedCategory, 'GI_CRAFT');
+    assert.ok(haatBody.count >= 3);
+
+    const wardRes = await fetch(`${baseUrl}/api/civic/ward-scorecard`);
+    assert.equal(wardRes.status, 200);
+    const wardBody = await wardRes.json();
+    assert.ok(Array.isArray(wardBody.wards) && wardBody.wards.length === 4);
+    assert.ok(Array.isArray(wardBody.beforeAfterWall) && wardBody.beforeAfterWall.length === 3);
+
+    const heritageRes = await fetch(`${baseUrl}/api/heritage/audio-passport`);
+    assert.equal(heritageRes.status, 200);
+    const heritageBody = await heritageRes.json();
+    assert.equal(heritageBody.totalStops, 5);
+    assert.ok(heritageBody.stops[0].storyOd.length > 10);
   } finally {
     await new Promise((resolve) => server.close(resolve));
     dailyService.close();

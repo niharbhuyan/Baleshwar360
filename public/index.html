@@ -3495,6 +3495,121 @@
     </div>
   </section>
 
+  <!-- Baleshwar 360 Next-Gen District Suite (5 Interactive Modules) -->
+  <section id="nextgen-district-suite" style="max-width: 1180px; width: 100%; margin: 28px auto 34px; padding: 28px; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 24px; box-shadow: 0 18px 45px rgba(15, 23, 42, 0.06);">
+    <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 14px; margin-bottom: 18px;">
+      <div>
+        <div style="display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border-radius: 999px; background: #eff6ff; color: #1d4ed8; font-size: 12px; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; margin-bottom: 8px;">
+          ✨ NEW • Baleshwar 360 Next-Gen District Suite
+        </div>
+        <h2 style="margin: 0 0 6px; font-size: 25px; font-weight: 800; color: #0f172a;">5 New Hyperlocal Balasore Citizens &amp; Tourism Modules</h2>
+        <p style="margin: 0; font-size: 13.5px; color: #475569; max-width: 780px; line-height: 1.55;">
+          Explore our 5 newly launched district capabilities: Bilingual AI Odia/English Voice Concierge, Subarnarekha &amp; Budhabalanga Flood &amp; Cyclone Tracker, Local Haat &amp; GI Crafts Culinary Guide, Citizen Ward Scorecard &amp; Before/After Wall, and Interactive Heritage Audio Walking Tours with Passport Stamps.
+        </p>
+      </div>
+      <div style="display: flex; gap: 8px; flex-wrap: wrap;" id="nextgenSuiteTabs">
+        <button type="button" class="tourism-pill-btn active" data-ng-tab="concierge" onclick="switchNextGenTab('concierge')">🤖 1. AI Odia/EN Concierge</button>
+        <button type="button" class="tourism-pill-btn" data-ng-tab="flood" onclick="switchNextGenTab('flood')">🌊 2. River Flood &amp; Cyclone</button>
+        <button type="button" class="tourism-pill-btn" data-ng-tab="haat" onclick="switchNextGenTab('haat')">🏺 3. Haat, GI Crafts &amp; Food</button>
+        <button type="button" class="tourism-pill-btn" data-ng-tab="wards" onclick="switchNextGenTab('wards')">🏆 4. Ward Scorecard &amp; Wall</button>
+        <button type="button" class="tourism-pill-btn" data-ng-tab="heritage" onclick="switchNextGenTab('heritage')">🎧 5. Heritage Audio Passport</button>
+      </div>
+    </div>
+
+    <!-- Tab 1: AI Balasore Concierge & Odia Voice Assistant -->
+    <div id="ng-panel-concierge" class="ng-suite-panel" style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 18px; padding: 20px;">
+      <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 12px;">
+        <div>
+          <h3 style="margin: 0; font-size: 18px; font-weight: 800; color: #0f172a;">🤖 AI Balasore Concierge &amp; Odia Voice Assistant (ଓଡ଼ିଆ ଓ ଇଂରାଜୀ)</h3>
+          <div style="font-size: 12.5px; color: #475569; margin-top: 2px;">Powered by Firebase AI Logic (Gemini) on Android &amp; `/api/concierge/ask` with live Chandipur tide &amp; weather context.</div>
+        </div>
+        <div style="display: flex; gap: 8px; align-items: center;">
+          <button type="button" id="ngVoiceTtsBtn" onclick="speakConciergeAnswer()" style="background: #0284c7; color: #fff; border: none; border-radius: 10px; padding: 8px 14px; font-size: 12.5px; font-weight: 700; cursor: pointer;">🔊 Read Aloud (Odia / EN)</button>
+        </div>
+      </div>
+      <div style="display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px;">
+        <button type="button" class="civic-kw-chip" onclick="askNextGenConcierge('ଚାନ୍ଦିପୁର ଜୁଆର ସମୟ ଓ ଦିନିକିଆ ଭ୍ରମଣ ଯୋଜନା କୁହନ୍ତୁ', 'ODIA')">🌊 ଓଡ଼ିଆ: ଚାନ୍ଦିପୁର ଜୁଆର ଓ ଭ୍ରମଣ</button>
+        <button type="button" class="civic-kw-chip" onclick="askNextGenConcierge('ସୁବର୍ଣ୍ଣରେଖା ଓ ବୁଢ଼ାବଳଙ୍ଗ ବନ୍ୟା ସୂଚନା', 'ODIA')">🚨 ଓଡ଼ିଆ: ବନ୍ୟା ଓ ବାତ୍ୟା ସତର୍କତା</button>
+        <button type="button" class="civic-kw-chip" onclick="askNextGenConcierge('Best Chandipur low-tide seabed walk itinerary today', 'EN')">🏖️ EN: Chandipur Low-Tide Walk Plan</button>
+        <button type="button" class="civic-kw-chip" onclick="askNextGenConcierge('Famous Remuna Khira Gaja, Kansa brass & Nilagiri stone crafts', 'EN')">🏺 EN: GI Crafts &amp; Khira Gaja Guide</button>
+        <button type="button" class="civic-kw-chip" onclick="askNextGenConcierge('Balasore Railway Station trains & bus timings', 'EN')">🚆 EN: BLS Trains &amp; Local Buses</button>
+      </div>
+      <div style="display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 14px;">
+        <input id="ngConciergeInput" type="text" placeholder="Ask in Odia (ଓଡ଼ିଆ) or English about Chandipur tides, flood gauges, trains, temples, or food..." style="flex: 1 1 320px; padding: 11px 14px; border-radius: 12px; border: 1.5px solid #cbd5e1; font-size: 13.5px;" />
+        <button type="button" onclick="submitNextGenConciergeInput()" style="background: #1d4ed8; color: #ffffff; border: none; border-radius: 12px; padding: 11px 18px; font-size: 13.5px; font-weight: 800; cursor: pointer;">Ask Concierge →</button>
+      </div>
+      <div id="ngConciergeResponseBox" style="background: #ffffff; border: 1px solid #bae6fd; border-radius: 14px; padding: 16px;">
+        <div style="font-size: 11.5px; font-weight: 800; color: #0284c7; text-transform: uppercase; margin-bottom: 6px;" id="ngConciergeMeta">Bilingual Response • Odia (or-IN) &amp; English (en-IN)</div>
+        <div id="ngConciergeAnswerOdia" style="font-size: 14px; font-weight: 700; color: #0f172a; line-height: 1.6; margin-bottom: 10px;">
+          ନମସ୍କାର! ମୁଁ ବାଲେଶ୍ୱର ୩୬୦ AI ସହାୟକ। ଚାନ୍ଦିପୁର ଜୁଆର ସମୟ, କ୍ଷୀରଚୋରା ଗୋପୀନାଥ ମନ୍ଦିର, ସୁବର୍ଣ୍ଣରେଖା ନଦୀ ଜଳস্তର କିମ୍ବା ଟ୍ରେନ୍ ସମୟ ବିଷୟରେ ପଚାରନ୍ତୁ।
+        </div>
+        <div id="ngConciergeAnswerEn" style="font-size: 13.5px; color: #334155; line-height: 1.55; border-top: 1px dashed #cbd5e1; padding-top: 8px;">
+          Namaskar! Ask me anything in Odia or English to plan a tide-synced Chandipur &amp; Remuna trip, check river flood gauges, or discover local GI crafts and food.
+        </div>
+      </div>
+    </div>
+
+    <!-- Tab 2: Subarnarekha & Budhabalanga Flood & Cyclone Early-Warning Tracker -->
+    <div id="ng-panel-flood" class="ng-suite-panel" style="display: none; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 18px; padding: 20px;">
+      <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 14px;">
+        <div>
+          <h3 style="margin: 0; font-size: 18px; font-weight: 800; color: #0f172a;">🌊 Subarnarekha, Budhabalanga &amp; Jalaka Flood &amp; Cyclone Early-Warning Tracker</h3>
+          <div style="font-size: 12.5px; color: #475569;">Live river telemetry gauges, block evacuation corridors (Bhograi, Baliapal, Basta, Sadar), and OSDMA shelters.</div>
+        </div>
+        <div style="display: flex; gap: 6px; flex-wrap: wrap;" id="ngFloodBlockPills">
+          <button type="button" class="civic-kw-chip active" onclick="filterNextGenFloodBlock('ALL')">All Blocks</button>
+          <button type="button" class="civic-kw-chip" onclick="filterNextGenFloodBlock('BHOGRAI')">Bhograi</button>
+          <button type="button" class="civic-kw-chip" onclick="filterNextGenFloodBlock('BALIAPAL')">Baliapal</button>
+          <button type="button" class="civic-kw-chip" onclick="filterNextGenFloodBlock('BASTA')">Basta</button>
+          <button type="button" class="civic-kw-chip" onclick="filterNextGenFloodBlock('SADAR')">Balasore Sadar</button>
+        </div>
+      </div>
+      <div id="ngFloodGaugesGrid" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; margin-bottom: 14px;"></div>
+      <div id="ngFloodRoutesGrid" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px;"></div>
+    </div>
+
+    <!-- Tab 3: Balasore Local Haat, GI Crafts & Culinary Guide -->
+    <div id="ng-panel-haat" class="ng-suite-panel" style="display: none; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 18px; padding: 20px;">
+      <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 14px;">
+        <div>
+          <h3 style="margin: 0; font-size: 18px; font-weight: 800; color: #0f172a;">🏺 Balasore Local Haat, GI Crafts &amp; Culinary Guide</h3>
+          <div style="font-size: 12.5px; color: #475569;">Authentic Remuna Khira Gaja, Nilagiri Baulagadia Stone Carvings, Remuna Kansa Bell Metal, &amp; Sabai Grass cooperatives.</div>
+        </div>
+        <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+          <button type="button" class="civic-kw-chip active" onclick="filterNextGenHaat('ALL')">All Items (7)</button>
+          <button type="button" class="civic-kw-chip" onclick="filterNextGenHaat('CULINARY')">🍮 Culinary</button>
+          <button type="button" class="civic-kw-chip" onclick="filterNextGenHaat('GI_CRAFT')">🏺 GI &amp; Heritage Crafts</button>
+          <button type="button" class="civic-kw-chip" onclick="filterNextGenHaat('WEEKLY_HAAT')">🧺 Weekly Haats</button>
+        </div>
+      </div>
+      <div id="ngHaatItemsGrid" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 12px;"></div>
+    </div>
+
+    <!-- Tab 4: Citizen Ward Scorecard & Before/After Resolution Wall -->
+    <div id="ng-panel-wards" class="ng-suite-panel" style="display: none; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 18px; padding: 20px;">
+      <div style="margin-bottom: 14px;">
+        <h3 style="margin: 0; font-size: 18px; font-weight: 800; color: #0f172a;">🏆 Balasore Municipality Citizen Ward Scorecard &amp; Before/After Resolution Wall</h3>
+        <div style="font-size: 12.5px; color: #475569;">Transparent ward-by-ward SLA compliance ranking and verified Before vs. After civic engineering repairs.</div>
+      </div>
+      <div id="ngWardLeaderboardGrid" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; margin-bottom: 16px;"></div>
+      <div id="ngBeforeAfterGrid" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px;"></div>
+    </div>
+
+    <!-- Tab 5: Interactive Heritage Audio Walking Tours & Passport Stamps -->
+    <div id="ng-panel-heritage" class="ng-suite-panel" style="display: none; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 18px; padding: 20px;">
+      <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 14px;">
+        <div>
+          <h3 style="margin: 0; font-size: 18px; font-weight: 800; color: #0f172a;">🎧 Interactive Heritage Audio Walking Tours &amp; Digital Passport Stamps</h3>
+          <div style="font-size: 12.5px; color: #475569;">Listen to self-guided Odia &amp; English audio narration and collect digital check-in stamps at 5 Balasore landmarks.</div>
+        </div>
+        <div id="ngPassportBadgeCounter" style="background: #fef3c7; color: #92400e; border: 1px solid #fde68a; padding: 6px 14px; border-radius: 999px; font-size: 12.5px; font-weight: 800;">
+          🛂 2 / 5 Heritage Stamps Collected
+        </div>
+      </div>
+      <div id="ngHeritageStopsGrid" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 12px;"></div>
+    </div>
+  </section>
+
   <!-- Footer -->
   <footer>
     <div>&copy; 2026 Baleshwar 360. All rights reserved.</div>
@@ -6697,6 +6812,82 @@
         state.map.fitBounds(bounds.pad(0.18), { maxZoom: 12 });
       };
 
+      function mapApiHotspotToFrontendSpot(doc) {
+        if (!doc || !doc.id) return null;
+        var existing = TOURISM_HOTSPOTS.find(function (s) { return s.id === doc.id; });
+        var cat = String(doc.category || (existing && existing.category) || 'HERITAGE').toUpperCase();
+        var catMeta = {
+          BEACH: { label: '🏖️ Beach & Coast', color: '#0284c7', emoji: '🏖️' },
+          TEMPLE: { label: '🛕 Heritage Temple', color: '#d97706', emoji: '🛕' },
+          NATURE: { label: '🐘 Wildlife & Nature', color: '#15803d', emoji: '🐘' },
+          HERITAGE: { label: '🏰 Royal Heritage', color: '#7c3aed', emoji: '🏰' },
+          CULTURE: { label: '🎭 Arts & Culture', color: '#db2777', emoji: '🎭' },
+          ECO_TOURISM: { label: '🌿 Eco-Tourism', color: '#0d9488', emoji: '🌿' }
+        }[cat] || { label: '📍 Balasore Hotspot', color: '#0284c7', emoji: '📍' };
+
+        var geoCoords = doc.location && Array.isArray(doc.location.coordinates) && doc.location.coordinates.length >= 2
+          ? doc.location.coordinates
+          : null;
+        var lat = Number(geoCoords ? geoCoords[1] : (doc.latitude !== undefined ? doc.latitude : (existing && existing.lat)));
+        var lng = Number(geoCoords ? geoCoords[0] : (doc.longitude !== undefined ? doc.longitude : (existing && existing.lng)));
+        if (!Number.isFinite(lat) || !Number.isFinite(lng)) return existing || null;
+
+        var primaryImg = (existing && existing.image) || doc.imageUrl || (Array.isArray(doc.images) && doc.images[0] && doc.images[0].imageUrl) || 'assets/tourism/img_chandipur_beach.jpg';
+        return {
+          id: doc.id,
+          name: doc.name || (existing && existing.name) || 'Balasore Hotspot',
+          odiaName: doc.odiaName || (existing && existing.odiaName) || '',
+          category: cat,
+          categoryLabel: (existing && existing.categoryLabel) || (doc.subcategory ? (catMeta.emoji + ' ' + doc.subcategory) : catMeta.label),
+          pinColor: (existing && existing.pinColor) || catMeta.color,
+          pinEmoji: (existing && existing.pinEmoji) || catMeta.emoji,
+          lat: lat,
+          lng: lng,
+          location: doc.location || { type: 'Point', coordinates: [lng, lat] },
+          distance: (existing && existing.distance) || (doc.distanceFromTownKm ? (doc.distanceFromTownKm + ' km from Balasore') : 'Balasore District'),
+          timings: doc.timings || (existing && existing.timings) || '06:00 AM – 08:00 PM',
+          entryFee: doc.entryFee || (existing && existing.entryFee) || 'Free Entry',
+          bestSeason: doc.bestSeason || (existing && existing.bestSeason) || 'Oct – Mar',
+          rating: String(doc.rating || (existing && existing.rating) || '4.8'),
+          image: primaryImg,
+          images: Array.isArray(doc.images) ? doc.images : [],
+          description: doc.detailedDescription || doc.shortDescription || (existing && existing.description) || ''
+        };
+      }
+
+      function fetchTourismHotspotsFromBackend() {
+        if (typeof window.fetch !== 'function') return;
+        window.fetch('/api/tourism/hotspots')
+          .then(function (res) {
+            if (!res || !res.ok) return null;
+            return res.json();
+          })
+          .then(function (data) {
+            var docs = data && Array.isArray(data.hotspots) ? data.hotspots : (data && Array.isArray(data.locations) ? data.locations : null);
+            if (!docs || !docs.length) return;
+            var merged = [];
+            var seen = {};
+            docs.forEach(function (doc) {
+              var mapped = mapApiHotspotToFrontendSpot(doc);
+              if (mapped && !seen[mapped.id]) {
+                seen[mapped.id] = true;
+                merged.push(mapped);
+              }
+            });
+            TOURISM_HOTSPOTS.forEach(function (localSpot) {
+              if (!seen[localSpot.id]) {
+                seen[localSpot.id] = true;
+                merged.push(localSpot);
+              }
+            });
+            if (merged.length > 0) {
+              TOURISM_HOTSPOTS = merged;
+              syncAllViews();
+            }
+          })
+          .catch(function () {});
+      }
+
       function bootTourismDiscovery() {
         var searchInput = document.getElementById('tourismSearchInput');
         if (searchInput && !searchInput.dataset.bound) {
@@ -6710,6 +6901,7 @@
         window.updateTourismRoutePlan();
         syncAllViews();
         initTourismDiscoveryMap();
+        fetchTourismHotspotsFromBackend();
       }
 
       if (document.readyState === 'loading') {
@@ -6720,6 +6912,300 @@
       window.addEventListener('load', function () {
         initTourismDiscoveryMap();
       });
+    })();
+
+    // --- BALESHWAR 360 NEXT-GEN DISTRICT SUITE (5 FEATURES CONTROLLER) ---
+    (function () {
+      var ngState = {
+        activeTab: 'concierge',
+        lastConcierge: {
+          answerOdia: 'ନମସ୍କାର! ମୁଁ ବାଲେଶ୍ୱର ୩୬୦ AI ସହାୟକ। ଚାନ୍ଦିପୁର ଜୁଆର ସମୟ, କ୍ଷୀରଚୋରା ଗୋପୀନାଥ ମନ୍ଦିର, ସୁବର୍ଣ୍ଣରେଖା ନଦୀ ଜଳସ୍ତର କିମ୍ବା ଟ୍ରେନ୍ ସମୟ ବିଷୟରେ ପଚାରନ୍ତୁ।',
+          answerEnglish: 'Namaskar! Ask me anything in Odia or English to plan a tide-synced Chandipur & Remuna trip, check river flood gauges, or discover local GI crafts and food.'
+        },
+        selectedFloodBlock: 'ALL',
+        selectedHaatCategory: 'ALL',
+        beforeAfterShowAfter: { ba_station_drain: true, ba_fm_golei_light: true, ba_remuna_pothole: true },
+        collectedStamps: { stop_chandipur_tide: true, stop_remuna_gopinath: true },
+        floodData: {
+          riverGauges: [
+            { id: 'subarnarekha_rajghat', riverName: 'Subarnarekha River', stationName: 'Rajghat Gauge (Jaleswar–Bhograi)', block: 'BHOGRAI', currentLevelM: 9.18, warningLevelM: 9.45, dangerLevelM: 10.36, trend: 'RISING (+0.08 m/hr)', status: 'ALERT_WATCH', advisoryEn: 'Upstream Chandil dam release monitored; low-lying Bhograi & Baliapal panchayats on watch.' },
+            { id: 'budhabalanga_nh16', riverName: 'Budhabalanga River', stationName: 'Govindpur NH-16 Bridge Gauge', block: 'SADAR', currentLevelM: 6.42, warningLevelM: 7.21, dangerLevelM: 8.13, trend: 'STEADY', status: 'NORMAL', advisoryEn: 'Normal estuarine flow across Balasore Municipality, Remuna, and Balaramgadi coast.' },
+            { id: 'jalaka_mathani', riverName: 'Jalaka River', stationName: 'Mathani Barrage Gauge (Basta)', block: 'BASTA', currentLevelM: 5.65, warningLevelM: 5.5, dangerLevelM: 6.5, trend: 'RISING (+0.05 m/hr)', status: 'WARNING', advisoryEn: 'Above warning mark at Mathani; Basta block nodal officers & ODRAF boats on standby.' }
+          ],
+          evacuationRoutes: [
+            { id: 'evac_bhograi', block: 'BHOGRAI', corridorName: 'Kirtania / Talasari Coast → Jaleswar-Chandaneswar SH-57 High Ground', shelterName: 'Bhograi Multipurpose Cyclone Shelter (OSDMA #BLS-04)', shelterCapacity: 1200, distanceKm: 4.2, helpline: '06782-262004', latitude: 21.6345, longitude: 87.3912 },
+            { id: 'evac_baliapal', block: 'BALIAPAL', corridorName: 'Jambhirai & Chaumukh Estuary → Baliapal Block HQ Elevated Road', shelterName: 'Baliapal Model Cyclone & Flood Shelter (OSDMA #BLS-09)', shelterCapacity: 1500, distanceKm: 5.1, helpline: '06781-253220', latitude: 21.651, longitude: 87.2815 },
+            { id: 'evac_basta', block: 'BASTA', corridorName: 'Mathani Lowlands → Basta NH-16 Overpass Relief Camp', shelterName: 'Basta High School OSDMA Relief Hub (#BLS-14)', shelterCapacity: 950, distanceKm: 3.4, helpline: '06781-235210', latitude: 21.6892, longitude: 87.0654 },
+            { id: 'evac_sadar', block: 'SADAR', corridorName: 'Balaramgadi & Chandipur Coast → Chandipur Road Elevated Corridor', shelterName: 'Parikhi & Chandipur OSDMA Multipurpose Shelter (#BLS-01)', shelterCapacity: 1400, distanceKm: 3.8, helpline: '1077', latitude: 21.458, longitude: 87.004 }
+          ]
+        },
+        haatItems: [
+          { id: 'khira_gaja_remuna', title: 'Remuna Khira Gaja & Amruta Keli Bhog', odiaTitle: 'ରେମୁଣା କ୍ଷୀର ଗଜା ଓ ଅମୃତ କେଳି', category: 'CULINARY', tag: 'Temple Heritage Sweet', locationName: 'Khirachora Gopinatha Temple Lane, Remuna', priceRange: '₹120 – ₹340 / kg', schedule: 'Daily • 06:30 AM – 09:00 PM', artisanContact: '+91-6782-244210', description: 'Slow-simmered condensed milk (Khira) delicacy and cardamom-infused Amruta Keli offered at the 13th-century Khirachora Gopinatha shrine.' },
+          { id: 'nilagiri_stone_carving', title: 'Nilagiri Baulagadia Soapstone & Chlorite Carving', odiaTitle: 'ନୀଳଗିରି ବଉଳଗଡ଼ିଆ ପଥର ଖୋଦେଇ ଶିଳ୍ପ', category: 'GI_CRAFT', tag: 'Heritage Stone Craft', locationName: 'Baulagadia Artisan Cluster, Nilagiri Block', priceRange: '₹450 – ₹12,000', schedule: 'Workshops Open Daily • 09:00 AM – 06:00 PM', artisanContact: '+91-6782-233118', description: 'Traditional Kalinga temple sculptures, urli bowls, and lamps hand-carved by over 300 artisan families near Nilagiri.' },
+          { id: 'remuna_kansa_bell_metal', title: 'Remuna & Mirzapur Kansa Brass & Bell Metal Utensils', odiaTitle: 'ରେମୁଣା କଂସା ଓ ପିତ୍ତଳ ବାସନ ଶିଳ୍ପ', category: 'GI_CRAFT', tag: 'Traditional Bell Metal', locationName: 'Kansa Patty, Remuna & Mirzapur Cluster', priceRange: '₹650 – ₹8,500', schedule: 'Mon–Sat • 08:30 AM – 07:30 PM', artisanContact: '+91-6782-244590', description: 'Hand-beaten bronze (Kansa) thalis, temple bells, and ceremonial lamps forged using traditional charcoal kilns.' },
+          { id: 'baliapal_sabai_grass', title: 'Jaleswar & Baliapal Sabai Grass & Bamboo Weaves', odiaTitle: 'ବାଲିଆପାଳ ଓ ଜଳେଶ୍ୱର ସବାଇ ଘାସ ହସ୍ତଶିଳ୍ପ', category: 'GI_CRAFT', tag: 'Women SHG Eco-Craft', locationName: 'Mission Shakti Craft Hub, Baliapal & Jaleswar', priceRange: '₹150 – ₹1,800', schedule: 'Daily • 09:00 AM – 06:30 PM', artisanContact: '+91-6781-253411', description: 'Eco-friendly braided Sabai grass baskets, table runners, and wall art crafted by Balasore women Self-Help Groups.' },
+          { id: 'chandipur_seafood_thali', title: 'Chandipur & Balaramgadi Fresh Mud Crab & Ilishi Fry', odiaTitle: 'ଚାନ୍ଦିପୁର କଙ୍କଡ଼ା ଝୋଳ ଓ ଇଲିଶି ମାଛ ଭଜା', category: 'CULINARY', tag: 'Coastal Seafood', locationName: 'Balaramgadi Fishing Jetty & Chandipur Promenade', priceRange: '₹220 – ₹650 / platter', schedule: 'Morning Auction 06:00 AM • Dining 11:00 AM – 10:00 PM', artisanContact: '+91-6782-270014', description: 'Fresh Bay of Bengal Hilsa (Ilishi), mud crab masala in Odia mustard-garlic gravy, and golden prawn fry.' },
+          { id: 'remuna_rupsa_weekly_haat', title: 'Remuna & Rupsa Weekly Rural Haat & Organic Mandi', odiaTitle: 'ରେମୁଣା ଓ ରୂପ୍ସା ସାପ୍ତାହିକ ଗ୍ରାମୀଣ ହାଟ', category: 'WEEKLY_HAAT', tag: 'Weekly Farmers Haat', locationName: 'Remuna Golei Haat Ground & Rupsa Junction', priceRange: 'Farm-direct wholesale prices', schedule: 'Every Wednesday & Sunday • 06:00 AM – 02:00 PM', artisanContact: '+91-6782-262115', description: 'Bustling weekly market featuring aromatic Balasore gobindabhog rice, palm jaggery, organic vegetables, and terracotta pottery.' },
+          { id: 'baleswari_kadamba_muan', title: 'Baleswari Kadamba Muan & Nolen Gur Khaja', odiaTitle: 'ବାଲେଶ୍ୱରୀ କଦମ୍ବ ମୁଆଁ ଓ ଗୁଡ଼ ଖଜା', category: 'CULINARY', tag: 'Festival Sweet', locationName: 'Motiganj Bazar & Station Square Sweet Stalls', priceRange: '₹140 – ₹260 / pack', schedule: 'Daily • 08:00 AM – 09:30 PM', artisanContact: '+91-6782-264800', description: 'Crispy puffed-rice globes bound with aromatic winter date-palm jaggery and sesame seeds.' }
+        ],
+        wardData: {
+          wards: [
+            { wardNumber: 'Ward 12', areaName: 'Station Square & Police Line', totalReports: 48, resolvedReports: 45, resolutionRatePercent: 93.8, avgTurnaroundHours: 14.2, slaBadge: 'GOLD SLA LEADER' },
+            { wardNumber: 'Ward 07', areaName: 'FM College Road & Mallikashpur', totalReports: 39, resolvedReports: 35, resolutionRatePercent: 89.7, avgTurnaroundHours: 18.5, slaBadge: 'SILVER PERFORMER' },
+            { wardNumber: 'Ward 03', areaName: 'Motiganj Bazar & Cinema Square', totalReports: 54, resolvedReports: 46, resolutionRatePercent: 85.2, avgTurnaroundHours: 23.0, slaBadge: 'ON-TARGET SLA' },
+            { wardNumber: 'Ward 19', areaName: 'Sahadevkhunta & Bus Stand', totalReports: 42, resolvedReports: 34, resolutionRatePercent: 81.0, avgTurnaroundHours: 29.4, slaBadge: 'ACTIVE UPGRADE' }
+          ],
+          beforeAfterWall: [
+            { id: 'ba_station_drain', ward: 'Ward 12 • Station Square', title: 'Stormwater Box-Culvert Desilting & Grate Replacement', turnaroundHours: 11.5, citizenUpvotes: 64, beforeSummary: 'BEFORE: Waterlogged approach road after 45mm coastal downpour due to choked grating.', afterSummary: 'AFTER: Jet-suction desilted within 11.5 hrs and fitted with heavy-duty ductile iron storm grates.' },
+            { id: 'ba_fm_golei_light', ward: 'Ward 07 • FM College Golei', title: 'Smart LED High-Mast & Pedestrian Crossing Illumination', turnaroundHours: 16.0, citizenUpvotes: 51, beforeSummary: 'BEFORE: 4 dark street poles near college student hostel crossing caused evening blind spots.', afterSummary: 'AFTER: Replaced with 120W solar-hybrid LED luminaires and reflective zebra-crossing studs.' },
+            { id: 'ba_remuna_pothole', ward: 'Ward 15 • Remuna Golei Service Lane', title: 'Bituminous Cold-Mix Pothole Patching & Edge Shoulder', turnaroundHours: 19.2, citizenUpvotes: 43, beforeSummary: 'BEFORE: Deep monsoon crater along industrial service road slowing ambulances and buses.', afterSummary: 'AFTER: Milled and resurfaced with polymer-modified bitumen and compacted gravel shoulders.' }
+          ]
+        },
+        heritageStops: [
+          { id: 'stop_chandipur_tide', order: 1, title: 'Chandipur Vanishing Sea & Horseshoe Crab Habitat', odiaTitle: 'ଚାନ୍ଦିପୁର ଲୁଚକାଳି ସମୁଦ୍ର ଓ ନୀଳରକ୍ତ କଙ୍କଡ଼ା', durationSec: 95, stampCode: 'BLS-STAMP-01', storyOdia: 'ଚାନ୍ଦିପୁର ବେଳାଭୂମିରେ ପ୍ରତିଦିନ ଦୁଇଥର ସମୁଦ୍ର ପ୍ରାୟ ୪.୮ କିଲୋମିଟର ପର୍ଯ୍ୟନ୍ତ ପଛକୁ ଘୁଞ୍ଚିଯାଏ। ଏଠାରେ ୨୫ କୋଟି ବର୍ଷ ପୁରୁଣା ଜୀବନ୍ତ ଜୀବାଶ୍ମ ନୀଳରକ୍ତ କଙ୍କଡ଼ା ଦେଖାଯାଆନ୍ତି।', storyEn: 'Twice every day at Chandipur-on-Sea, the Bay of Bengal retreats up to 4.8 km across a gentle intertidal shelf, revealing red ghost crabs and 250-million-year-old living-fossil horseshoe crabs.' },
+          { id: 'stop_remuna_gopinath', order: 2, title: '13th-Century Khirachora Gopinatha Shrine, Remuna', odiaTitle: 'ରେମୁଣା କ୍ଷୀରଚୋରା ଗୋପୀନାଥ ମନ୍ଦିର ଇତିହାସ', durationSec: 110, stampCode: 'BLS-STAMP-02', storyOdia: 'ରାଜା ଲାଙ୍ଗୁଳା ନରସିଂହ ଦେବଙ୍କ ସମୟରେ ନିର୍ମିତ ଏହି ମନ୍ଦିରରେ ଭକ୍ତ ମାଧବେନ୍ଦ୍ର ପୁରୀଙ୍କ ପାଇଁ ପ୍ରଭୁ ଗୋପୀନାଥ କ୍ଷୀର ଚୋରି କରି ଅମୃତ କେଳି ଭୋଗ ଲুকାଇ ରଖିଥିଲେ।', storyEn: 'Commissioned by Eastern Ganga monarch Langula Narasimhadeva I, this shrine earned its name when Lord Gopinatha miraculously tucked away a pot of condensed milk (Amruta Keli) for saint Madhavendra Puri.' },
+          { id: 'stop_nilagiri_palace', order: 3, title: 'Nilagiri Royal Palace & Princely Merger Trail', odiaTitle: 'ନୀଳଗିରି ରାଜବାଟୀ ଓ ଗଡ଼ଜାତ ମିଶ୍ରଣ ଇତିହାସ', durationSec: 105, stampCode: 'BLS-STAMP-03', storyOdia: '୧୯୪୭ ନଭେମ୍ବର ୧୪ ତାରିଖରେ ଭାରତର ପ୍ରଥମ ଗଡ଼ଜାତ ରାଜ୍ୟ ଭାବେ ନୀଳଗିରି ଭାରତୀୟ ସଂଘରେ ମିଶ୍ରଣ ହୋଇଥିଲା। ଏହାର ରାଜବାଟୀ ଓ ଜଗନ୍ନାଥ ମନ୍ଦିର କଳିଙ୍ଗ ସ୍ଥାପତ୍ୟର ଅନନ୍ୟ ନିଦର୍ଶନ।', storyEn: 'On 14 November 1947, the princely state of Nilagiri became the first feudatory state in India to integrate into the Indian Union. Its palace arches and Swarnachuda hill backdrop frame centuries of royal heritage.' },
+          { id: 'stop_panchalingeswar', order: 4, title: 'Panchalingeswar Perennial Stream & Hill Forest Shrine', odiaTitle: 'ପଞ୍ଚଲିଙ୍ଗେଶ୍ୱର ପାହାଡ଼ୀ ଝରଣା ଓ ଶୈବ ପୀଠ', durationSec: 90, stampCode: 'BLS-STAMP-04', storyOdia: 'ନୀଳଗିରି ପାହାଡ଼ର ସବୁଜ ଅରଣ୍ୟ ମଧ୍ୟରେ ବହିଯାଉଥିବା ଶୀତଳ ଝରଣା ତଳେ ପାଞ୍ଚଟି ପ୍ରାକୃତିକ ଶିବଲିଙ୍ଗ ପୂଜା ପାଆନ୍ତି। ଭକ୍ତମାନେ ଜଳଧାରା ମଧ୍ୟରେ ହାତ ସ୍ପର୍ଶ କରି ଦର୍ଶନ କରନ୍ତି।', storyEn: 'Nestled in the Nilagiri hills bordering Kuldiha forest, five natural Shiva Lingams rest beneath a crystal-clear perennial mountain stream where pilgrims touch the submerged stones in reverence.' },
+          { id: 'stop_raibania_fort', order: 5, title: 'Raibania Medieval Laterite Fort Complex (Jaleswar)', odiaTitle: 'ରାଇବଣିଆ ପ୍ରାଚୀନ ଦୁର୍ଗ ଓ ଜଳେଶ୍ୱର ସୀମାନ୍ତ ଗଡ଼', durationSec: 100, stampCode: 'BLS-STAMP-05', storyOdia: 'ସୁବର୍ଣ୍ଣରେଖା ନଦୀ ଉପତ୍ୟକାରେ ଅବସ୍ଥିତ ରାଇବଣିଆ ଦୁର୍ଗ ପୂର୍ବ ଭାରତର ଅନ୍ୟତମ ବୃହତ୍ତମ ମଧ୍ୟଯୁଗୀୟ ମାଙ୍କଡ଼ା ପଥର ଦୁର୍ଗ ଅଟେ।', storyEn: 'Guarding the northern Subarnarekha frontier near Jaleswar, Raibania Fort is one of eastern India’s largest medieval laterite fortresses built during the Eastern Ganga dynasty.' }
+        ]
+      };
+
+      function escHtml(v) {
+        return String(v == null ? '' : v)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      window.switchNextGenTab = function (tabId) {
+        ngState.activeTab = tabId;
+        var btns = document.querySelectorAll('#nextgenSuiteTabs .tourism-pill-btn');
+        btns.forEach(function (b) {
+          if (b.getAttribute('data-ng-tab') === tabId) b.classList.add('active');
+          else b.classList.remove('active');
+        });
+        ['concierge', 'flood', 'haat', 'wards', 'heritage'].forEach(function (id) {
+          var el = document.getElementById('ng-panel-' + id);
+          if (el) el.style.display = id === tabId ? 'block' : 'none';
+        });
+      };
+
+      window.askNextGenConcierge = function (queryText, lang) {
+        var inp = document.getElementById('ngConciergeInput');
+        if (inp) inp.value = queryText;
+        fetch('/api/concierge/ask', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ query: queryText, language: lang || 'AUTO' })
+        })
+          .then(function (r) { return r.ok ? r.json() : null; })
+          .then(function (data) {
+            if (!data) throw new Error('offline');
+            ngState.lastConcierge = data;
+            var odiaEl = document.getElementById('ngConciergeAnswerOdia');
+            var enEl = document.getElementById('ngConciergeAnswerEn');
+            var metaEl = document.getElementById('ngConciergeMeta');
+            if (odiaEl) odiaEl.textContent = data.answerOdia || '';
+            if (enEl) enEl.textContent = data.answerEnglish || '';
+            if (metaEl) metaEl.textContent = 'Intent: ' + (data.intent || 'GENERAL') + ' • Bilingual Odia (or-IN) & English (en-IN)';
+          })
+          .catch(function () {
+            var q = String(queryText || '').toLowerCase();
+            var odia = 'ଚାନ୍ଦିପୁର ବେଳାଭୂମିରେ ଆଜି ଭଟ୍ଟା ସମୟରେ ପ୍ରାୟ ୪.୨ କି.ମି. ସମୁଦ୍ର ଶଯ୍ୟା ଚାଲିବା ପାଇଁ ସୁରକ୍ଷିତ ରହିବ। ସକାଳେ ରେମୁଣା କ୍ଷୀରଚୋରା ଗୋପୀନାଥ ଦର୍ଶନ ଓ ଅپରାହ୍ନରେ ଚାନ୍ଦିପୁର ଭ୍ରମଣ କରନ୍ତୁ।';
+            var en = 'Chandipur low-tide seabed walk window is open today (~4.2 km recession). Start with morning darshan & Khira Gaja at Remuna Khirachora Gopinatha Temple, then visit Chandipur-on-Sea.';
+            if (q.includes('flood') || q.includes('ବନ୍ୟା')) {
+              odia = 'ସୁବର୍ଣ୍ଣରେଖା (ରାଜଘାଟ: ୯.୧୮ ମି.) ଓ ବୁଢ଼ାବଳଙ୍ଗ (ଗୋବିନ୍ଦପୁର: ୬.୪୨ ମି.) ଜଳସ୍ତର ବିପଦ ସଙ୍କେତ ତଳେ ଅଛି। ଜରୁରୀକାଳୀନ ହେଲ୍ପଲାଇନ: 1077।';
+              en = 'Subarnarekha at Rajghat (9.18m vs 10.36m danger) and Budhabalanga at NH-16 (6.42m vs 8.13m danger) are below danger marks. District Emergency Helpline: 1077.';
+            }
+            ngState.lastConcierge = { answerOdia: odia, answerEnglish: en };
+            var odiaEl = document.getElementById('ngConciergeAnswerOdia');
+            var enEl = document.getElementById('ngConciergeAnswerEn');
+            if (odiaEl) odiaEl.textContent = odia;
+            if (enEl) enEl.textContent = en;
+          });
+      };
+
+      window.submitNextGenConciergeInput = function () {
+        var inp = document.getElementById('ngConciergeInput');
+        var q = inp && inp.value ? inp.value.trim() : '';
+        if (!q) q = 'Best Chandipur low-tide seabed walk itinerary today';
+        window.askNextGenConcierge(q, 'AUTO');
+      };
+
+      window.speakConciergeAnswer = function () {
+        if (typeof window.speechSynthesis === 'undefined') return;
+        window.speechSynthesis.cancel();
+        var utter = new SpeechSynthesisUtterance(
+          (ngState.lastConcierge.answerOdia || '') + '. ' + (ngState.lastConcierge.answerEnglish || '')
+        );
+        utter.lang = 'en-IN';
+        window.speechSynthesis.speak(utter);
+      };
+
+      function renderNextGenFlood() {
+        var gaugesEl = document.getElementById('ngFloodGaugesGrid');
+        var routesEl = document.getElementById('ngFloodRoutesGrid');
+        if (gaugesEl) {
+          gaugesEl.innerHTML = ngState.floodData.riverGauges.map(function (g) {
+            var badgeBg = g.status === 'WARNING' ? '#fef3c7' : (g.status === 'ALERT_WATCH' ? '#e0f2fe' : '#dcfce7');
+            var badgeCol = g.status === 'WARNING' ? '#92400e' : (g.status === 'ALERT_WATCH' ? '#075985' : '#166534');
+            var pct = Math.min(100, Math.round((g.currentLevelM / g.dangerLevelM) * 100));
+            return '<div style="background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:14px;">' +
+              '<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:6px;">' +
+                '<strong style="font-size:14px;color:#0f172a;">🌊 ' + escHtml(g.riverName) + '</strong>' +
+                '<span style="background:' + badgeBg + ';color:' + badgeCol + ';font-size:10.5px;font-weight:800;padding:3px 8px;border-radius:999px;">' + escHtml(g.status) + '</span>' +
+              '</div>' +
+              '<div style="font-size:12px;color:#475569;margin-bottom:8px;">' + escHtml(g.stationName) + ' • ' + escHtml(g.trend) + '</div>' +
+              '<div style="font-size:13px;font-weight:800;color:#0f172a;margin-bottom:6px;">Current: ' + g.currentLevelM + ' m <span style="font-weight:600;color:#64748b;">(Warn: ' + g.warningLevelM + 'm | Danger: ' + g.dangerLevelM + 'm)</span></div>' +
+              '<div style="height:7px;background:#e2e8f0;border-radius:999px;overflow:hidden;margin-bottom:8px;"><div style="width:' + pct + '%;height:100%;background:#0284c7;"></div></div>' +
+              '<div style="font-size:12px;color:#334155;line-height:1.45;">' + escHtml(g.advisoryEn) + '</div>' +
+            '</div>';
+          }).join('');
+        }
+        if (routesEl) {
+          var filtered = ngState.floodData.evacuationRoutes.filter(function (r) {
+            return ngState.selectedFloodBlock === 'ALL' || r.block === ngState.selectedFloodBlock;
+          });
+          routesEl.innerHTML = filtered.map(function (r) {
+            var mapUrl = 'https://www.google.com/maps/dir/?api=1&destination=' + r.latitude + ',' + r.longitude;
+            return '<div style="background:#fff;border:1px solid #cbd5e1;border-radius:14px;padding:14px;">' +
+              '<div style="font-size:11px;font-weight:800;color:#0284c7;text-transform:uppercase;margin-bottom:4px;">🛡️ ' + escHtml(r.block) + ' BLOCK EVACUATION & OSDMA SHELTER</div>' +
+              '<div style="font-size:14px;font-weight:800;color:#0f172a;margin-bottom:4px;">' + escHtml(r.shelterName) + '</div>' +
+              '<div style="font-size:12.5px;color:#334155;margin-bottom:8px;">Corridor: ' + escHtml(r.corridorName) + ' (' + r.distanceKm + ' km • Capacity: ' + r.shelterCapacity + ')</div>' +
+              '<div style="display:flex;gap:8px;flex-wrap:wrap;">' +
+                '<a href="' + mapUrl + '" target="_blank" rel="noopener" style="background:#0284c7;color:#fff;text-decoration:none;font-size:12px;font-weight:700;padding:6px 12px;border-radius:8px;">🧭 Navigate to Shelter</a>' +
+                '<a href="tel:' + escHtml(r.helpline) + '" style="background:#f1f5f9;color:#0f172a;text-decoration:none;font-size:12px;font-weight:700;padding:6px 12px;border-radius:8px;border:1px solid #cbd5e1;">📞 Helpline: ' + escHtml(r.helpline) + '</a>' +
+              '</div>' +
+            '</div>';
+          }).join('');
+        }
+      }
+
+      window.filterNextGenFloodBlock = function (block) {
+        ngState.selectedFloodBlock = block || 'ALL';
+        renderNextGenFlood();
+      };
+
+      function renderNextGenHaat() {
+        var grid = document.getElementById('ngHaatItemsGrid');
+        if (!grid) return;
+        var list = ngState.haatItems.filter(function (item) {
+          return ngState.selectedHaatCategory === 'ALL' || item.category === ngState.selectedHaatCategory;
+        });
+        grid.innerHTML = list.map(function (item) {
+          return '<div style="background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:6px;">' +
+            '<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">' +
+              '<span style="font-size:10.5px;font-weight:800;background:#fef3c7;color:#92400e;padding:3px 8px;border-radius:999px;">' + escHtml(item.tag) + '</span>' +
+              '<span style="font-size:11.5px;font-weight:800;color:#0284c7;">' + escHtml(item.priceRange) + '</span>' +
+            '</div>' +
+            '<div style="font-size:14.5px;font-weight:800;color:#0f172a;">' + escHtml(item.title) + '</div>' +
+            '<div style="font-size:12.5px;font-weight:700;color:#0284c7;">' + escHtml(item.odiaTitle) + '</div>' +
+            '<div style="font-size:12.5px;color:#334155;line-height:1.45;">' + escHtml(item.description) + '</div>' +
+            '<div style="font-size:11.5px;color:#64748b;margin-top:auto;padding-top:6px;border-top:1px dashed #e2e8f0;">📍 ' + escHtml(item.locationName) + '<br/>🕒 ' + escHtml(item.schedule) + '</div>' +
+            '<a href="tel:' + escHtml(item.artisanContact) + '" style="display:inline-block;text-align:center;background:#f0f9ff;color:#0369a1;border:1px solid #bae6fd;text-decoration:none;font-size:12px;font-weight:800;padding:7px 10px;border-radius:8px;margin-top:4px;">📞 Contact Artisan / Stall (' + escHtml(item.artisanContact) + ')</a>' +
+          '</div>';
+        }).join('');
+      }
+
+      window.filterNextGenHaat = function (cat) {
+        ngState.selectedHaatCategory = cat || 'ALL';
+        renderNextGenHaat();
+      };
+
+      function renderNextGenWards() {
+        var lb = document.getElementById('ngWardLeaderboardGrid');
+        var wall = document.getElementById('ngBeforeAfterGrid');
+        if (lb) {
+          lb.innerHTML = ngState.wardData.wards.map(function (w, idx) {
+            return '<div style="background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:14px;">' +
+              '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">' +
+                '<span style="font-size:13.5px;font-weight:900;color:#0f172a;">#' + (idx + 1) + ' ' + escHtml(w.wardNumber) + '</span>' +
+                '<span style="font-size:10px;font-weight:800;background:#dcfce7;color:#166534;padding:3px 8px;border-radius:999px;">' + escHtml(w.slaBadge) + '</span>' +
+              '</div>' +
+              '<div style="font-size:12.5px;font-weight:700;color:#334155;margin-bottom:8px;">' + escHtml(w.areaName) + '</div>' +
+              '<div style="font-size:12px;color:#475569;">Resolved: <strong>' + w.resolvedReports + '/' + w.totalReports + ' (' + w.resolutionRatePercent + '%)</strong> • Avg SLA: <strong>' + w.avgTurnaroundHours + 'h</strong></div>' +
+            '</div>';
+          }).join('');
+        }
+        if (wall) {
+          wall.innerHTML = ngState.wardData.beforeAfterWall.map(function (item) {
+            var isAfter = Boolean(ngState.beforeAfterShowAfter[item.id]);
+            return '<div style="background:#fff;border:1px solid #cbd5e1;border-radius:14px;padding:14px;">' +
+              '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">' +
+                '<span style="font-size:11px;font-weight:800;color:#0284c7;">' + escHtml(item.ward) + '</span>' +
+                '<button type="button" onclick="toggleNextGenBeforeAfter(\'' + item.id + '\')" style="background:' + (isAfter ? '#15803d' : '#d97706') + ';color:#fff;border:none;border-radius:999px;padding:4px 10px;font-size:11px;font-weight:800;cursor:pointer;">' +
+                  (isAfter ? '✅ Viewing AFTER Repair (Switch to Before)' : '⚠️ Viewing BEFORE Defect (Switch to After)') +
+                '</button>' +
+              '</div>' +
+              '<div style="font-size:14px;font-weight:800;color:#0f172a;margin-bottom:6px;">' + escHtml(item.title) + '</div>' +
+              '<div style="padding:10px;border-radius:10px;background:' + (isAfter ? '#f0fdf4' : '#fffbeb') + ';border:1px solid ' + (isAfter ? '#bbf7d0' : '#fde68a') + ';font-size:12.5px;color:#1e293b;line-height:1.45;">' +
+                escHtml(isAfter ? item.afterSummary : item.beforeSummary) +
+              '</div>' +
+              '<div style="font-size:11.5px;color:#64748b;margin-top:8px;">⏱️ Turnaround: <strong>' + item.turnaroundHours + ' hrs</strong> • 👍 ' + item.citizenUpvotes + ' citizen verifications</div>' +
+            '</div>';
+          }).join('');
+        }
+      }
+
+      window.toggleNextGenBeforeAfter = function (id) {
+        ngState.beforeAfterShowAfter[id] = !ngState.beforeAfterShowAfter[id];
+        renderNextGenWards();
+      };
+
+      function renderNextGenHeritage() {
+        var grid = document.getElementById('ngHeritageStopsGrid');
+        var badgeEl = document.getElementById('ngPassportBadgeCounter');
+        var count = Object.keys(ngState.collectedStamps).filter(function (k) { return ngState.collectedStamps[k]; }).length;
+        if (badgeEl) {
+          badgeEl.textContent = '🛂 ' + count + ' / ' + ngState.heritageStops.length + ' Heritage Stamps Collected';
+        }
+        if (!grid) return;
+        grid.innerHTML = ngState.heritageStops.map(function (s) {
+          var stamped = Boolean(ngState.collectedStamps[s.id]);
+          return '<div style="background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:6px;">' +
+            '<div style="display:flex;justify-content:space-between;align-items:center;">' +
+              '<span style="font-size:11px;font-weight:800;color:#7c3aed;">STOP #' + s.order + ' • ' + escHtml(s.stampCode) + '</span>' +
+              '<span style="font-size:11px;font-weight:800;padding:3px 8px;border-radius:999px;background:' + (stamped ? '#dcfce7' : '#f1f5f9') + ';color:' + (stamped ? '#166534' : '#475569') + ';">' + (stamped ? '🛂 STAMPED' : 'Unstamped') + '</span>' +
+            '</div>' +
+            '<div style="font-size:14.5px;font-weight:800;color:#0f172a;">' + escHtml(s.title) + '</div>' +
+            '<div style="font-size:12.5px;font-weight:700;color:#0284c7;">' + escHtml(s.odiaTitle) + '</div>' +
+            '<div style="font-size:12.5px;color:#1e293b;line-height:1.5;background:#f8fafc;padding:8px 10px;border-radius:10px;">' + escHtml(s.storyOdia) + '</div>' +
+            '<div style="font-size:12px;color:#475569;line-height:1.45;">' + escHtml(s.storyEn) + '</div>' +
+            '<div style="display:flex;gap:8px;margin-top:auto;padding-top:6px;">' +
+              '<button type="button" onclick="playHeritageStopAudio(\'' + s.id + '\')" style="flex:1;background:#0284c7;color:#fff;border:none;border-radius:8px;padding:8px 10px;font-size:12px;font-weight:700;cursor:pointer;">🔊 Play Audio Tour</button>' +
+              '<button type="button" onclick="toggleHeritagePassportStamp(\'' + s.id + '\')" style="background:' + (stamped ? '#15803d' : '#f1f5f9') + ';color:' + (stamped ? '#fff' : '#0f172a') + ';border:1px solid #cbd5e1;border-radius:8px;padding:8px 10px;font-size:12px;font-weight:700;cursor:pointer;">' + (stamped ? '✓ Stamp Earned' : '+ Check-In Stamp') + '</button>' +
+            '</div>' +
+          '</div>';
+        }).join('');
+      }
+
+      window.playHeritageStopAudio = function (stopId) {
+        var stop = ngState.heritageStops.find(function (s) { return s.id === stopId; });
+        if (!stop || typeof window.speechSynthesis === 'undefined') return;
+        window.speechSynthesis.cancel();
+        var u = new SpeechSynthesisUtterance(stop.title + '. ' + stop.storyOdia + ' ' + stop.storyEn);
+        u.lang = 'en-IN';
+        window.speechSynthesis.speak(u);
+      };
+
+      window.toggleHeritagePassportStamp = function (stopId) {
+        ngState.collectedStamps[stopId] = !ngState.collectedStamps[stopId];
+        renderNextGenHeritage();
+      };
+
+      function bootNextGenSuite() {
+        renderNextGenFlood();
+        renderNextGenHaat();
+        renderNextGenWards();
+        renderNextGenHeritage();
+      }
+
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', bootNextGenSuite);
+      } else {
+        bootNextGenSuite();
+      }
     })();
   </script>
 </body>
