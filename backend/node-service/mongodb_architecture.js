@@ -3,6 +3,8 @@
 const { VALID_TOURISM_CATEGORIES } = require('./tourism_store');
 
 const DEFAULT_DAILY_CRON_EXPRESSION = '0 6 * * *';
+const DEFAULT_HOURLY_CRON_EXPRESSION = '0 * * * *';
+const DEFAULT_HOURLY_INTERVAL_MS = 60 * 60 * 1000; // 1 hour (3,600,000 ms)
 
 /**
  * MongoDB Collection Schema & Mongoose Definition for `TourismHotspots`
@@ -291,9 +293,125 @@ function formatTourismHotspotsListResponse(listResult) {
   };
 }
 
+const TOURISM_CATEGORY_TAXONOMY = Object.freeze([
+  { id: 'BEACH', label: 'Beaches & Estuaries', description: 'Coastal beaches, intertidal shores, and river mouths along the Bay of Bengal.' },
+  { id: 'TEMPLE', label: 'Temples & Shrines', description: 'Historic Kalinga temples, Vaishnavite shrines, and hilltop pilgrimage seats.' },
+  { id: 'NATURE', label: 'Nature & Wildlife', description: 'Sal forests, wildlife sanctuaries, waterfalls, and biodiversity corridors.' },
+  { id: 'HERITAGE', label: 'Heritage & Monuments', description: 'Princely palaces, archaeological precincts, and ancient monolithic monuments.' },
+  { id: 'CULTURE', label: 'Literature & Culture', description: 'Memorials, district museums, artisan crafts, and cultural landmarks.' },
+  { id: 'ECO_TOURISM', label: 'Eco-Tourism & Mangroves', description: 'Wetlands, mangrove trails, estuary habitats, and sustainable eco-parks.' },
+]);
+
 /**
- * Registers Mongoose models (`TourismHotspot` and `DailyNewsWeatherUpdate`) if a Mongoose
- * instance is supplied at runtime when `MONGODB_URI` is configured.
+ * MongoDB Collection Schema for `NewsArticles`
+ * Stores deduplicated, categorized real-time Balasore news from RSS feeds and local news APIs.
+ */
+const NEWS_ARTICLES_MONGO_SCHEMA = Object.freeze({
+  collectionName: 'NewsArticles',
+  indexes: [
+    { key: { id: 1 }, unique: true, name: 'idx_news_articles_id_unique' },
+    { key: { category: 1, publishedAt: -1 }, name: 'idx_news_articles_category_published' },
+    { key: { publishedAt: -1 }, name: 'idx_news_articles_published_desc' },
+    { key: { isBreaking: 1, priorityScore: -1 }, name: 'idx_news_articles_breaking_priority' },
+  ],
+  jsonSchemaValidator: {
+    $jsonSchema: {
+      bsonType: 'object',
+      required: ['id', 'title', 'source', 'category', 'publishedAt', 'fetchedAt'],
+      properties: {
+        id: { bsonType: 'string', description: 'Deterministic SHA-1 article identifier' },
+        title: { bsonType: 'string', description: 'Sanitized news headline' },
+        summary: { bsonType: 'string', description: 'Clean plain-text summary (up to 300 chars)' },
+        source: { bsonType: 'string', description: 'Publisher or RSS feed name' },
+        sourceId: { bsonType: 'string', description: 'Internal feed identifier' },
+        url: { bsonType: 'string', description: 'Validated public http/https article URL' },
+        imageUrl: { bsonType: ['string', 'null'], description: 'Validated article thumbnail URL' },
+        category: {
+          enum: ['Local News', 'Politics', 'Community Updates', 'Weather', 'Sports', 'Tourism'],
+          description: 'Balasore news section classification',
+        },
+        region: { bsonType: 'string', description: 'Balasore district block / sub-region code' },
+        isBreaking: { bsonType: 'bool', description: 'Urgency flag for coastal/district breaking alerts' },
+        priorityScore: { bsonType: 'int', minimum: 0, maximum: 100 },
+        ingestionMethod: { enum: ['RSS', 'NEWS_API', 'WEB_SCRAPER'] },
+        publishedAt: { bsonType: 'string', description: 'ISO-8601 publication timestamp' },
+        fetchedAt: { bsonType: 'string', description: 'ISO-8601 ingestion timestamp' },
+      },
+    },
+  },
+});
+
+/**
+ * MongoDB Collection Schema for `WeatherAlerts`
+ * Stores OpenWeatherMap live severe weather alerts & IMD/threshold advisories for Balasore.
+ */
+const WEATHER_ALERTS_MONGO_SCHEMA = Object.freeze({
+  collectionName: 'WeatherAlerts',
+  indexes: [
+    { key: { id: 1 }, unique: true, name: 'idx_weather_alerts_id_unique' },
+    { key: { triggeredAt: -1 }, name: 'idx_weather_alerts_triggered_desc' },
+    { key: { severity: 1, active: 1 }, name: 'idx_weather_alerts_severity_active' },
+    { key: { fingerprint: 1, triggeredAt: -1 }, name: 'idx_weather_alerts_fingerprint' },
+  ],
+  jsonSchemaValidator: {
+    $jsonSchema: {
+      bsonType: 'object',
+      required: ['id', 'location', 'severity', 'category', 'title', 'message', 'triggeredAt'],
+      properties: {
+        id: { bsonType: 'string' },
+        fingerprint: { bsonType: 'string' },
+        location: { bsonType: 'string' },
+        severity: { enum: ['NORMAL', 'WARNING', 'URGENT', 'CRITICAL'] },
+        category: { bsonType: 'string' },
+        title: { bsonType: 'string' },
+        message: { bsonType: 'string' },
+        sourceType: { enum: ['THRESHOLD_ENGINE', 'OWM_OFFICIAL_ALERT'] },
+        senderName: { bsonType: 'string' },
+        temperatureC: { bsonType: ['double', 'null'] },
+        rainfall1hMm: { bsonType: ['double', 'null'] },
+        windSpeedKmh: { bsonType: ['double', 'null'] },
+        provider: { bsonType: 'string' },
+        active: { bsonType: 'bool' },
+        triggeredAt: { bsonType: 'string' },
+      },
+    },
+  },
+});
+
+/**
+ * MongoDB Collection Schema for `HourlyPipelineLogs`
+ * Tracks every hourly automated pipeline execution that fetches Balasore News API / RSS headlines
+ * and OpenWeatherMap weather alerts and updates the MongoDB collections.
+ */
+const HOURLY_PIPELINE_LOGS_MONGO_SCHEMA = Object.freeze({
+  collectionName: 'HourlyPipelineLogs',
+  indexes: [
+    { key: { runId: 1 }, unique: true, name: 'idx_hourly_pipeline_run_id_unique' },
+    { key: { ranAt: -1 }, name: 'idx_hourly_pipeline_ran_at_desc' },
+  ],
+  jsonSchemaValidator: {
+    $jsonSchema: {
+      bsonType: 'object',
+      required: ['runId', 'ranAt', 'trigger', 'status', 'newsUpserted', 'alertsUpserted'],
+      properties: {
+        runId: { bsonType: 'string' },
+        ranAt: { bsonType: 'string' },
+        trigger: { bsonType: 'string' },
+        status: { enum: ['SUCCESS', 'PARTIAL', 'FAILED'] },
+        newsUpserted: { bsonType: 'int', minimum: 0 },
+        alertsUpserted: { bsonType: 'int', minimum: 0 },
+        weatherCondition: { bsonType: 'string' },
+        temperatureC: { bsonType: ['double', 'null'] },
+        alertLevel: { bsonType: 'string' },
+        nextRunAt: { bsonType: 'string' },
+      },
+    },
+  },
+});
+
+/**
+ * Registers Mongoose models (`TourismHotspot`, `DailyNewsWeatherUpdate`, `NewsArticle`, `WeatherAlert`, `HourlyPipelineLog`)
+ * if a Mongoose instance is supplied at runtime when `MONGODB_URI` is configured.
  */
 function registerMongooseModels(mongooseInstance) {
   if (!mongooseInstance || !mongooseInstance.Schema) {
@@ -372,6 +490,78 @@ function registerMongooseModels(mongooseInstance) {
     }
   );
 
+  const NewsArticleMongooseSchema = new Schema(
+    {
+      id: { type: String, required: true, unique: true, index: true },
+      title: { type: String, required: true, trim: true },
+      summary: { type: String, default: '' },
+      source: { type: String, required: true },
+      sourceId: { type: String, default: 'rss' },
+      url: { type: String, default: '' },
+      imageUrl: { type: String, default: null },
+      category: {
+        type: String,
+        required: true,
+        enum: ['Local News', 'Politics', 'Community Updates', 'Weather', 'Sports', 'Tourism'],
+        index: true,
+      },
+      region: { type: String, default: 'BALASORE_DISTRICT' },
+      isBreaking: { type: Boolean, default: false, index: true },
+      priorityScore: { type: Number, default: 50, min: 0, max: 100 },
+      ingestionMethod: { type: String, enum: ['RSS', 'NEWS_API', 'WEB_SCRAPER'], default: 'RSS' },
+      publishedAt: { type: String, required: true, index: true },
+      fetchedAt: { type: String, required: true },
+    },
+    {
+      collection: 'NewsArticles',
+      timestamps: true,
+    }
+  );
+  NewsArticleMongooseSchema.index({ category: 1, publishedAt: -1 });
+
+  const WeatherAlertMongooseSchema = new Schema(
+    {
+      id: { type: String, required: true, unique: true, index: true },
+      fingerprint: { type: String, required: true, index: true },
+      location: { type: String, default: 'Balasore, Odisha' },
+      severity: { type: String, required: true, enum: ['NORMAL', 'WARNING', 'URGENT', 'CRITICAL'], index: true },
+      category: { type: String, required: true },
+      title: { type: String, required: true },
+      message: { type: String, required: true },
+      sourceType: { type: String, enum: ['THRESHOLD_ENGINE', 'OWM_OFFICIAL_ALERT'], default: 'THRESHOLD_ENGINE' },
+      senderName: { type: String, default: 'OpenWeatherMap' },
+      temperatureC: { type: Number, default: null },
+      rainfall1hMm: { type: Number, default: null },
+      windSpeedKmh: { type: Number, default: null },
+      provider: { type: String, default: 'OpenWeatherMap Live API' },
+      active: { type: Boolean, default: true, index: true },
+      triggeredAt: { type: String, required: true, index: true },
+    },
+    {
+      collection: 'WeatherAlerts',
+      timestamps: true,
+    }
+  );
+
+  const HourlyPipelineLogMongooseSchema = new Schema(
+    {
+      runId: { type: String, required: true, unique: true, index: true },
+      ranAt: { type: String, required: true, index: true },
+      trigger: { type: String, default: 'HOURLY_SCHEDULER' },
+      status: { type: String, enum: ['SUCCESS', 'PARTIAL', 'FAILED'], default: 'SUCCESS' },
+      newsUpserted: { type: Number, default: 0 },
+      alertsUpserted: { type: Number, default: 0 },
+      weatherCondition: { type: String, default: '' },
+      temperatureC: { type: Number, default: null },
+      alertLevel: { type: String, default: 'NORMAL' },
+      nextRunAt: { type: String, default: '' },
+    },
+    {
+      collection: 'HourlyPipelineLogs',
+      timestamps: true,
+    }
+  );
+
   return {
     TourismHotspot:
       mongooseInstance.models.TourismHotspot ||
@@ -379,6 +569,15 @@ function registerMongooseModels(mongooseInstance) {
     DailyNewsWeatherUpdate:
       mongooseInstance.models.DailyNewsWeatherUpdate ||
       mongooseInstance.model('DailyNewsWeatherUpdate', DailyNewsWeatherMongooseSchema),
+    NewsArticle:
+      mongooseInstance.models.NewsArticle ||
+      mongooseInstance.model('NewsArticle', NewsArticleMongooseSchema),
+    WeatherAlert:
+      mongooseInstance.models.WeatherAlert ||
+      mongooseInstance.model('WeatherAlert', WeatherAlertMongooseSchema),
+    HourlyPipelineLog:
+      mongooseInstance.models.HourlyPipelineLog ||
+      mongooseInstance.model('HourlyPipelineLog', HourlyPipelineLogMongooseSchema),
   };
 }
 
@@ -387,10 +586,23 @@ function getMongoArchitectureSpec() {
   const cronSpec = parseCronScheduleExpression(
     process.env.DAILY_CRON_SCHEDULE || DEFAULT_DAILY_CRON_EXPRESSION
   );
+  const hourlyIntervalMs = Math.max(
+    60 * 1000,
+    Number(process.env.HOURLY_PIPELINE_INTERVAL_MS || DEFAULT_HOURLY_INTERVAL_MS)
+  );
   return {
     service: 'balasore-nodejs-mongodb-realtime-service',
     databaseEngine: mongoUriConfigured ? 'MongoDB (MONGODB_URI)' : 'MongoDB-Compatible Document Store (SQLite Backing)',
     mongoUriConfigured,
+    hourlyPipeline: {
+      cronExpression: process.env.HOURLY_CRON_SCHEDULE || DEFAULT_HOURLY_CRON_EXPRESSION,
+      intervalMs: hourlyIntervalMs,
+      intervalMinutes: Math.round(hourlyIntervalMs / 60000),
+      timezone: 'Asia/Kolkata',
+      scheduleDescription: 'Automated hourly data pipeline fetching Balasore News API / RSS headlines & OpenWeatherMap alerts into MongoDB every 60 minutes',
+      sources: ['NewsAPI.org (NEWS_API_KEY)', 'Balasore Multi-Source RSS', 'OpenWeatherMap 2.5 + One Call 3.0 Alerts'],
+      targetCollections: ['NewsArticles', 'WeatherAlerts', 'DailyNewsWeatherUpdates', 'HourlyPipelineLogs'],
+    },
     cronJob: {
       cronExpression: cronSpec.cronExpression,
       timezone: cronSpec.timezone,
@@ -399,16 +611,30 @@ function getMongoArchitectureSpec() {
     collections: {
       TourismHotspots: TOURISM_HOTSPOTS_MONGO_SCHEMA,
       DailyNewsWeatherUpdates: DAILY_NEWS_WEATHER_MONGO_SCHEMA,
+      NewsArticles: NEWS_ARTICLES_MONGO_SCHEMA,
+      WeatherAlerts: WEATHER_ALERTS_MONGO_SCHEMA,
+      HourlyPipelineLogs: HOURLY_PIPELINE_LOGS_MONGO_SCHEMA,
     },
+    tourismCategories: TOURISM_CATEGORY_TAXONOMY,
     endpoints: {
+      tourismList: 'GET /api/tourism?category=ALL&q=&lat=&lon=&radiusKm=',
+      tourismSchema: 'GET /api/tourism/schema',
+      tourismCategories: 'GET /api/tourism/categories',
       tourismHotspotsList: 'GET /api/tourism/hotspots?category=ALL&q=&lat=&lon=&radiusKm=',
       tourismHotspotDetail: 'GET /api/tourism/hotspots/:id',
       tourismHotspotCreate: 'POST /api/tourism/hotspots',
+      hourlyPipelineStatus: 'GET /api/pipeline/hourly',
+      hourlyPipelineRun: 'POST /api/pipeline/hourly/run',
       dailyUpdatesLatest: 'GET /api/daily-updates',
       dailyUpdatesHistory: 'GET /api/daily-updates/history',
       dailyUpdatesTriggerRefresh: 'POST /api/daily-updates/refresh',
       liveWeather: 'GET /api/weather/balasore',
-      liveNews: 'GET /api/news/balasore',
+      liveWeatherAlerts: 'GET /api/weather/alerts',
+      checkWeatherAlerts: 'POST /api/weather/alerts/check',
+      liveNews: 'GET /api/news',
+      liveNewsBalasore: 'GET /api/news/balasore',
+      refreshNews: 'POST /api/news/refresh',
+      storedNews: 'GET /api/news/stored',
       googleMapsConfig: 'GET /api/config/maps',
     },
   };
@@ -416,8 +642,14 @@ function getMongoArchitectureSpec() {
 
 module.exports = {
   DEFAULT_DAILY_CRON_EXPRESSION,
+  DEFAULT_HOURLY_CRON_EXPRESSION,
+  DEFAULT_HOURLY_INTERVAL_MS,
+  TOURISM_CATEGORY_TAXONOMY,
   TOURISM_HOTSPOTS_MONGO_SCHEMA,
   DAILY_NEWS_WEATHER_MONGO_SCHEMA,
+  NEWS_ARTICLES_MONGO_SCHEMA,
+  WEATHER_ALERTS_MONGO_SCHEMA,
+  HOURLY_PIPELINE_LOGS_MONGO_SCHEMA,
   parseCronScheduleExpression,
   formatAsTourismHotspotDocument,
   formatTourismHotspotsListResponse,

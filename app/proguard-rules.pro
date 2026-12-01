@@ -28,6 +28,7 @@
 # Suppress optional transitive dependency warnings during R8 minification (OSMDroid, OkHttp, Room, Firebase)
 -dontwarn androidx.room.paging.**
 -dontwarn org.osmdroid.**
+-dontwarn com.google.android.play.core.**
 -dontwarn com.google.firebase.**
 -dontwarn retrofit2.**
 -dontwarn okhttp3.**

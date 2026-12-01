@@ -10,6 +10,8 @@ import com.example.data.service.DailyPublicNewsItem
 import com.squareup.moshi.Moshi
 import com.squareup.moshi.Types
 import com.squareup.moshi.kotlin.reflect.KotlinJsonAdapterFactory
+import org.w3c.dom.Element
+import org.xml.sax.InputSource
 import org.xmlpull.v1.XmlPullParser
 import org.xmlpull.v1.XmlPullParserFactory
 import java.io.StringReader
@@ -19,6 +21,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
+import javax.xml.parsers.DocumentBuilderFactory
 import kotlin.math.roundToInt
 
 /**
@@ -215,6 +218,15 @@ object BalasoreDailyDataParser {
 
     private val ALLOWED_RSS_SCHEMES = setOf("http", "https")
 
+    private data class RawRssEntry(
+        val title: String,
+        val rawDescriptionHtml: String,
+        val link: String,
+        val sourceName: String,
+        val pubDateRaw: String,
+        val mediaUrl: String?
+    )
+
     /**
      * Parses RSS 2.0 or Atom XML text safely (rejecting DTD/ENTITY declarations for XXE defense),
      * strips HTML/script tags, validates URLs, detects Balasore sub-regions, categorizes, and deduplicates.
@@ -230,17 +242,70 @@ object BalasoreDailyDataParser {
             throw IllegalArgumentException("Rejected unsafe XML containing DTD or ENTITY declarations")
         }
 
-        val factory = XmlPullParserFactory.newInstance().apply {
-            isNamespaceAware = false
-            runCatching { setFeature(XmlPullParser.FEATURE_PROCESS_DOCDECL, false) }
+        val maxRawEntries = maxItems * 2
+        val pullFactory = runCatching { XmlPullParserFactory.newInstance() }.getOrNull()
+        val rawEntries = if (pullFactory != null) {
+            extractRawEntriesWithPullParser(pullFactory, rawXml, defaultSource, maxRawEntries)
+        } else {
+            extractRawEntriesWithDom(rawXml, defaultSource, maxRawEntries)
         }
+
+        val parsedItems = mutableListOf<ParsedLocalNewsItem>()
+        for (entry in rawEntries) {
+            val cleanTitle = sanitizeText(entry.title, 220)
+            val description = sanitizeText(entry.rawDescriptionHtml, 360)
+            val safeLink = sanitizeHttpUrl(entry.link)
+            var resolvedMediaUrl = entry.mediaUrl
+            if (resolvedMediaUrl == null && entry.rawDescriptionHtml.isNotBlank()) {
+                val imgMatch = IMG_SRC_REGEX.find(entry.rawDescriptionHtml)
+                resolvedMediaUrl = sanitizeHttpUrl(imgMatch?.groupValues?.getOrNull(1))
+            }
+
+            if (cleanTitle.length >= 6 && safeLink != null) {
+                val combined = "$cleanTitle $description"
+                if (!requireBalasoreRelevance || isBalasoreRelevant(combined)) {
+                    val cleanSource = sanitizeText(entry.sourceName, 80).ifBlank { defaultSource }
+                    val (category, isBreaking) = classifyCategoryAndUrgency(combined)
+                    val region = detectBalasoreRegion(combined)
+                    val publishedMs = parseTimestampMs(entry.pubDateRaw)
+                    val publishedLabel = formatIstTimestampLabel(publishedMs)
+                    val id = "rss_${sha256Prefix("${cleanTitle.lowercase(Locale.US)}|$safeLink", 14)}"
+                    parsedItems.add(
+                        ParsedLocalNewsItem(
+                            id = id,
+                            title = cleanTitle,
+                            summary = description.ifBlank { "$cleanTitle — $cleanSource" },
+                            source = cleanSource,
+                            category = category,
+                            regionCode = region,
+                            publishedAtLabel = publishedLabel,
+                            publishedAtMs = publishedMs,
+                            linkUrl = safeLink,
+                            imageUrl = resolvedMediaUrl,
+                            isBreaking = isBreaking
+                        )
+                    )
+                }
+            }
+        }
+
+        return deduplicateNews(parsedItems).take(maxItems)
+    }
+
+    private fun extractRawEntriesWithPullParser(
+        factory: XmlPullParserFactory,
+        rawXml: String,
+        defaultSource: String,
+        maxRawEntries: Int
+    ): List<RawRssEntry> {
+        factory.isNamespaceAware = false
+        runCatching { factory.setFeature(XmlPullParser.FEATURE_PROCESS_DOCDECL, false) }
         val parser = factory.newPullParser()
         parser.setInput(StringReader(rawXml))
 
-        val parsedItems = mutableListOf<ParsedLocalNewsItem>()
+        val entries = mutableListOf<RawRssEntry>()
         var inEntry = false
         var title = ""
-        var description = ""
         var rawDescriptionHtml = ""
         var link = ""
         var sourceName = defaultSource
@@ -249,7 +314,7 @@ object BalasoreDailyDataParser {
         var currentTag = ""
 
         var eventType = parser.eventType
-        while (eventType != XmlPullParser.END_DOCUMENT && parsedItems.size < maxItems * 2) {
+        while (eventType != XmlPullParser.END_DOCUMENT && entries.size < maxRawEntries) {
             when (eventType) {
                 XmlPullParser.START_TAG -> {
                     val tag = parser.name.orEmpty().lowercase(Locale.US)
@@ -257,7 +322,6 @@ object BalasoreDailyDataParser {
                     if (tag == "item" || tag == "entry") {
                         inEntry = true
                         title = ""
-                        description = ""
                         rawDescriptionHtml = ""
                         link = ""
                         sourceName = defaultSource
@@ -295,48 +359,93 @@ object BalasoreDailyDataParser {
                     val tag = parser.name.orEmpty().lowercase(Locale.US)
                     if ((tag == "item" || tag == "entry") && inEntry) {
                         inEntry = false
-                        val cleanTitle = sanitizeText(title, 220)
-                        description = sanitizeText(rawDescriptionHtml, 360)
-                        val safeLink = sanitizeHttpUrl(link)
-                        if (mediaUrl == null && rawDescriptionHtml.isNotBlank()) {
-                            val imgMatch = IMG_SRC_REGEX.find(rawDescriptionHtml)
-                            mediaUrl = sanitizeHttpUrl(imgMatch?.groupValues?.getOrNull(1))
-                        }
-
-                        if (cleanTitle.length >= 6 && safeLink != null) {
-                            val combined = "$cleanTitle $description"
-                            if (!requireBalasoreRelevance || isBalasoreRelevant(combined)) {
-                                val cleanSource = sanitizeText(sourceName, 80).ifBlank { defaultSource }
-                                val (category, isBreaking) = classifyCategoryAndUrgency(combined)
-                                val region = detectBalasoreRegion(combined)
-                                val publishedMs = parseTimestampMs(pubDateRaw)
-                                val publishedLabel = formatIstTimestampLabel(publishedMs)
-                                val id = "rss_${sha256Prefix("${cleanTitle.lowercase(Locale.US)}|$safeLink", 14)}"
-                                parsedItems.add(
-                                    ParsedLocalNewsItem(
-                                        id = id,
-                                        title = cleanTitle,
-                                        summary = description.ifBlank { "$cleanTitle — $cleanSource" },
-                                        source = cleanSource,
-                                        category = category,
-                                        regionCode = region,
-                                        publishedAtLabel = publishedLabel,
-                                        publishedAtMs = publishedMs,
-                                        linkUrl = safeLink,
-                                        imageUrl = mediaUrl,
-                                        isBreaking = isBreaking
-                                    )
-                                )
-                            }
-                        }
+                        entries.add(
+                            RawRssEntry(
+                                title = title,
+                                rawDescriptionHtml = rawDescriptionHtml,
+                                link = link,
+                                sourceName = sourceName,
+                                pubDateRaw = pubDateRaw,
+                                mediaUrl = mediaUrl
+                            )
+                        )
                     }
                     currentTag = ""
                 }
             }
             eventType = parser.next()
         }
+        return entries
+    }
 
-        return deduplicateNews(parsedItems).take(maxItems)
+    private fun extractRawEntriesWithDom(
+        rawXml: String,
+        defaultSource: String,
+        maxRawEntries: Int
+    ): List<RawRssEntry> {
+        val dbf = DocumentBuilderFactory.newInstance().apply {
+            isNamespaceAware = false
+            isXIncludeAware = false
+            isExpandEntityReferences = false
+            runCatching { setFeature("http://apache.org/xml/features/disallow-doctype-decl", true) }
+            runCatching { setFeature("http://xml.org/sax/features/external-general-entities", false) }
+            runCatching { setFeature("http://xml.org/sax/features/external-parameter-entities", false) }
+            runCatching { setFeature("http://apache.org/xml/features/nonvalidating/load-external-dtd", false) }
+        }
+        val doc = dbf.newDocumentBuilder().parse(InputSource(StringReader(rawXml)))
+        val allNodes = doc.getElementsByTagName("*")
+        val entries = mutableListOf<RawRssEntry>()
+
+        for (i in 0 until allNodes.length) {
+            if (entries.size >= maxRawEntries) break
+            val node = allNodes.item(i) as? Element ?: continue
+            val tagName = node.tagName.lowercase(Locale.US)
+            if (tagName != "item" && tagName != "entry") continue
+
+            var title = ""
+            var rawDescriptionHtml = ""
+            var link = ""
+            var sourceName = defaultSource
+            var pubDateRaw = ""
+            var mediaUrl: String? = null
+
+            val children = node.childNodes
+            for (c in 0 until children.length) {
+                val child = children.item(c) as? Element ?: continue
+                when (child.tagName.lowercase(Locale.US)) {
+                    "title" -> title += child.textContent.orEmpty()
+                    "description", "summary", "content:encoded" -> rawDescriptionHtml += child.textContent.orEmpty()
+                    "link" -> {
+                        val href = child.getAttribute("href")
+                        if (!href.isNullOrBlank()) {
+                            link = href
+                        } else if (link.isBlank()) {
+                            link += child.textContent.orEmpty()
+                        }
+                    }
+                    "source" -> sourceName = child.textContent.orEmpty()
+                    "pubdate", "published", "updated" -> pubDateRaw += child.textContent.orEmpty()
+                    "media:content", "media:thumbnail", "enclosure" -> {
+                        val urlAttr = child.getAttribute("url")
+                        if (!urlAttr.isNullOrBlank() && mediaUrl == null) {
+                            mediaUrl = sanitizeHttpUrl(urlAttr)
+                        }
+                    }
+                }
+            }
+
+            entries.add(
+                RawRssEntry(
+                    title = title,
+                    rawDescriptionHtml = rawDescriptionHtml,
+                    link = link,
+                    sourceName = sourceName,
+                    pubDateRaw = pubDateRaw,
+                    mediaUrl = mediaUrl
+                )
+            )
+        }
+        return entries
     }
 
     /**

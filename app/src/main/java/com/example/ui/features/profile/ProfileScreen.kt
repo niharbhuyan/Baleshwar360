@@ -560,19 +560,6 @@ fun ProfileScreen(
                                 }
                             )
 
-                            OutlinedButton(
-                                onClick = {
-                                    FcmManager.triggerSampleBreakingNews(context)
-                                    Toast.makeText(context, "Test Breaking News push dispatched!", Toast.LENGTH_SHORT).show()
-                                },
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .testTag("profile_test_news_btn"),
-                                shape = RoundedCornerShape(8.dp)
-                            ) {
-                                Text(if (isOdia) "ଟେଷ୍ଟ୍ ଖବର ନୋଟିଫିକେସନ୍ ପଠାନ୍ତୁ" else "Send Test News Push Notification", fontSize = 11.5.sp)
-                            }
-
                             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
 
                             // 2. Critical Weather Alerts Toggle
@@ -592,19 +579,6 @@ fun ProfileScreen(
                                 }
                             )
 
-                            OutlinedButton(
-                                onClick = {
-                                    FcmManager.triggerSampleWeatherAlert(context)
-                                    Toast.makeText(context, "Test Weather Alert push dispatched!", Toast.LENGTH_SHORT).show()
-                                },
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .testTag("profile_test_weather_btn"),
-                                shape = RoundedCornerShape(8.dp)
-                            ) {
-                                Text(if (isOdia) "ଟେଷ୍ଟ୍ ପାଣିପାଗ ସତର୍କତା ପଠାନ୍ତୁ" else "Send Test Weather Alert Push Notification", fontSize = 11.5.sp)
-                            }
-
                             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
 
                             // 3. Tourism Hotspots Toggle
@@ -621,19 +595,6 @@ fun ProfileScreen(
                                     FcmManager.setTourismHotspotsEnabled(context, checked)
                                 }
                             )
-
-                            OutlinedButton(
-                                onClick = {
-                                    FcmManager.triggerSampleTourismHotspot(context)
-                                    Toast.makeText(context, "Test Tourism Hotspot push dispatched!", Toast.LENGTH_SHORT).show()
-                                },
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .testTag("profile_test_tourism_btn"),
-                                shape = RoundedCornerShape(8.dp)
-                            ) {
-                                Text(if (isOdia) "ଟେଷ୍ଟ୍ ପର୍ଯ୍ୟଟନ ସତର୍କତା ପଠାନ୍ତୁ" else "Send Test Tourism Hotspot Push Notification", fontSize = 11.5.sp)
-                            }
 
                             Button(
                                 onClick = {
@@ -746,36 +707,49 @@ fun ProfileScreen(
             }
         }
 
-        // 4. Quick Actions (Admin Panel & Sign Out)
+        // 4. Rate Us on Play Store Card
         item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                OutlinedButton(
-                    onClick = onOpenAdminPanel,
-                    modifier = Modifier.weight(1f),
-                    shape = RoundedCornerShape(10.dp)
-                ) {
-                    Icon(Icons.Default.AdminPanelSettings, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text(if (isOdia) "ଆଡମିନ୍ ପ୍ୟାନେଲ୍" else "Admin Panel", fontSize = 11.5.sp)
-                }
+            com.example.ui.components.PlayStoreRateUsCard(
+                language = language,
+                compact = true
+            )
+        }
 
-                if (currentUser != null || activeSessionUser != null) {
-                    OutlinedButton(
-                        onClick = {
-                            coroutineScope.launch {
-                                authManager.signOut(context)
-                                Toast.makeText(context, if (isOdia) "ଲଗ୍ ଆଉଟ୍ ହୋଇଛନ୍ତି" else "Signed out", Toast.LENGTH_SHORT).show()
-                            }
-                        },
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
-                        shape = RoundedCornerShape(10.dp)
-                    ) {
-                        Icon(Icons.AutoMirrored.Filled.Logout, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(if (isOdia) "ଲଗ୍ ଆଉଟ୍" else "Log Out", fontSize = 11.5.sp)
+        // 5. Quick Actions (Debug Admin Panel & Sign Out)
+        if (com.example.BuildConfig.DEBUG || currentUser != null || activeSessionUser != null) {
+            item {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    if (com.example.BuildConfig.DEBUG) {
+                        OutlinedButton(
+                            onClick = onOpenAdminPanel,
+                            modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(10.dp)
+                        ) {
+                            Icon(Icons.Default.AdminPanelSettings, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(if (isOdia) "ଆଡମିନ୍ ପ୍ୟାନେଲ୍" else "Admin Panel", fontSize = 11.5.sp)
+                        }
+                    }
+
+                    if (currentUser != null || activeSessionUser != null) {
+                        OutlinedButton(
+                            onClick = {
+                                coroutineScope.launch {
+                                    authManager.signOut(context)
+                                    Toast.makeText(context, if (isOdia) "ଲଗ୍ ଆଉଟ୍ ହୋଇଛନ୍ତି" else "Signed out", Toast.LENGTH_SHORT).show()
+                                }
+                            },
+                            modifier = Modifier.weight(1f),
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                            shape = RoundedCornerShape(10.dp)
+                        ) {
+                            Icon(Icons.AutoMirrored.Filled.Logout, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(if (isOdia) "ଲଗ୍ ଆଉଟ୍" else "Log Out", fontSize = 11.5.sp)
+                        }
                     }
                 }
             }

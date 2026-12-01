@@ -495,9 +495,14 @@ fun TourismEditorialHeroCard(
                 HeroQuickActionItem("hero_open_my_civic_reports_btn", if (isOdia) "ଗ୍ୟାଲେରୀ" else "Reports", Icons.Default.PhotoLibrary, Color(0xFFC2410C), onOpenMyCivicReports),
                 HeroQuickActionItem("hero_open_offline_manager_btn", if (isOdia) "ଅଫଲାଇନ୍" else "Offline", Icons.Default.CloudDownload, Color(0xFF0F766E), onOpenOffline),
                 HeroQuickActionItem("open_user_profile_hub_btn", if (isSignedIn) activeUserName.take(9) else (if (isOdia) "ପ୍ରୋଫାଇଲ୍" else "Profile"), Icons.Default.Person, OceanBlueDark, onOpenProfile),
-                HeroQuickActionItem("hero_open_admin_panel_btn", if (isOdia) "ଆଡମିନ୍" else "Moderator", Icons.Default.AdminPanelSettings, Color(0xFF4F46E5), onOpenAdminPanel),
                 HeroQuickActionItem("hero_share_baleshwar_app_btn", if (isOdia) "ସେୟାର୍" else "Share", Icons.Default.Share, Color(0xFF334155), onShareApp)
-            )
+            ) + if (com.example.BuildConfig.DEBUG) {
+                listOf(
+                    HeroQuickActionItem("hero_open_admin_panel_btn", if (isOdia) "ଆଡମିନ୍" else "Moderator", Icons.Default.AdminPanelSettings, Color(0xFF4F46E5), onOpenAdminPanel)
+                )
+            } else {
+                emptyList()
+            }
         }
 
         Row(

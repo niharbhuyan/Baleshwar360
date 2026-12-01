@@ -231,4 +231,14 @@
     <string name="widget_tide_weather_name">Chandipur Tide &amp; Baleshwar Weather</string>
     <string name="widget_tide_weather_desc">Glanceable Chandipur live tide height, next safe walk countdown, Baleshwar temperature &amp; weather alert badge</string>
     <string name="widget_tide_weather_refresh_cd">Refresh Chandipur Tide and Baleshwar Weather widget</string>
+    <string name="rate_us_title">Enjoying Baleshwar 360?</string>
+    <string name="rate_us_subtitle">Share your experience on Google Play to help citizens and travelers discover Baleshwar.</string>
+    <string name="rate_us_play_store_cta">Rate Us on Play Store</string>
+    <string name="rate_us_in_app_cta">Quick Review</string>
+    <string name="rate_us_share_cta">Share App</string>
+    <string name="rate_us_thank_you">Thank you for supporting Baleshwar 360!</string>
+    <string name="auto_update_enabled_badge">Auto-Update Active</string>
+    <string name="auto_update_checking_msg">Checking Google Play for updates…</string>
+    <string name="auto_update_downloading_msg">Downloading latest Baleshwar 360 update…</string>
+    <string name="auto_update_restart_cta">Restart &amp; Update</string>
 </resources>

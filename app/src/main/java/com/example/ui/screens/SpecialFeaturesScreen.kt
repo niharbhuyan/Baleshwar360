@@ -1926,6 +1926,18 @@ fun SpecialFeaturesScreen(
                 borderColor = Color(0xFFF59E0B)
             ),
             SpecialFeatureItem(
+                sheetType = UniqueFeatureSheetType.BALASORE_FUEL_GAS_UTILITIES,
+                titleEn = "Gas Agencies, Petrol Pumps, CNG & EV Chargers",
+                titleOd = "ଗ୍ୟାସ୍ ଏଜେନ୍ସି, ପେଟ୍ରୋଲ୍ ପମ୍ପ, CNG ଓ EV ଚାର୍ଜର୍",
+                category = "Emergency & Transit",
+                iconEmoji = "⛽",
+                descriptionEn = "All Balasore Indane, Bharatgas & HP Gas distributors, 24x7 NH-16 & town petrol pumps, CNG stations, Tata Power/Statiq EV chargers & 1906 LPG leak SOS.",
+                descriptionOd = "ବାଲେଶ୍ୱର ଜିଲ୍ଲାର ସମସ୍ତ ଇଣ୍ଡେନ୍, ଭାରତ ଗ୍ୟାସ୍ ଓ HP ଗ୍ୟାସ୍ ଏଜେନ୍ସି, ୨୪x୭ ପେଟ୍ରୋଲ୍ ପମ୍ପ, CNG, EV ଚାର୍ଜର୍ ଓ ୧୯୦୬ ହେଲ୍ପଲାଇନ୍।",
+                tagText = "LPG • PETROL • CNG • EV",
+                primaryColor = Color(0xFFFFF7ED),
+                borderColor = Color(0xFFFB923C)
+            ),
+            SpecialFeatureItem(
                 sheetType = UniqueFeatureSheetType.CHANDIPUR_BIOLUMINESCENCE_EXPLORER,
                 titleEn = "Chandipur Bioluminescence & Night Sea Walk",
                 titleOd = "ଚାନ୍ଦିପୁର ସମୁଦ୍ର ନୀଳ ଆଲୋକ ଓ ରାତ୍ରି ୱାଚ୍",

@@ -43,11 +43,15 @@ class NextGenFeaturesUnitTest {
     fun testComputeLiveChandipurTideHeightWithinPhysicalBounds() {
         val now = System.currentTimeMillis()
         val sampleWindow = ChandipurSafeWalkService.UpcomingWalkWindow(
-            windowOpenEpochMs = now - 30 * 60 * 1000L,
-            windowCloseEpochMs = now + 90 * 60 * 1000L,
-            peakLowTimeLabel = "Now",
-            durationLabel = "2h 0m",
-            recessionKm = 3.2,
+            windowOpenEpochMs = now - 60 * 60 * 1000L,
+            alertTriggerEpochMs = now - 90 * 60 * 1000L,
+            minutesUntilAlert = 0L,
+            windowOpenMinuteOfDay = 360,
+            estimatedRecessionKm = 3.2,
+            safeWindowDurationHours = 2.0,
+            telemetrySource = "UnitTest",
+            windowCloseEpochMs = now + 60 * 60 * 1000L,
+            isCurrentlyInWindow = true,
             isSpringTide = true
         )
 
@@ -82,5 +86,29 @@ class NextGenFeaturesUnitTest {
         val journal = CloudTravelJournalEntry(title = "Low Tide Walk", rating = 5)
         assertEquals(5, journal.rating)
         assertEquals("Inspired", journal.moodTag)
+    }
+
+    @Test
+    fun testPlayStoreRatingAndAutoUpdateConstantsAndDefaults() {
+        assertEquals("com.niharsales.baleshwar360", com.example.util.PlayStoreReviewManager.PLAY_STORE_PACKAGE_ID)
+        assertEquals(
+            "https://play.google.com/store/apps/details?id=com.niharsales.baleshwar360",
+            com.example.util.PlayStoreReviewManager.PLAY_STORE_WEB_URL
+        )
+        assertEquals(
+            "market://details?id=com.niharsales.baleshwar360",
+            com.example.util.PlayStoreReviewManager.PLAY_STORE_MARKET_URI
+        )
+        assertEquals(
+            "https://play.google.com/store/apps/details?id=com.niharsales.baleshwar360",
+            com.example.util.PlayStoreUpdateManager.PLAY_STORE_WEB_URL
+        )
+        assertTrue(com.example.util.PlayStoreUpdateManager.DEFAULT_AUTO_CHECK_INTERVAL_MS >= 60_000L)
+
+        val viewModel = BalasoreViewModel()
+        assertTrue(viewModel.uiState.value.isHourlyAutoRefreshEnabled)
+        assertTrue(viewModel.uiState.value.isNewsAutoUpdateEnabled)
+        assertTrue(viewModel.uiState.value.isAutoUpdateBackgroundEnabled)
+        viewModel.autoRefreshOnForegroundResume()
     }
 }

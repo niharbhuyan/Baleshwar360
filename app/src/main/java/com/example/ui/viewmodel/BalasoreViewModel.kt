@@ -708,7 +708,9 @@ enum class UniqueFeatureSheetType {
     AI_ODIA_SIGNBOARD_TRANSLATOR,
     BALASORE_CARPOOL_SHARE,
     CLOUD_HERITAGE_PASSPORT_SYNC,
-    OFFLINE_CYCLONE_SOS_BEACON
+    OFFLINE_CYCLONE_SOS_BEACON,
+    // Balasore District Gas Agencies (Indane, Bharatgas, HP Gas), Petrol Pumps, CNG & EV Charging Hubs
+    BALASORE_FUEL_GAS_UTILITIES
 }
 
 data class GroundingState(
@@ -2884,15 +2886,53 @@ class BalasoreViewModel(
         }
     }
 
+    private var lastForegroundAutoRefreshMs: Long = 0L
+
+    /**
+     * Automatically and silently refreshes weather, emergency alerts, daily pulse,
+     * and RSS news when the app returns to the foreground (throttled to avoid redundant calls).
+     */
+    fun autoRefreshOnForegroundResume(minIntervalMs: Long = 3 * 60 * 1000L) {
+        val now = System.currentTimeMillis()
+        if (now - lastForegroundAutoRefreshMs < minIntervalMs) return
+        lastForegroundAutoRefreshMs = now
+        try {
+            viewModelScope.launch {
+                fetchRealTimeWeather()
+                fetchOpenWeatherData()
+                fetchLiveEmergencyAlerts()
+                refreshDailyPulse()
+                try {
+                    civicReportRepo?.autoProgressReports()
+                } catch (_: Throwable) {}
+                if (injectedNewsRepo == null) {
+                    try {
+                        com.example.data.sync.HourlyMultiSourceNewsSyndicator.pullAndAutoPublishAllSections(
+                            context = appContext,
+                            forceNetworkRss = false
+                        )
+                    } catch (_: Throwable) {}
+                }
+                val timeStr = java.text.SimpleDateFormat("hh:mm a", java.util.Locale.getDefault()).format(java.util.Date())
+                _uiState.value = _uiState.value.copy(
+                    lastHourlyRefreshTimestamp = System.currentTimeMillis(),
+                    lastSyncStatusMessage = "Auto-updated live feeds at $timeStr"
+                )
+            }
+        } catch (_: Throwable) {
+            // Safe fallback for JVM unit tests
+        }
+    }
+
     fun checkForAppUpdates() {
         try {
             viewModelScope.launch {
                 _uiState.value = _uiState.value.copy(isUpdateCheckLoading = true)
-                kotlinx.coroutines.delay(850)
+                kotlinx.coroutines.delay(500)
                 _uiState.value = _uiState.value.copy(
                     isUpdateCheckLoading = false,
                     appVersionLatest = com.example.BuildConfig.VERSION_NAME,
-                    lastSyncStatusMessage = "You have the latest version (v${com.example.BuildConfig.VERSION_NAME}, Build ${com.example.BuildConfig.VERSION_CODE})"
+                    lastSyncStatusMessage = "Auto-update active • Running v${com.example.BuildConfig.VERSION_NAME} (Build ${com.example.BuildConfig.VERSION_CODE})"
                 )
             }
         } catch (_: Throwable) {

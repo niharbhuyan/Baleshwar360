@@ -922,7 +922,7 @@ fun AutoUpdateCenterSheet(
                             Spacer(modifier = Modifier.height(10.dp))
 
                             Text(
-                                text = "Signed release bundle: Baleshwar360-release.aab with 100% Android 15+ Play Store compliance and real-time offline caching.",
+                                text = "Official Google Play Store auto-updates and real-time local data sync are enabled automatically.",
                                 style = MaterialTheme.typography.bodySmall.copy(
                                     color = Color(0xFF14532D),
                                     lineHeight = 17.sp
@@ -960,19 +960,15 @@ fun AutoUpdateCenterSheet(
 
                                 Button(
                                     onClick = {
-                                        val intent = Intent(
-                                            Intent.ACTION_VIEW,
-                                            Uri.parse("https://ais-dev-honzkaxc7yscu2h42zeagl-613265325843.asia-east1.run.app")
-                                        )
-                                        context.startActivity(intent)
+                                        com.example.util.PlayStoreReviewManager.openPlayStoreListing(context, markAsRated = false)
                                     },
                                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF166534)),
                                     shape = RoundedCornerShape(10.dp),
                                     modifier = Modifier.weight(1f)
                                 ) {
-                                    Icon(imageVector = Icons.Default.Download, contentDescription = null, modifier = Modifier.size(14.dp))
+                                    Icon(imageVector = Icons.Default.Shop, contentDescription = null, modifier = Modifier.size(14.dp))
                                     Spacer(modifier = Modifier.width(6.dp))
-                                    Text("Portal", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                    Text("Play Store", fontSize = 12.sp, fontWeight = FontWeight.Bold)
                                 }
                             }
 
@@ -980,19 +976,7 @@ fun AutoUpdateCenterSheet(
 
                             Button(
                                 onClick = {
-                                    val shareIntent = Intent(Intent.ACTION_SEND).apply {
-                                        type = "text/plain"
-                                        putExtra(
-                                            Intent.EXTRA_SUBJECT,
-                                            "Download Baleshwar 360 App"
-                                        )
-                                        putExtra(
-                                            Intent.EXTRA_TEXT,
-                                            "Explore Baleshwar with live beach tides, tourism itineraries, offline maps, weather alerts & temple darshan timings! Download the official Baleshwar 360 app here: https://ais-pre-honzkaxc7yscu2h42zeagl-613265325843.asia-east1.run.app"
-                                        )
-                                    }
-                                    val chooser = Intent.createChooser(shareIntent, "Share Baleshwar 360 App")
-                                    context.startActivity(chooser)
+                                    com.example.util.PlayStoreReviewManager.sharePlayStoreApp(context)
                                 },
                                 colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0F766E)),
                                 shape = RoundedCornerShape(10.dp),

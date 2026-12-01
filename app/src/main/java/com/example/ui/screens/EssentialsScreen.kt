@@ -1079,6 +1079,19 @@ fun EssentialsScreen(
             )
         }
 
+        // Balasore Gas Agencies (Indane, Bharatgas, HP Gas), Petrol Pumps, CNG & EV Charging Directory
+        item {
+            com.example.ui.features.utilities.FuelGasUtilitiesPreviewCard(
+                language = language,
+                onOpenDirectory = {
+                    onOpenFeatureSheet(UniqueFeatureSheetType.BALASORE_FUEL_GAS_UTILITIES)
+                },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 6.dp)
+            )
+        }
+
         // Balasore Movie Theatres, Multiplexes & Live Showtimes Directory
         item {
             com.example.ui.components.BalasoreMovieTheatresCard(
@@ -2196,194 +2209,7 @@ fun EssentialsScreen(
             }
         }
 
-        // Full App Watermark & Official Logo Branding Setting Card
-        item {
-            Card(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 8.dp)
-                    .testTag("watermark_settings_card"),
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.surfaceVariant)
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(16.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(36.dp)
-                                    .clip(CircleShape)
-                                    .background(MaterialTheme.colorScheme.primaryContainer),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                androidx.compose.foundation.Image(
-                                    painter = androidx.compose.ui.res.painterResource(id = com.example.R.drawable.ic_app_icon_circle),
-                                    contentDescription = "App Watermark Logo",
-                                    modifier = Modifier
-                                        .size(26.dp)
-                                        .clip(CircleShape)
-                                )
-                            }
-                            Spacer(modifier = Modifier.width(10.dp))
-                            Column {
-                                Text(
-                                    text = if (language == AppLanguage.ODIA) "ଆପ୍ ୱାଟରମାର୍କ୍ ଓ ଲୋଗୋ" else "Full App Watermark",
-                                    style = MaterialTheme.typography.titleMedium.copy(
-                                        fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.colorScheme.onSurface
-                                    )
-                                )
-                                Text(
-                                    text = if (language == AppLanguage.ODIA) "ଆପ୍ ନାମ ଓ ସରକାରୀ ଲୋଗୋ ସମଗ୍ର ସ୍କ୍ରିନ୍ରେ ସ୍ୱଚ୍ଛ ଭାବେ ପ୍ରଦର୍ଶିତ" else "Translucent name & logo watermark across full app",
-                                    style = MaterialTheme.typography.labelSmall.copy(color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                )
-                            }
-                        }
-
-                        androidx.compose.material3.Switch(
-                            checked = isWatermarkEnabled,
-                            onCheckedChange = onWatermarkToggle,
-                            modifier = Modifier.testTag("watermark_toggle_switch")
-                        )
-                    }
-
-                    if (isWatermarkEnabled) {
-                        Spacer(modifier = Modifier.height(14.dp))
-
-                        Text(
-                            text = if (language == AppLanguage.ODIA) "ୱାଟରମାର୍କ୍ ଶୈଳୀ (Style):" else "Watermark Presentation Style:",
-                            style = MaterialTheme.typography.labelMedium.copy(
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                        )
-
-                        Spacer(modifier = Modifier.height(6.dp))
-
-                        // Style selector pills
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(MaterialTheme.colorScheme.surfaceVariant)
-                                .padding(4.dp),
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            WatermarkOptionPill(
-                                title = if (language == AppLanguage.ODIA) "କେନ୍ଦ୍ର ସିଲ୍" else "Center Seal",
-                                isSelected = watermarkStyle == WatermarkStyle.CENTER_EMBLEM,
-                                onClick = { onWatermarkStyleChange(WatermarkStyle.CENTER_EMBLEM) },
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .testTag("watermark_style_emblem")
-                            )
-                            WatermarkOptionPill(
-                                title = if (language == AppLanguage.ODIA) "ଡାଇଗୋନାଲ୍" else "Diagonal",
-                                isSelected = watermarkStyle == WatermarkStyle.DIAGONAL_TILES,
-                                onClick = { onWatermarkStyleChange(WatermarkStyle.DIAGONAL_TILES) },
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .testTag("watermark_style_diagonal")
-                            )
-                            WatermarkOptionPill(
-                                title = if (language == AppLanguage.ODIA) "କୋଣ ଷ୍ଟାମ୍ପ" else "Stamp",
-                                isSelected = watermarkStyle == WatermarkStyle.CORNER_STAMP,
-                                onClick = { onWatermarkStyleChange(WatermarkStyle.CORNER_STAMP) },
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .testTag("watermark_style_stamp")
-                            )
-                        }
-
-                        Spacer(modifier = Modifier.height(12.dp))
-
-                        Text(
-                            text = if (language == AppLanguage.ODIA) "ଦୃଶ୍ୟମାନତା ଓ ସ୍ୱଚ୍ଛତା (Opacity):" else "Visibility & Opacity:",
-                            style = MaterialTheme.typography.labelMedium.copy(
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                        )
-
-                        Spacer(modifier = Modifier.height(6.dp))
-
-                        // Opacity selector pills
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(MaterialTheme.colorScheme.surfaceVariant)
-                                .padding(4.dp),
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            WatermarkOptionPill(
-                                title = "Subtle 4.5%",
-                                isSelected = watermarkOpacity == WatermarkOpacity.SUBTLE,
-                                onClick = { onWatermarkOpacityChange(WatermarkOpacity.SUBTLE) },
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .testTag("watermark_opacity_subtle")
-                            )
-                            WatermarkOptionPill(
-                                title = "Standard 8.5%",
-                                isSelected = watermarkOpacity == WatermarkOpacity.MEDIUM,
-                                onClick = { onWatermarkOpacityChange(WatermarkOpacity.MEDIUM) },
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .testTag("watermark_opacity_medium")
-                            )
-                            WatermarkOptionPill(
-                                title = "Clear 14%",
-                                isSelected = watermarkOpacity == WatermarkOpacity.PROMINENT,
-                                onClick = { onWatermarkOpacityChange(WatermarkOpacity.PROMINENT) },
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .testTag("watermark_opacity_prominent")
-                            )
-                        }
-
-                        Spacer(modifier = Modifier.height(12.dp))
-
-                        // Interactive live watermark preview box
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(110.dp)
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
-                                .border(1.dp, MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(12.dp))
-                                .testTag("watermark_preview_box"),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            AppWatermarkOverlay(
-                                enabled = true,
-                                style = watermarkStyle,
-                                opacity = watermarkOpacity
-                            )
-                            Text(
-                                text = "Preview: Active on all screens & tabs",
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
-                                    fontWeight = FontWeight.SemiBold
-                                )
-                            )
-                        }
-                    }
-                }
-            }
-        }
+        // Watermark runs automatically via AppWatermarkOverlay; manual style clutter hidden from consumer Essentials.
 
         // Google Play Store Auto-Updates Status & Control Card
         item {
@@ -2689,40 +2515,6 @@ fun EssentialsScreen(
                             )
                         }
                     }
-
-                    Spacer(modifier = Modifier.height(8.dp))
-
-                    OutlinedButton(
-                        onClick = {
-                            val sendIntent = Intent(Intent.ACTION_SEND).apply {
-                                type = "text/plain"
-                                putExtra(Intent.EXTRA_SUBJECT, "Baleshwar 360 v${com.example.BuildConfig.VERSION_NAME} App Bundle")
-                                putExtra(Intent.EXTRA_TEXT, "Baleshwar 360 v${com.example.BuildConfig.VERSION_NAME} (Build ${com.example.BuildConfig.VERSION_CODE}) Signed Release AAB Bundle ready for Google Play Store upload: Baleshwar360-v${com.example.BuildConfig.VERSION_NAME}-release.aab")
-                            }
-                            val shareIntent = Intent.createChooser(sendIntent, "Share AAB Release Details")
-                            context.startActivity(shareIntent)
-                        },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("export_aab_bundle_btn"),
-                        shape = RoundedCornerShape(8.dp),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.5f))
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Share,
-                            contentDescription = null,
-                            modifier = Modifier.size(14.dp),
-                            tint = MaterialTheme.colorScheme.primary
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            text = "Export AAB Release Info (v${com.example.BuildConfig.VERSION_NAME})",
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.primary
-                            )
-                        )
-                    }
                 }
             }
         }
@@ -2966,16 +2758,12 @@ fun EssentialsScreen(
             }
         }
 
-        // Google AdMob & app-ads.txt Setup and Verification Center
+        // Rate Us on Google Play Store Card
         item {
-            AdMobVerificationCard(
+            com.example.ui.components.PlayStoreRateUsCard(
                 language = language,
-                onCopyAppAdsTxt = {
-                    AdMobManager.copyAppAdsTxtSnippet(context)
-                },
-                onShareAppAdsTxt = {
-                    AdMobManager.shareAppAdsTxt(context)
-                }
+                compact = true,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
             )
         }
     }

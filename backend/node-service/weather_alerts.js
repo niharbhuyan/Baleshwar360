@@ -352,13 +352,78 @@ function aggregateOwmForecastDays(forecastJson, fallback = {}) {
 }
 
 /**
+ * Normalizes official OpenWeatherMap One Call `alerts[]` bulletins (IMD / NDMA advisories)
+ * for the Balasore coastal region.
+ */
+function normalizeOwmOfficialAlerts(rawAlerts = []) {
+  if (!Array.isArray(rawAlerts) || rawAlerts.length === 0) return [];
+  return rawAlerts
+    .filter((item) => item && (item.event || item.description))
+    .map((item, idx) => {
+      const eventName = String(item.event || 'Severe Weather Alert').trim();
+      const description = String(item.description || eventName).trim();
+      const lower = `${eventName} ${description}`.toLowerCase();
+      let severity = 'WARNING';
+      if (/\b(cyclone|red\s+alert|extremely\s+severe|emergency|tornado|evacuate)\b/i.test(lower)) {
+        severity = 'CRITICAL';
+      } else if (/\b(orange\s+alert|heatwave|thunderstorm|squall|flood|gale)\b/i.test(lower)) {
+        severity = 'URGENT';
+      }
+      let category = 'ADVISORY';
+      if (/\b(cyclone|storm|squall|thunderstorm|lightning)\b/i.test(lower)) category = 'SEVERE_WEATHER';
+      else if (/\b(rain|flood|downpour)\b/i.test(lower)) category = 'HEAVY_RAINFALL';
+      else if (/\b(wind|gale)\b/i.test(lower)) category = 'HIGH_WIND';
+      else if (/\b(heat)\b/i.test(lower)) category = 'HEATWAVE';
+
+      const startEpoch = Number(item.start);
+      const endEpoch = Number(item.end);
+      return {
+        id: `owm_official_${idx}_${crypto.createHash('sha1').update(`${eventName}:${startEpoch || 0}`).digest('hex').slice(0, 8)}`,
+        sourceType: 'OWM_OFFICIAL_ALERT',
+        senderName: String(item.sender_name || 'India Meteorological Department (OWM)').trim(),
+        event: eventName,
+        severity,
+        category,
+        title: eventName,
+        advisory: description.slice(0, 420),
+        tags: Array.isArray(item.tags) ? item.tags : [],
+        startsAt: Number.isFinite(startEpoch) && startEpoch > 0 ? new Date(startEpoch * 1000).toISOString() : null,
+        endsAt: Number.isFinite(endEpoch) && endEpoch > 0 ? new Date(endEpoch * 1000).toISOString() : null,
+      };
+    });
+}
+
+async function fetchOpenWeatherMapOneCallAlerts({
+  apiKey = (process.env.OPENWEATHERMAP_API_KEY || '').trim(),
+  fetchImpl = fetch,
+  lat = BALASORE_LAT,
+  lon = BALASORE_LON,
+} = {}) {
+  if (!apiKey || apiKey === 'YOUR_OPENWEATHERMAP_API_KEY') {
+    return [];
+  }
+  const oneCallUrl =
+    `https://api.openweathermap.org/data/3.0/onecall?lat=${lat}&lon=${lon}` +
+    `&exclude=minutely,hourly,daily&units=metric&appid=${encodeURIComponent(apiKey)}`;
+  try {
+    const res = await fetchImpl(oneCallUrl);
+    if (!res || !res.ok) return [];
+    const json = await res.json();
+    return normalizeOwmOfficialAlerts(json?.alerts);
+  } catch (_) {
+    return [];
+  }
+}
+
+/**
  * Fetches live Balasore weather & 5-day/3-hour rainfall forecast from OpenWeatherMap API
- * using OPENWEATHERMAP_API_KEY from server-side environment.
+ * using OPENWEATHERMAP_API_KEY from server-side environment, plus optional official One Call alerts.
  */
 async function fetchOpenWeatherMapBalasore({
   apiKey = (process.env.OPENWEATHERMAP_API_KEY || '').trim(),
   fetchImpl = fetch,
   supplementalDailyBuilder = null,
+  includeOneCallAlerts = true,
 } = {}) {
   if (!apiKey || apiKey === 'YOUR_OPENWEATHERMAP_API_KEY') {
     throw new Error('OPENWEATHERMAP_API_KEY is not configured');
@@ -371,9 +436,10 @@ async function fetchOpenWeatherMapBalasore({
     `https://api.openweathermap.org/data/2.5/forecast?lat=${BALASORE_LAT}&lon=${BALASORE_LON}` +
     `&units=metric&appid=${encodeURIComponent(apiKey)}`;
 
-  const [curRes, fcRes] = await Promise.all([
+  const [curRes, fcRes, officialAlerts] = await Promise.all([
     fetchImpl(currentUrl),
     fetchImpl(forecastUrl).catch(() => null),
+    includeOneCallAlerts ? fetchOpenWeatherMapOneCallAlerts({ apiKey, fetchImpl }) : Promise.resolve([]),
   ]);
 
   if (!curRes.ok) {
@@ -435,6 +501,23 @@ async function fetchOpenWeatherMapBalasore({
     rainfall3hMm,
     forecastNext6hRainMm: next6hRainMm,
   });
+
+  if (Array.isArray(officialAlerts) && officialAlerts.length > 0) {
+    alert.officialAlerts = officialAlerts;
+    const highestOfficial = [...officialAlerts].sort(
+      (a, b) => (SEVERITY_RANK[b.severity] || 1) - (SEVERITY_RANK[a.severity] || 1)
+    )[0];
+    if (!alert.isSevere || (SEVERITY_RANK[highestOfficial.severity] || 1) > (SEVERITY_RANK[alert.level] || 0)) {
+      alert.isSevere = true;
+      alert.level = highestOfficial.severity;
+      alert.category = highestOfficial.category;
+      alert.title = highestOfficial.title;
+      alert.advisory = highestOfficial.advisory;
+      alert.fingerprint = `OWM_OFFICIAL:${highestOfficial.category}:${highestOfficial.severity}`;
+    }
+  } else {
+    alert.officialAlerts = [];
+  }
 
   return {
     location: curJson.name ? `${curJson.name}, Odisha` : 'Balasore, Odisha',
@@ -903,6 +986,8 @@ module.exports = {
   validateSafeWebhookUrl,
   validateSubscriptionInput,
   evaluateBalasoreWeatherWarnings,
+  normalizeOwmOfficialAlerts,
+  fetchOpenWeatherMapOneCallAlerts,
   aggregateOwmForecastDays,
   fetchOpenWeatherMapBalasore,
   createWeatherAlertService,

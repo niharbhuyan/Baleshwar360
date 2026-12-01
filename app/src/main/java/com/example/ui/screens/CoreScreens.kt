@@ -610,53 +610,11 @@ fun TourismScreen(
                     modifier = Modifier.testTag("home_five_day_forecast_chart_widget")
                 )
 
-                com.example.ui.components.LocalWeatherDashboard(
-                    language = language,
-                    initialFahrenheit = isFahrenheit,
-                    onToggleTempUnit = { onToggleTempUnit() },
-                    onOpenFullForecast = onNavigateToWeather
-                )
-
                 com.example.ui.components.OdishaCoastalSeismicAlertsCard(
                     language = language
                 )
 
                 com.example.ui.components.BalasoreLocalFestivalCalendarComponent(
-                    language = language
-                )
-
-                OpenWeatherMapDashboardCardComponent(
-                    currentWeather = openWeatherCurrent,
-                    sevenDayForecast = openWeatherSevenDayForecast,
-                    isLoading = isOpenWeatherLoading,
-                    language = language,
-                    isFahrenheit = isFahrenheit,
-                    onToggleTempUnit = onToggleTempUnit,
-                    onRefresh = onRefreshOpenWeather,
-                    onOpenFullScreen = onNavigateToWeather,
-                    onConfigureApiKey = onNavigateToWeather
-                )
-
-                com.example.ui.components.WeatherDetailsCard(
-                    weather = weather,
-                    openWeatherCurrent = openWeatherCurrent,
-                    sevenDayForecast = openWeatherSevenDayForecast,
-                    fallbackForecastDays = forecastDays,
-                    language = language,
-                    isFahrenheit = isFahrenheit,
-                    onToggleTempUnit = onToggleTempUnit,
-                    onRefresh = {
-                        onRefreshWeather()
-                        onRefreshOpenWeather()
-                    }
-                )
-
-                BalasoreSevenDayWeatherTrendsRechartsCard(
-                    language = language,
-                    isFahrenheit = isFahrenheit
-                )
-
-                ChandipurTidalAnalyticsDashboard(
                     language = language
                 )
             }
@@ -1474,7 +1432,15 @@ fun TourismScreen(
             )
         }
 
-        // 7. General App Feedback & Rating Form Card (persisted to Room & Cloud Firestore for analysis)
+        // 7. Rate Us on Google Play Store Card
+        item {
+            com.example.ui.components.PlayStoreRateUsCard(
+                language = language,
+                modifier = Modifier.padding(horizontal = 16.dp)
+            )
+        }
+
+        // 8. General App Feedback & Rating Form Card (persisted to Room & Cloud Firestore for analysis)
         item {
             FeedbackFormCard(
                 language = language,

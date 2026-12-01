@@ -195,23 +195,47 @@ fun BalasoreQuickHubSheet(
                 }
             ),
             QuickHubSubMenuItem(
-                id = "admin_moderation",
-                category = QuickHubMenuCategory.CIVIC_NEWS,
-                titleEn = "Moderator Panel",
-                titleOd = "ମଡରେଟର୍ ପ୍ୟାନେଲ୍",
-                subtitleEn = "Approve News, Reviews & Photos",
-                subtitleOd = "ଖବର ଓ ପର୍ଯ୍ୟଟନ ସମୀକ୍ଷା ଯାଞ୍ଚ",
-                badgeEn = "MODERATION",
-                icon = Icons.Default.VerifiedUser,
-                iconTint = Color(0xFF6D28D9),
-                lightBg = Color(0xFFEDE9FE),
-                lightBorder = Color(0xFFC4B5FD),
-                testTag = "quick_hub_moderator_btn",
+                id = "rate_on_play_store",
+                category = QuickHubMenuCategory.CULTURE_SYSTEM,
+                titleEn = "Rate Us on Play Store",
+                titleOd = "ପ୍ଲେ ଷ୍ଟୋରରେ ରେଟିଂ ଦିଅନ୍ତୁ",
+                subtitleEn = "Support Baleshwar 360 with a review",
+                subtitleOd = "ଗୁଗୁଲ୍ ପ୍ଲେ ରେଟିଂ ଓ ସମୀକ୍ଷା ଦିଅନ୍ତୁ",
+                badgeEn = "RATE APP",
+                icon = Icons.Default.Star,
+                iconTint = Color(0xFFD97706),
+                lightBg = Color(0xFFFFFBEB),
+                lightBorder = Color(0xFFFDE68A),
+                testTag = "quick_hub_rate_us_btn",
                 onClickAction = {
                     onDismiss()
-                    onOpenFeatureSheet(UniqueFeatureSheetType.ADMIN_MODERATOR_PANEL)
+                    com.example.util.PlayStoreReviewManager.openPlayStoreListing(context, markAsRated = true)
                 }
-            ),
+            )
+        ) + if (com.example.BuildConfig.DEBUG) {
+            listOf(
+                QuickHubSubMenuItem(
+                    id = "admin_moderation",
+                    category = QuickHubMenuCategory.CIVIC_NEWS,
+                    titleEn = "Moderator Panel",
+                    titleOd = "ମଡରେଟର୍ ପ୍ୟାନେଲ୍",
+                    subtitleEn = "Approve News, Reviews & Photos",
+                    subtitleOd = "ଖବର ଓ ପର୍ଯ୍ୟଟନ ସମୀକ୍ଷା ଯାଞ୍ଚ",
+                    badgeEn = "MODERATION",
+                    icon = Icons.Default.VerifiedUser,
+                    iconTint = Color(0xFF6D28D9),
+                    lightBg = Color(0xFFEDE9FE),
+                    lightBorder = Color(0xFFC4B5FD),
+                    testTag = "quick_hub_moderator_btn",
+                    onClickAction = {
+                        onDismiss()
+                        onOpenFeatureSheet(UniqueFeatureSheetType.ADMIN_MODERATOR_PANEL)
+                    }
+                )
+            )
+        } else {
+            emptyList()
+        } + listOf(
 
             // --- COASTAL & WEATHER SUB-MENUS ---
             QuickHubSubMenuItem(
@@ -358,6 +382,24 @@ fun BalasoreQuickHubSheet(
                 onClickAction = {
                     onDismiss()
                     onOpenFeatureSheet(UniqueFeatureSheetType.OFFLINE_MODE_MANAGER)
+                }
+            ),
+            QuickHubSubMenuItem(
+                id = "fuel_gas_utilities",
+                category = QuickHubMenuCategory.TRANSIT_SOS,
+                titleEn = "Gas Agencies & Petrol Pumps",
+                titleOd = "ଗ୍ୟାସ୍ ଏଜେନ୍ସି ଓ ପେଟ୍ରୋଲ୍ ପମ୍ପ",
+                subtitleEn = "Indane, Bharatgas, HP, CNG & EV Chargers",
+                subtitleOd = "ଇଣ୍ଡେନ୍, ଭାରତ ଗ୍ୟାସ୍, HP, CNG ଓ EV ଚାର୍ଜର୍",
+                badgeEn = "50 STATIONS",
+                icon = Icons.Default.LocalGasStation,
+                iconTint = Color(0xFFEA580C),
+                lightBg = Color(0xFFFFF7ED),
+                lightBorder = Color(0xFFFED7AA),
+                testTag = "quick_hub_fuel_gas_btn",
+                onClickAction = {
+                    onDismiss()
+                    onOpenFeatureSheet(UniqueFeatureSheetType.BALASORE_FUEL_GAS_UTILITIES)
                 }
             ),
 

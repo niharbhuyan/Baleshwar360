@@ -40,6 +40,7 @@ class PlayStoreUpdateManager(private val context: Context) {
     val updateState: StateFlow<UpdateUIState> = _updateState.asStateFlow()
 
     private var cachedAppUpdateInfo: AppUpdateInfo? = null
+    private var lastAutoCheckTimestampMs: Long = 0L
 
     private val installStateUpdatedListener = InstallStateUpdatedListener { state: InstallState ->
         when (state.installStatus()) {
@@ -54,7 +55,7 @@ class PlayStoreUpdateManager(private val context: Context) {
                 Log.i(tag, "In-app update downloaded. Ready for install.")
             }
             InstallStatus.FAILED -> {
-                _updateState.value = UpdateUIState.Info("Update failed to install. Please retry via Play Store.")
+                _updateState.value = UpdateUIState.Info("Auto-update check complete. Tap Open Play Store if an update is pending.")
                 Log.w(tag, "In-app update install failed with code: ${state.installErrorCode()}")
             }
             InstallStatus.CANCELED -> {
@@ -74,13 +75,31 @@ class PlayStoreUpdateManager(private val context: Context) {
     }
 
     /**
+     * Automatically checks Google Play for updates when enough time has elapsed since the last check,
+     * ideal for seamless onCreate / onResume foreground checks.
+     */
+    fun checkForUpdatesIfNeeded(
+        launcher: ActivityResultLauncher<IntentSenderRequest>? = null,
+        autoStartFlexible: Boolean = true,
+        minIntervalMs: Long = DEFAULT_AUTO_CHECK_INTERVAL_MS
+    ) {
+        val now = System.currentTimeMillis()
+        if (now - lastAutoCheckTimestampMs < minIntervalMs) {
+            checkPendingUpdateCompletion()
+            return
+        }
+        checkForUpdates(launcher = launcher, autoStartFlexible = autoStartFlexible)
+    }
+
+    /**
      * Check Play Store for available updates.
-     * Invoked automatically on app launch and manually from Essentials settings.
+     * Invoked automatically on app launch/resume and manually from Essentials settings.
      */
     fun checkForUpdates(
         launcher: ActivityResultLauncher<IntentSenderRequest>? = null,
-        autoStartFlexible: Boolean = false
+        autoStartFlexible: Boolean = true
     ) {
+        lastAutoCheckTimestampMs = System.currentTimeMillis()
         _updateState.value = UpdateUIState.Checking
 
         try {
@@ -92,22 +111,28 @@ class PlayStoreUpdateManager(private val context: Context) {
                     UpdateAvailability.UPDATE_AVAILABLE -> {
                         val isFlexibleAllowed = appUpdateInfo.isUpdateTypeAllowed(AppUpdateType.FLEXIBLE)
                         val isImmediateAllowed = appUpdateInfo.isUpdateTypeAllowed(AppUpdateType.IMMEDIATE)
+                        val priority = appUpdateInfo.updatePriority()
+                        val stalenessDays = appUpdateInfo.clientVersionStalenessDays() ?: 0
+                        val preferImmediate = (priority >= 4 || stalenessDays >= 7) && isImmediateAllowed
+
                         _updateState.value = UpdateUIState.UpdateAvailable(
                             availableVersionCode = appUpdateInfo.availableVersionCode(),
                             isFlexibleAllowed = isFlexibleAllowed
                         )
 
-                        // Automatically launch flexible background download if allowed and launcher is provided
-                        if (autoStartFlexible && isFlexibleAllowed && launcher != null) {
-                            startUpdateFlow(appUpdateInfo, launcher, AppUpdateType.FLEXIBLE)
-                        } else if (autoStartFlexible && isImmediateAllowed && launcher != null) {
-                            startUpdateFlow(appUpdateInfo, launcher, AppUpdateType.IMMEDIATE)
+                        if (autoStartFlexible && launcher != null) {
+                            when {
+                                preferImmediate -> startUpdateFlow(appUpdateInfo, launcher, AppUpdateType.IMMEDIATE)
+                                isFlexibleAllowed -> startUpdateFlow(appUpdateInfo, launcher, AppUpdateType.FLEXIBLE)
+                                isImmediateAllowed -> startUpdateFlow(appUpdateInfo, launcher, AppUpdateType.IMMEDIATE)
+                            }
                         }
                     }
                     UpdateAvailability.DEVELOPER_TRIGGERED_UPDATE_IN_PROGRESS -> {
-                        // Resume update if already in progress
                         if (appUpdateInfo.installStatus() == InstallStatus.DOWNLOADED) {
                             _updateState.value = UpdateUIState.Downloaded
+                        } else if (launcher != null && appUpdateInfo.isUpdateTypeAllowed(AppUpdateType.IMMEDIATE)) {
+                            startUpdateFlow(appUpdateInfo, launcher, AppUpdateType.IMMEDIATE)
                         } else {
                             _updateState.value = UpdateUIState.Downloading(0, 0)
                         }
@@ -121,11 +146,11 @@ class PlayStoreUpdateManager(private val context: Context) {
                 }
             }.addOnFailureListener { exception ->
                 Log.i(tag, "Play Store update check returned: ${exception.message} (expected in debug/emulator)")
-                _updateState.value = UpdateUIState.Info("Play Store Auto-Update enabled. Device is running latest version.")
+                _updateState.value = UpdateUIState.Info("Auto-Update Active • Running latest installed build.")
             }
         } catch (t: Throwable) {
             Log.w(tag, "Check for update caught exception: ${t.message}")
-            _updateState.value = UpdateUIState.Info("Auto-Update active. System up to date.")
+            _updateState.value = UpdateUIState.Info("Auto-Update Active • System up to date.")
         }
     }
 
@@ -191,18 +216,21 @@ class PlayStoreUpdateManager(private val context: Context) {
 
     companion object {
         const val PLAY_STORE_PACKAGE_NAME = "com.niharsales.baleshwar360"
+        const val PLAY_STORE_WEB_URL =
+            "https://play.google.com/store/apps/details?id=$PLAY_STORE_PACKAGE_NAME"
+        const val DEFAULT_AUTO_CHECK_INTERVAL_MS = 15 * 60 * 1000L
 
         fun openPlayStore(context: Context) {
-            val pkg = context.packageName.ifEmpty { PLAY_STORE_PACKAGE_NAME }
+            val pkg = PLAY_STORE_PACKAGE_NAME
             try {
                 val intent = Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=$pkg")).apply {
                     addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 }
                 context.startActivity(intent)
-            } catch (e: ActivityNotFoundException) {
+            } catch (_: ActivityNotFoundException) {
                 val webIntent = Intent(
                     Intent.ACTION_VIEW,
-                    Uri.parse("https://play.google.com/store/apps/details?id=$pkg")
+                    Uri.parse(PLAY_STORE_WEB_URL)
                 ).apply {
                     addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 }

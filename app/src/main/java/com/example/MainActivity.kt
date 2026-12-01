@@ -617,9 +617,23 @@ fun BalasoreApp(
         Unit
     }
 
-    // Auto-check for updates on app launch
+    // Auto-check for updates on app launch & automatically on foreground resume
+    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
     LaunchedEffect(updateManager) {
-        updateManager?.checkForUpdates(launcher = updateLauncher, autoStartFlexible = true)
+        updateManager?.checkForUpdatesIfNeeded(launcher = updateLauncher, autoStartFlexible = true)
+    }
+    androidx.compose.runtime.DisposableEffect(lifecycleOwner, updateManager) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+                updateManager?.checkPendingUpdateCompletion()
+                updateManager?.checkForUpdatesIfNeeded(launcher = updateLauncher, autoStartFlexible = true)
+                viewModel.autoRefreshOnForegroundResume()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+        }
     }
 
     // Analytics tracking for screen views & feature engagements
@@ -916,11 +930,16 @@ fun BalasoreApp(
                                 },
                                 Triple("submenu_news_saved", if (activeLang == AppLanguage.ODIA) "🔖 ସଂରକ୍ଷିତ" else "🔖 Saved") {
                                     viewModel.setNewsCategory("Saved Bookmarks")
-                                },
-                                Triple("submenu_news_moderate", if (activeLang == AppLanguage.ODIA) "🛡️ ମଡରେସନ୍" else "🛡️ Moderate") {
-                                    viewModel.openFeatureSheet(UniqueFeatureSheetType.ADMIN_MODERATOR_PANEL)
                                 }
-                            )
+                            ) + if (com.example.BuildConfig.DEBUG) {
+                                listOf(
+                                    Triple("submenu_news_moderate", if (activeLang == AppLanguage.ODIA) "🛡️ ମଡରେସନ୍" else "🛡️ Moderate") {
+                                        viewModel.openFeatureSheet(UniqueFeatureSheetType.ADMIN_MODERATOR_PANEL)
+                                    }
+                                )
+                            } else {
+                                emptyList()
+                            }
                             3 -> listOf(
                                 Triple("submenu_wx_openweather", if (activeLang == AppLanguage.ODIA) "🌦️ ଲାଇଭ୍ ପାଣିପାଗ" else "🌦️ OpenWeather & AQI") {
                                     viewModel.openFeatureSheet(UniqueFeatureSheetType.OPEN_WEATHER_MAP)
@@ -2189,7 +2208,10 @@ fun BalasoreApp(
                         onForceSyncAll = { viewModel.forceSyncAllData() },
                         onToggleAutoRefresh = { viewModel.setHourlyAutoRefreshEnabled(it) },
                         onSetFrequency = { viewModel.setAutoUpdateFrequency(it) },
-                        onCheckForUpdates = { viewModel.checkForAppUpdates() },
+                        onCheckForUpdates = {
+                            updateManager?.checkForUpdates(updateLauncher, autoStartFlexible = true)
+                            viewModel.checkForAppUpdates()
+                        },
                         onClose = { viewModel.closeFeatureSheet() },
                         onOpenFeatureSheet = { viewModel.openFeatureSheet(it) }
                     )
@@ -3317,6 +3339,17 @@ fun BalasoreApp(
                         com.example.ui.features.nextgen.OfflineCycloneSosBeaconSheet(
                             language = uiState.language,
                             onClose = { viewModel.closeFeatureSheet() }
+                        )
+                    }
+                }
+                UniqueFeatureSheetType.BALASORE_FUEL_GAS_UTILITIES -> {
+                    ModalBottomSheet(
+                        onDismissRequest = { viewModel.closeFeatureSheet() },
+                        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+                    ) {
+                        com.example.ui.features.utilities.FuelGasUtilitiesDirectorySheet(
+                            language = uiState.language,
+                            onDismiss = { viewModel.closeFeatureSheet() }
                         )
                     }
                 }

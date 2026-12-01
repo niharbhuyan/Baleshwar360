@@ -1540,9 +1540,6 @@ fun NewsScreen(
                                     onClick = {
                                         fcmLocalEnabled = !fcmLocalEnabled
                                         com.example.data.fcm.FcmManager.setBreakingNewsEnabled(context, fcmLocalEnabled)
-                                        if (fcmLocalEnabled) {
-                                            com.example.data.fcm.FcmManager.triggerSampleBreakingNews(context)
-                                        }
                                     },
                                     label = { Text(if (language == AppLanguage.ODIA) "ସ୍ଥାନୀୟ" else "Local", fontSize = 10.sp) },
                                     modifier = Modifier.testTag("fcm_toggle_local_chip")
@@ -1552,9 +1549,6 @@ fun NewsScreen(
                                     onClick = {
                                         fcmCoastalEnabled = !fcmCoastalEnabled
                                         com.example.data.fcm.FcmManager.setDefenseAdvisoriesEnabled(context, fcmCoastalEnabled)
-                                        if (fcmCoastalEnabled) {
-                                            com.example.data.fcm.FcmManager.triggerSampleWeatherAlert(context)
-                                        }
                                     },
                                     label = { Text(if (language == AppLanguage.ODIA) "ଉପକୂଳ ସତର୍କତା" else "Coastal Alerts", fontSize = 10.sp) },
                                     modifier = Modifier.testTag("fcm_toggle_coastal_alerts_chip")
@@ -1564,9 +1558,6 @@ fun NewsScreen(
                                     onClick = {
                                         fcmWeatherEnabled = !fcmWeatherEnabled
                                         com.example.data.fcm.FcmManager.setWeatherAlertsEnabled(context, fcmWeatherEnabled)
-                                        if (fcmWeatherEnabled) {
-                                            com.example.data.fcm.FcmManager.triggerSampleWeatherAlert(context)
-                                        }
                                     },
                                     label = { Text(if (language == AppLanguage.ODIA) "ପାଣିପାଗ" else "Weather", fontSize = 10.sp) },
                                     modifier = Modifier.testTag("fcm_toggle_weather_chip")

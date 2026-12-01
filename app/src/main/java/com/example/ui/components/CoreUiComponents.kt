@@ -3291,26 +3291,6 @@ fun AppSettingsSheet(
                         )
                     }
 
-                    if (isChandipurHighTideAlertsEnabled) {
-                        OutlinedButton(
-                            onClick = onTestChandipurHighTidePush,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .testTag("settings_test_high_tide_push_btn"),
-                            shape = RoundedCornerShape(10.dp)
-                        ) {
-                            Text(
-                                text = if (language == AppLanguage.ODIA) {
-                                    "🔔 ବର୍ତ୍ତମାନ ଉଚ୍ଚ ଜୁଆର ଆଲର୍ଟ ପରୀକ୍ଷା କରନ୍ତୁ"
-                                } else {
-                                    "🔔 Send Chandipur High Tide Alert Now (Local Tidal Data)"
-                                },
-                                fontSize = 11.5.sp,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-                    }
-
                     // Proactive 'Safe Tide Reminder' (30 Minutes Before Safe Walking Window) Toggle & Sound Settings
                     val tideReminderConfig by com.example.data.notification.ChandipurTideReminderPreferences.configFlow.collectAsState()
                     androidx.compose.runtime.LaunchedEffect(Unit) {
@@ -3519,24 +3499,6 @@ fun AppSettingsSheet(
                         )
                     }
 
-                    val firstSub = roomSelectedCategories.firstOrNull() ?: subscribedNewsCategories.firstOrNull() ?: "Politics"
-                    OutlinedButton(
-                        onClick = { onTestCategoryPushAlert(firstSub) },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("settings_test_category_push_btn"),
-                        shape = RoundedCornerShape(10.dp)
-                    ) {
-                        Text(
-                            text = if (language == AppLanguage.ODIA) {
-                                "🔔 '$firstSub' Firestore ପୁଶ୍ ଆଲର୍ଟ ପରୀକ୍ଷା କରନ୍ତୁ"
-                            } else {
-                                "🔔 Trigger '$firstSub' Firestore Document Push Alert"
-                            },
-                            fontSize = 11.5.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
                 }
             }
 
@@ -3638,29 +3600,6 @@ fun AppSettingsSheet(
                         }
                     }
 
-                    // Simulate Low Battery (<20%) Switch for instant verification
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = if (language == AppLanguage.ODIA) "🧪 <20% କମ୍ ବ୍ୟାଟେରୀ ମୋଡ୍ ପରୀକ୍ଷା କରନ୍ତୁ (14%)" else "🧪 Simulate <20% Low Battery Level (14%)",
-                            fontSize = 11.5.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = Color(0xFF78350F)
-                        )
-                        Switch(
-                            checked = simulateLowBattery,
-                            onCheckedChange = { sim ->
-                                simulateLowBattery = sim
-                                com.example.data.sync.SyncManager.setSimulateLowBatteryEnabled(context, sim)
-                                com.example.data.sync.SyncManager.schedulePeriodicSync(context)
-                            },
-                            modifier = Modifier.testTag("settings_simulate_low_battery_switch")
-                        )
-                    }
-
                     OutlinedButton(
                         onClick = {
                             try {
@@ -3758,6 +3697,7 @@ fun AppSettingsSheet(
                 )
             }
             LanguageSwitcherBannerCard(currentLanguage = language, onLanguageSelected = onLanguageChange)
+            PlayStoreRateUsCard(language = language, compact = true)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = onOpenAppHealth, modifier = Modifier.weight(1f)) {
                     Text("Battery & Connectivity")
