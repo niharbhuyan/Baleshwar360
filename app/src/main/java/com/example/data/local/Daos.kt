@@ -152,6 +152,24 @@ interface HotspotDao {
     @Query("SELECT * FROM tourism_hotspots WHERE name LIKE '%' || :query || '%' OR odiaName LIKE '%' || :query || '%' OR hindiName LIKE '%' || :query || '%' OR shortDescription LIKE '%' || :query || '%' OR highlights LIKE '%' || :query || '%' ORDER BY distanceKmFromBls ASC")
     fun searchHotspots(query: String): Flow<List<HotspotEntity>>
 
+    @Query(
+        """
+        SELECT * FROM tourism_hotspots
+        WHERE (:category = 'All' OR :category = '' OR LOWER(category) = LOWER(:category))
+          AND (
+            :query = ''
+            OR name LIKE '%' || :query || '%'
+            OR odiaName LIKE '%' || :query || '%'
+            OR hindiName LIKE '%' || :query || '%'
+            OR shortDescription LIKE '%' || :query || '%'
+            OR fullDescription LIKE '%' || :query || '%'
+            OR highlights LIKE '%' || :query || '%'
+          )
+        ORDER BY distanceKmFromBls ASC
+        """
+    )
+    fun searchAndFilterHotspots(query: String, category: String): Flow<List<HotspotEntity>>
+
     @Query("SELECT COUNT(*) FROM tourism_hotspots")
     suspend fun getCount(): Int
 

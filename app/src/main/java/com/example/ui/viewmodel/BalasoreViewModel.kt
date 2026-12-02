@@ -2148,6 +2148,7 @@ class BalasoreViewModel(
                 lastSyncStatusMessage = "Fetching new local stories & telemetry from server..."
             )
             fetchRealTimeWeather()
+            fetchOpenWeatherData()
             fetchLiveEmergencyAlerts()
             refreshDailyPulse()
             try {
@@ -2813,10 +2814,14 @@ class BalasoreViewModel(
             viewModelScope.launch {
                 _uiState.value = _uiState.value.copy(isRefreshing = true)
                 fetchRealTimeWeather()
+                fetchOpenWeatherData()
                 fetchLiveEmergencyAlerts()
                 refreshDailyPulse()
                 try {
                     newsRepo?.refreshNews()
+                } catch (_: Throwable) {}
+                try {
+                    tourismRepo?.refreshHotspots()
                 } catch (_: Throwable) {}
                 try {
                     civicReportRepo?.autoProgressReports()
@@ -2863,6 +2868,7 @@ class BalasoreViewModel(
             viewModelScope.launch {
                 _uiState.value = _uiState.value.copy(isRefreshing = true)
                 fetchRealTimeWeather()
+                fetchOpenWeatherData()
                 fetchLiveEmergencyAlerts()
                 refreshDailyPulse()
                 try {
@@ -2870,6 +2876,9 @@ class BalasoreViewModel(
                 } catch (_: Throwable) {}
                 try {
                     newsRepo?.refreshNews()
+                } catch (_: Throwable) {}
+                try {
+                    tourismRepo?.refreshHotspots()
                 } catch (_: Throwable) {}
                 kotlinx.coroutines.delay(700)
                 val timeStr = java.text.SimpleDateFormat("hh:mm a", java.util.Locale.getDefault()).format(java.util.Date())
@@ -2904,6 +2913,9 @@ class BalasoreViewModel(
                 refreshDailyPulse()
                 try {
                     civicReportRepo?.autoProgressReports()
+                } catch (_: Throwable) {}
+                try {
+                    tourismRepo?.refreshHotspots()
                 } catch (_: Throwable) {}
                 if (injectedNewsRepo == null) {
                     try {

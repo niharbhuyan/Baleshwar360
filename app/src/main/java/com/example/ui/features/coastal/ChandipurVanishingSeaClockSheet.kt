@@ -769,7 +769,7 @@ fun ChandipurVanishingSeaClockSheet(
                                     else
                                         "High tide safety alert: When the tide reverses, water rushes back rapidly across the flat seabed. Return to the beach embankment before the safe walk window ends."
                                 }
-                                val locale = if (language == AppLanguage.ODIA) Locale("or", "IN") else Locale.ENGLISH
+                                val locale = if (language == AppLanguage.ODIA) Locale.forLanguageTag("or-IN") else Locale.ENGLISH
                                 try {
                                     ttsEngine?.language = locale
                                 } catch (_: Exception) {}

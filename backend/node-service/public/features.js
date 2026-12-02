@@ -803,10 +803,23 @@
     `).join('');
   }
 
-  async function loadCivicReports() {
+  function waitForAnimationMs(ms) {
+    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      return Promise.resolve();
+    }
+    return new Promise((resolve) => window.setTimeout(resolve, ms));
+  }
+
+  async function loadCivicReports(options = {}) {
+    const { animateOut = false, highlightId = null } = options;
     const grid = document.getElementById('civicReportsGrid');
     const countBadge = document.getElementById('civicCountBadge');
     if (!grid) return;
+
+    if (animateOut && grid.querySelector('.civic-card')) {
+      grid.classList.add('is-filtering-out');
+      await waitForAnimationMs(150);
+    }
 
     const params = new URLSearchParams({ category: civicCategory, status: civicStatus });
     try {
@@ -818,18 +831,25 @@
         countBadge.textContent = `${data.count || 0} / ${data.totalCount || 0} Reports`;
       }
 
+      grid.classList.remove('is-filtering-out');
+
       if (!reports.length) {
-        grid.innerHTML = '<div class="news-empty"><p>No civic reports match this filter.</p></div>';
+        grid.innerHTML = '<div class="news-empty civic-card is-entering"><p>No civic reports match this filter.</p></div>';
         return;
       }
 
-      grid.innerHTML = reports.map((rep) => {
+      grid.innerHTML = reports.map((rep, idx) => {
         const galleryHtml = renderCivicPhotoGalleryHtml(rep);
+        const isHighlighted = highlightId && rep.id === highlightId;
+        const cardClasses = isHighlighted
+          ? 'civic-card is-status-updated'
+          : 'civic-card is-entering';
+        const pillClasses = `civic-status-pill ${esc(rep.status)}${isHighlighted ? ' is-pulsing' : ''}`;
         return `
-          <article class="civic-card" data-civic-id="${esc(rep.id)}">
+          <article class="${cardClasses}" data-civic-id="${esc(rep.id)}" data-civic-status="${esc(rep.status)}" style="--civic-index: ${Math.min(idx, 10)};">
             <div class="loc-card-top">
               <span class="badge">${esc(rep.category)}</span>
-              <span class="civic-status-pill ${esc(rep.status)}">${esc(civicStatusLabel(rep.status))}</span>
+              <span class="${pillClasses}">${esc(civicStatusLabel(rep.status))}</span>
             </div>
             ${galleryHtml}
             <h3 style="margin:2px 0;font-size:0.95rem;">${esc(rep.title)}</h3>
@@ -867,6 +887,7 @@
         window.dispatchEvent(new CustomEvent('baleshwar:civicchange', { detail: { reports } }));
       }
     } catch (_) {
+      grid.classList.remove('is-filtering-out');
       grid.innerHTML = '<div class="news-empty"><p>Unable to load Civic Eye reports right now.</p></div>';
     }
   }
@@ -885,16 +906,18 @@
       catChips.addEventListener('click', (e) => {
         const btn = e.target.closest('button[data-civic-cat]');
         if (!btn) return;
-        civicCategory = btn.dataset.civicCat || 'ALL';
+        const nextCat = btn.dataset.civicCat || 'ALL';
+        if (nextCat === civicCategory) return;
+        civicCategory = nextCat;
         catChips.querySelectorAll('.chip').forEach((c) => c.classList.toggle('active', c === btn));
-        loadCivicReports();
+        loadCivicReports({ animateOut: true });
       });
     }
 
     if (statusFilter) {
       statusFilter.addEventListener('change', (e) => {
         civicStatus = e.target.value || 'ALL';
-        loadCivicReports();
+        loadCivicReports({ animateOut: true });
       });
     }
 
@@ -976,7 +999,7 @@
             statusEl.className = 'form-status success';
             statusEl.textContent = 'Civic Eye report published!';
           }
-          loadCivicReports();
+          loadCivicReports({ highlightId: json?.report?.id || null });
           window.dispatchEvent(new CustomEvent('baleshwar:civicchange'));
         } catch (err) {
           if (statusEl) {
@@ -1022,7 +1045,7 @@
         try {
           const res = await fetch(`/api/civic/reports/${encodeURIComponent(id)}/upvote`, { method: 'POST' });
           if (res.ok) {
-            await loadCivicReports();
+            await loadCivicReports({ highlightId: id });
             window.dispatchEvent(new CustomEvent('baleshwar:civicchange'));
           }
         } finally {
@@ -1034,12 +1057,35 @@
         const sel = e.target.closest('select[data-status-id]');
         if (!sel) return;
         const id = sel.dataset.statusId;
+        const newStatus = sel.value;
+        const cardEl = sel.closest('.civic-card');
+        const pillEl = cardEl ? cardEl.querySelector('.civic-status-pill') : null;
+
+        if (cardEl) {
+          cardEl.classList.remove('is-entering', 'is-status-updated');
+          cardEl.classList.add('is-status-updating');
+          cardEl.setAttribute('data-civic-status', newStatus);
+        }
+        if (pillEl) {
+          pillEl.className = `civic-status-pill ${newStatus} is-pulsing`;
+          pillEl.textContent = civicStatusLabel(newStatus);
+        }
+
         await fetch(`/api/civic/reports/${encodeURIComponent(id)}/status`, {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ status: sel.value }),
+          body: JSON.stringify({ status: newStatus }),
         });
-        await loadCivicReports();
+
+        // If an active status filter is selected and the updated report no longer matches, play exit animation first
+        if (cardEl && civicStatus !== 'ALL' && newStatus !== civicStatus) {
+          cardEl.classList.remove('is-status-updating');
+          cardEl.classList.add('is-exiting');
+          await waitForAnimationMs(165);
+          await loadCivicReports({ animateOut: false });
+        } else {
+          await loadCivicReports({ animateOut: false, highlightId: id });
+        }
         window.dispatchEvent(new CustomEvent('baleshwar:civicchange'));
       });
     }

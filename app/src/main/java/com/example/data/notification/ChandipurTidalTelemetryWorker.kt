@@ -59,7 +59,8 @@ class ChandipurTidalTelemetryWorker(
         Log.d(TAG, "ChandipurTidalTelemetryWorker: Initiating tidal telemetry evaluation...")
 
         // 1. Verify user notification preference and master sync switches
-        val isTideAlertEnabled = LocalTideCalculationEngine.isSafeTideReminderEnabled(context)
+        val isTideAlertEnabled = LocalTideCalculationEngine.isSafeTideReminderEnabled(context) ||
+            TideAndWeatherNotificationManager.isTideAlertsEnabled(context)
         val isWalkWindowAlertEnabled = TideAndWeatherNotificationManager.isWalkWindowAlertsEnabled(context)
 
         val forceTrigger = inputData.getBoolean(KEY_FORCE_TRIGGER, false)

@@ -637,7 +637,7 @@ fun ChandipurTideReminderSettingsScreen(
                                 }
                             }
 
-                            // High Tide (-30m) Row
+                            // High Tide (-30m) Row + Background WorkManager Task Status
                             Surface(
                                 shape = RoundedCornerShape(14.dp),
                                 color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.45f),
@@ -645,42 +645,94 @@ fun ChandipurTideReminderSettingsScreen(
                                     .fillMaxWidth()
                                     .testTag("tide_high_reminder_schedule_row")
                             ) {
-                                Row(
+                                Column(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .padding(12.dp),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
-                                    Column(
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .padding(end = 8.dp),
-                                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        Text(
-                                            text = if (isOdia) "ଉଚ୍ଚ ଜୁଆର (High Tide) ୩୦ ମିନିଟ୍ ପୂର୍ବରୁ" else "High Tide Push (-30 min)",
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            fontWeight = FontWeight.Bold,
-                                            color = MaterialTheme.colorScheme.onSurface
-                                        )
-                                        Text(
-                                            text = if (isOdia) "ଆଲର୍ଟ: $highAlertLabel • ଉଚ୍ଚ ଜୁଆର: $highPeakLabel (ତଟକୁ ଫେରିବା ସତର୍କତା)"
-                                            else "Push at $highAlertLabel • Peak High Tide $highPeakLabel (Return-to-shore warning)",
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        Column(
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .padding(end = 8.dp),
+                                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                                        ) {
+                                            Text(
+                                                text = if (isOdia) "ଉଚ୍ଚ ଜୁଆର (High Tide) ୩୦ ମିନିଟ୍ ପୂର୍ବରୁ" else "High Tide Push (-30 min • WorkManager)",
+                                                style = MaterialTheme.typography.bodyMedium,
+                                                fontWeight = FontWeight.Bold,
+                                                color = MaterialTheme.colorScheme.onSurface
+                                            )
+                                            Text(
+                                                text = if (isOdia) "ଆଲର୍ଟ: $highAlertLabel • ଉଚ୍ଚ ଜୁଆର: $highPeakLabel (ତଟକୁ ଫେରିବା ସତର୍କତା)"
+                                                else "Push at $highAlertLabel • Peak High Tide $highPeakLabel (Return-to-shore warning)",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                        Switch(
+                                            checked = config.notifyBeforeHighTide,
+                                            enabled = config.is30MinReminderEnabled,
+                                            onCheckedChange = { enabled ->
+                                                ChandipurTideReminderPreferences.setNotifyBeforeHighTide(context, enabled)
+                                            },
+                                            modifier = Modifier
+                                                .minimumInteractiveComponentSize()
+                                                .testTag("tide_reminder_high_tide_switch")
                                         )
                                     }
-                                    Switch(
-                                        checked = config.notifyBeforeHighTide,
-                                        enabled = config.is30MinReminderEnabled,
-                                        onCheckedChange = { enabled ->
-                                            ChandipurTideReminderPreferences.setNotifyBeforeHighTide(context, enabled)
-                                        },
-                                        modifier = Modifier
-                                            .minimumInteractiveComponentSize()
-                                            .testTag("tide_reminder_high_tide_switch")
-                                    )
+
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            text = if (config.is30MinReminderEnabled && config.notifyBeforeHighTide) {
+                                                if (isOdia) "WorkManager ସକ୍ରିୟ • ଆଗାମୀ ଜୁଆର ୩୦ମି ପୂର୍ବରୁ ନୋଟିଫିକେସନ୍"
+                                                else "WorkManager Active • Scheduled 30m before $highPeakLabel"
+                                            } else {
+                                                if (isOdia) "WorkManager ଉଚ୍ଚ ଜୁଆର ଟାସ୍କ ବନ୍ଦ ଅଛି"
+                                                else "WorkManager High Tide Task Paused"
+                                            },
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = if (config.is30MinReminderEnabled && config.notifyBeforeHighTide) {
+                                                MaterialTheme.colorScheme.primary
+                                            } else {
+                                                MaterialTheme.colorScheme.onSurfaceVariant
+                                            },
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        OutlinedButton(
+                                            onClick = {
+                                                com.example.data.notification.ChandipurHighTideAlertWorker.enqueueImmediateEvaluation(
+                                                    context = context,
+                                                    forceNotification = true,
+                                                    leadMinutes = 30
+                                                )
+                                                Toast.makeText(
+                                                    context,
+                                                    if (isOdia) "WorkManager ୩୦-ମିନିଟ୍ ଉଚ୍ଚ ଜୁଆର ଆଲର୍ଟ ପଠାଗଲା!"
+                                                    else "WorkManager 30-min High Tide check & notification triggered!",
+                                                    Toast.LENGTH_SHORT
+                                                ).show()
+                                            },
+                                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                                            modifier = Modifier.testTag("run_high_tide_workmanager_now_btn")
+                                        ) {
+                                            Text(
+                                                text = if (isOdia) "ଯାଞ୍ଚ କରନ୍ତୁ" else "Run Check Now",
+                                                fontSize = 11.sp,
+                                                fontWeight = FontWeight.Bold
+                                            )
+                                        }
+                                    }
                                 }
                             }
                         }

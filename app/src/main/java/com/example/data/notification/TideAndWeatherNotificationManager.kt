@@ -117,6 +117,15 @@ object TideAndWeatherNotificationManager {
 
     fun setTideAlertsEnabled(context: Context, enabled: Boolean) {
         getPrefs(context).edit().putBoolean(KEY_TIDE_ALERTS_ENABLED, enabled).apply()
+        runCatching {
+            if (enabled) {
+                ChandipurHighTideAlertWorker.scheduleNextHighTideCheck(context)
+            } else {
+                ChandipurHighTideAlertWorker.cancelAll(context)
+            }
+        }.onFailure { e ->
+            Log.w(TAG, "ChandipurHighTideAlertWorker toggle notice: ${e.message}")
+        }
     }
 
     fun getAdvanceWarningMinutes(context: Context): Int {
@@ -896,6 +905,13 @@ object TideAndWeatherNotificationManager {
             ExistingPeriodicWorkPolicy.UPDATE,
             periodicWork
         )
+        if (isTideAlertsEnabled(context)) {
+            ChandipurHighTideAlertWorker.scheduleNextHighTideCheck(
+                context = context,
+                intervalMinutes = intervalMinutes,
+                leadMinutes = getAdvanceWarningMinutes(context).coerceIn(15, 60)
+            )
+        }
         Log.i(TAG, "WorkManager: Scheduled periodic Chandipur Tide & Weather Worker ($intervalMinutes mins interval)")
     }
 
@@ -912,6 +928,13 @@ object TideAndWeatherNotificationManager {
             ExistingWorkPolicy.REPLACE,
             oneTimeWork
         )
+        if (isTideAlertsEnabled(context)) {
+            ChandipurHighTideAlertWorker.enqueueImmediateEvaluation(
+                context = context,
+                forceNotification = false,
+                leadMinutes = getAdvanceWarningMinutes(context).coerceIn(15, 60)
+            )
+        }
         Log.i(TAG, "WorkManager: Enqueued immediate Chandipur Tide & Weather Worker")
     }
 

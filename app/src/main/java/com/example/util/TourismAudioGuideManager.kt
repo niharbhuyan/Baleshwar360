@@ -112,14 +112,14 @@ class TourismAudioGuideManager private constructor(context: Context) : TextToSpe
                     odia
                 } else {
                     _statusMessage.value = "Odia voice fallback to Indian English"
-                    Locale("en", "IN")
+                    Locale.forLanguageTag("en-IN")
                 }
             }
-            AppLanguage.HINDI -> Locale("hi", "IN")
-            AppLanguage.BENGALI -> Locale("bn", "IN")
-            AppLanguage.TELUGU -> Locale("te", "IN")
-            AppLanguage.ENGLISH, AppLanguage.SANTALI -> Locale("en", "IN")
-            else -> Locale("en", "IN")
+            AppLanguage.HINDI -> Locale.forLanguageTag("hi-IN")
+            AppLanguage.BENGALI -> Locale.forLanguageTag("bn-IN")
+            AppLanguage.TELUGU -> Locale.forLanguageTag("te-IN")
+            AppLanguage.ENGLISH, AppLanguage.SANTALI -> Locale.forLanguageTag("en-IN")
+            else -> Locale.forLanguageTag("en-IN")
         }
 
         try {

@@ -204,7 +204,7 @@ fun MarineFishermenSafetySheet(
                                 } else {
                                     "Balasore Marine Weather Advisory: Balaramgadi and Kasafal sea conditions are moderate. Swell height 1.2 meters, wind speed 14 knots South-South-East. All vessels must avoid DRDO Chandipur sea exclusion perimeter. Coast Guard Emergency helpline is 1554."
                                 }
-                                val locale = if (language == AppLanguage.ODIA) Locale("or", "IN") else Locale.ENGLISH
+                                val locale = if (language == AppLanguage.ODIA) Locale.forLanguageTag("or-IN") else Locale.ENGLISH
                                 try {
                                     ttsEngine?.language = locale
                                 } catch (_: Exception) {}

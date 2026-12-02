@@ -350,8 +350,35 @@ test('HTTP server serves /api/news, /api/news/stored, /api/news/refresh, /api/we
     assert.equal(pipelineRunJson.run.newsUpserted, 2);
     assert.ok(pipelineRunJson.run.alertsUpserted >= 1);
 
+    // 6. Regional Balasore News Sources catalog & Daily Curated News MongoDB pipeline (/api/news/sources & /api/news/curated/daily)
+    const sourcesRes = await fetch(`${baseUrl}/api/news/sources`);
+    assert.equal(sourcesRes.status, 200);
+    const sourcesJson = await sourcesRes.json();
+    assert.ok(sourcesJson.totalRegionalSources >= 8);
+    assert.ok(sourcesJson.sources.some((s) => s.id === 'sambad_odisha_rss' && s.reliabilityTier === 'TIER_1_REGIONAL_DAILY'));
+    assert.ok(sourcesJson.sources.some((s) => s.id === 'pragativadi_odisha_rss'));
+    assert.ok(sourcesJson.sources.some((s) => s.id === 'orissapost_odisha_rss'));
+    assert.ok(sourcesJson.sources.some((s) => s.id === 'odishatv_balasore_html' && s.type === 'HTML'));
+    assert.ok(sourcesJson.sources.some((s) => s.id === 'kalingatv_balasore_html' && s.type === 'HTML'));
+
+    const curatedGetRes = await fetch(`${baseUrl}/api/news/curated/daily`);
+    assert.equal(curatedGetRes.status, 200);
+    const curatedGetJson = await curatedGetRes.json();
+    assert.equal(curatedGetJson.collection, 'NewsArticles');
+    assert.equal(curatedGetJson.curatedCount, 2);
+    assert.ok(curatedGetJson.articles.every((a) => a.isCurated === true && a.curationScore >= 60));
+
+    const curatedRunRes = await fetch(`${baseUrl}/api/news/curated/daily/run`, { method: 'POST' });
+    assert.equal(curatedRunRes.status, 200);
+    const curatedRunJson = await curatedRunRes.json();
+    assert.equal(curatedRunJson.executed, true);
+    assert.equal(curatedRunJson.trigger, 'MANUAL_DAILY_CURATION_TRIGGER');
+    assert.equal(curatedRunJson.upsertedCount, 2);
+    assert.ok(curatedRunJson.totalStoredInMongo >= 2);
+
     assert.ok(TOURISM_HOTSPOTS_MONGO_SCHEMA && NEWS_ARTICLES_MONGO_SCHEMA && WEATHER_ALERTS_MONGO_SCHEMA);
   } finally {
     await new Promise((resolve) => server.close(resolve));
   }
 });
+

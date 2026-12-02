@@ -254,7 +254,9 @@ data class Hotspot(
     val operatingHours: String = "",
     val reviewCount: Int = 1250,
     val latitude: Double = 21.4934,
-    val longitude: Double = 86.9135
+    val longitude: Double = 86.9135,
+    val imageUrl: String = "",
+    val galleryImageUrls: List<String> = emptyList()
 ) {
     val effectiveDetailedDescription: String
         get() = detailedDescription.ifBlank { description }

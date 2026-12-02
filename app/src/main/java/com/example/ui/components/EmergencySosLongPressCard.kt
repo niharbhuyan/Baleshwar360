@@ -7,6 +7,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.VibrationEffect
 import android.os.Vibrator
+import android.os.VibratorManager
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -93,7 +94,12 @@ fun EmergencySosLongPressCard(
 
     // Vibrator for tactile haptic feedback during long press
     val vibrator = remember {
-        context.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            (context.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? VibratorManager)?.defaultVibrator
+        } else {
+            @Suppress("DEPRECATION")
+            context.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
+        }
     }
 
     // Pulsing transition for visual emergency readiness
@@ -475,7 +481,7 @@ fun EmergencySosLongPressCard(
                         modifier = Modifier.fillMaxWidth()
                     )
 
-                    Divider(color = Color(0xFFE2E8F0))
+                    HorizontalDivider(color = Color(0xFFE2E8F0))
 
                     OutlinedTextField(
                         value = contact2Name,

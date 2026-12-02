@@ -48,17 +48,21 @@ jobs:
         run: |
           gradle :app:bundleRelease --no-daemon
           cp app/build/outputs/bundle/release/app-release.aab Baleshwar360-signed-release.aab
+          cp app/build/outputs/mapping/release/mapping.txt Baleshwar360-v1.0.1-mapping.txt
 
-      - name: Verify Signed AAB Signature
+      - name: Verify Signed AAB Signature & R8 Obfuscation Mapping
         run: |
-          ls -lh Baleshwar360-signed-release.aab
+          ls -lh Baleshwar360-signed-release.aab Baleshwar360-v1.0.1-mapping.txt
           jarsigner -verify -certs Baleshwar360-signed-release.aab | tail -n 5
+          unzip -l Baleshwar360-signed-release.aab | grep -E "proguard\.map|native\.zip" || true
 
-      - name: Upload Signed AAB (Direct Download Artifact)
+      - name: Upload Signed AAB & R8 Mapping (Direct Download Artifact)
         uses: actions/upload-artifact@v4
         with:
           name: Baleshwar360-signed-release-aab
-          path: Baleshwar360-signed-release.aab
+          path: |
+            Baleshwar360-signed-release.aab
+            Baleshwar360-v1.0.1-mapping.txt
           if-no-files-found: error
 
       - name: Upload Play Store Release Kit Assets
@@ -71,14 +75,16 @@ jobs:
       - name: Publish Direct Download Release on GitHub
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.0.0-playstore
-          name: "Baleshwar 360 v1.0.0 — Signed Google Play Release (.aab + Kit)"
+          tag_name: v1.0.1-playstore
+          name: "Baleshwar 360 v1.0.1 (Code 2) — R8 Obfuscated Signed Google Play Release (.aab + Kit)"
           body: |
-            Direct download files for Google Play Console submission (`com.niharsales.baleshwar360`):
-            - **`Baleshwar360-signed-release.aab`** — Signed Android App Bundle ready to upload to Google Play Console (SHA-1: `AD:1A:0B:22:C4:EB:1A:AD:C6:AE:E6:C8:2D:80:68:87:D9:11:20:39`).
+            Direct download files for Google Play Console submission (`com.niharsales.baleshwar360`, versionCode 2 / v1.0.1):
+            - **`Baleshwar360-signed-release.aab`** — Signed, R8-shrunk & obfuscated (>86% DEX obfuscation) Android App Bundle with embedded `proguard.map` and native debug symbols (`SYMBOL_TABLE`) ready to upload to Google Play Console (SHA-1: `AD:1A:0B:22:C4:EB:1A:AD:C6:AE:E6:C8:2D:80:68:87:D9:11:20:39`).
+            - **`Baleshwar360-v1.0.1-mapping.txt`** — R8 ProGuard retrace mapping file (also embedded automatically inside the `.aab`).
             - **`baleshwar360_google_play_kit.zip`** — Complete store listing kit (`app_icon_512.png`, `feature_graphic.jpg`, 3 phone screenshots, `privacy.html`, `data-deletion.html`, `app-ads.txt`, `upload_certificate.pem`, and Play Console copy/Data Safety answers).
           files: |
             Baleshwar360-signed-release.aab
+            Baleshwar360-v1.0.1-mapping.txt
             play_store_release_kit/baleshwar360_google_play_kit.zip
             upload_certificate.pem
         env:

@@ -1150,18 +1150,24 @@ test('Civic Eye report cards support multiple attached photos with swipeable ima
     assert.deepEqual(singleCreated.photoUrls, [png1]);
     assert.equal(singleCreated.photoUrl, png1);
 
-    // 6. Web assets include swipeable gallery carousel, scroll-snap CSS, dot indicators, and lightbox
+    // 6. Web assets include swipeable gallery carousel, scroll-snap CSS, dot indicators, lightbox, and CSS entry/exit animations
     const jsRes = await fetch(`${baseUrl}/features.js`);
     assert.equal(jsRes.status, 200);
     const jsText = await jsRes.text();
     assert.ok(jsText.includes('civic-gallery-track'), 'features.js should render swipeable gallery track');
     assert.ok(jsText.includes('civic-gallery-dots'), 'features.js should render gallery dot indicators');
     assert.ok(jsText.includes('openCivicLightbox'), 'features.js should include photo lightbox viewer');
+    assert.ok(jsText.includes('is-entering') && jsText.includes('is-exiting'), 'features.js should apply entry and exit animation classes');
+    assert.ok(jsText.includes('is-filtering-out') && jsText.includes('is-status-updated'), 'features.js should animate filtering and status updates');
 
     const cssRes = await fetch(`${baseUrl}/features.css`);
     assert.equal(cssRes.status, 200);
     const cssText = await cssRes.text();
     assert.ok(cssText.includes('scroll-snap-type: x mandatory'), 'features.css should configure horizontal scroll-snap swipe gallery');
+    assert.ok(cssText.includes('@keyframes civicCardEnter'), 'features.css should define civicCardEnter animation');
+    assert.ok(cssText.includes('@keyframes civicCardExit'), 'features.css should define civicCardExit animation');
+    assert.ok(cssText.includes('@keyframes civicStatusPulse'), 'features.css should define civicStatusPulse animation');
+    assert.ok(cssText.includes('.civic-card.is-entering') && cssText.includes('.civic-card.is-exiting'), 'features.css should style entering and exiting Civic Eye cards');
   } finally {
     await new Promise((resolve) => server.close(resolve));
   }
@@ -1454,9 +1460,157 @@ test('Chandipur Beach 30-minute High & Low Tide push notification service routes
     assert.equal(delRes.status, 200);
     const delJson = await delRes.json();
     assert.equal(delJson.deleted, true);
+
+    // Multi-turn Gemini Concierge Chat with Google Search & Maps Grounding
+    const chatRes = await fetch(`${baseUrl}/api/concierge/chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        query: 'Plan a 1-day trip to Chandipur low tide and Remuna Khira Gaja',
+        model: 'gemini-3.8-flash',
+        history: [{ sender: 'USER', text: 'Namaskar' }],
+        enableSearchGrounding: true,
+        enableMapsGrounding: true,
+      }),
+    });
+    assert.equal(chatRes.status, 200);
+    const chatJson = await chatRes.json();
+    assert.equal(chatJson.modelUsed, 'gemini-3.8-flash');
+    assert.equal(chatJson.conversationTurns, 2);
+    assert.ok(Array.isArray(chatJson.searchQueries) && chatJson.searchQueries.length >= 1);
+    assert.ok(Array.isArray(chatJson.webCitations) && chatJson.webCitations.length >= 1);
+    assert.ok(Array.isArray(chatJson.mapPlaces) && chatJson.mapPlaces.length >= 1);
+
+    // Sort, Score & Decide (`gemini-decision-1` Calibrated Rubric Engine)
+    const rubricsRes = await fetch(`${baseUrl}/api/ai/decisions/rubrics`);
+    assert.equal(rubricsRes.status, 200);
+    const rubricsJson = await rubricsRes.json();
+    assert.equal(rubricsJson.modelProfile, 'gemini-decision-1');
+    assert.ok(Array.isArray(rubricsJson.templates) && rubricsJson.templates.length >= 3);
+
+    const evalRes = await fetch(`${baseUrl}/api/ai/decisions/evaluate`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        scenario: 'Ward 12 broken storm drain RCC slab & waterlogging near Balasore Railway Station entry gate',
+      }),
+    });
+    assert.equal(evalRes.status, 200);
+    const evalJson = await evalRes.json();
+    assert.equal(evalJson.modelProfile, 'gemini-decision-1');
+    assert.equal(evalJson.verdictYesNo, 'YES');
+    assert.equal(evalJson.categoryCode, 'CIVIC_PRIORITY_P1_DISPATCH');
+    assert.ok(evalJson.totalRubricScore >= 85 && evalJson.totalRubricScore <= 100);
+    assert.equal(evalJson.criteria.length, 4);
   } finally {
     await new Promise((resolve) => server.close(resolve));
   }
 });
+
+test('Mobile API integration endpoints return structured daily Balasore forecasts and top tourism hotspots with coordinates', async () => {
+  const server = createServer({
+    weatherFetcher: async () => ({
+      source: 'Open-Meteo Balasore Telemetry',
+      temperatureC: 30.6,
+      feelsLikeC: 32.8,
+      humidityPercent: 74,
+      windSpeedKmh: 15.2,
+      windDirectionCardinal: 'SSE',
+      condition: 'Partly Cloudy',
+      dailyForecast: [
+        { date: '2026-12-02', tempMaxC: 31.4, tempMinC: 22.1, precipitationProbPercent: 15, windSpeedKmh: 16.0, uvIndex: 6.5, condition: 'Partly Cloudy' },
+        { date: '2026-12-03', tempMaxC: 32.0, tempMinC: 22.4, precipitationProbPercent: 10, windSpeedKmh: 14.5, uvIndex: 7.0, condition: 'Sunny' },
+        { date: '2026-12-04', tempMaxC: 29.8, tempMinC: 21.6, precipitationProbPercent: 70, windSpeedKmh: 34.0, uvIndex: 5.0, condition: 'Rain Showers' },
+        { date: '2026-12-05', tempMaxC: 30.5, tempMinC: 21.2, precipitationProbPercent: 25, windSpeedKmh: 18.0, uvIndex: 6.4, condition: 'Breezy' },
+        { date: '2026-12-06', tempMaxC: 31.1, tempMinC: 21.8, precipitationProbPercent: 10, windSpeedKmh: 13.5, uvIndex: 6.8, condition: 'Clear Sky' },
+        { date: '2026-12-07', tempMaxC: 31.6, tempMinC: 22.0, precipitationProbPercent: 20, windSpeedKmh: 15.0, uvIndex: 6.9, condition: 'Partly Cloudy' },
+        { date: '2026-12-08', tempMaxC: 30.9, tempMinC: 21.5, precipitationProbPercent: 15, windSpeedKmh: 14.2, uvIndex: 6.3, condition: 'Mainly Clear' },
+      ],
+    }),
+  });
+  await new Promise((resolve) => server.listen(0, resolve));
+  const { port } = server.address();
+  const baseUrl = `http://127.0.0.1:${port}`;
+
+  try {
+    // 1. Unified Mobile Bundle Endpoint
+    const bundleRes = await fetch(
+      `${baseUrl}/api/v1/mobile/balasore/bundle?limit=8&lat=21.4934&lon=86.9135`
+    );
+    assert.equal(bundleRes.status, 200);
+    const bundle = await bundleRes.json();
+    assert.equal(bundle.schemaVersion, '1.0.0');
+    assert.equal(bundle.targetConsumer, 'mobile-client-sdk');
+    assert.equal(bundle.district.id, 'IN-OD-BLS');
+    assert.equal(bundle.weather.dailyForecastCount, 7);
+    assert.equal(bundle.weather.dailyForecasts.length, 7);
+    assert.equal(bundle.weather.dailyForecasts[0].isToday, true);
+    assert.ok(bundle.weather.dailyForecasts[0].tourismSuitability.outdoorScore >= 70);
+    assert.equal(bundle.weather.dailyForecasts[2].tourismSuitability.comfortBadge, 'MONSOON_SQUALL_CAUTION');
+    assert.ok(bundle.tourismHotspots.totalCount >= 4 && bundle.tourismHotspots.totalCount <= 8);
+
+    const firstSpot = bundle.tourismHotspots.items[0];
+    assert.equal(typeof firstSpot.coordinates.latitude, 'number');
+    assert.equal(typeof firstSpot.coordinates.longitude, 'number');
+    assert.ok(firstSpot.coordinates.googleMapsUrl.startsWith('https://www.google.com/maps/'));
+    assert.ok(firstSpot.coordinates.geoUri.startsWith('geo:'));
+    assert.equal(firstSpot.geoJson.type, 'Point');
+    assert.equal(firstSpot.geoJson.coordinates.length, 2);
+    assert.equal(typeof firstSpot.distance.fromUserKm, 'number');
+    assert.equal(typeof firstSpot.weatherContext.outdoorScore, 'number');
+
+    // Verify sorting by distance from user when lat/lon provided
+    for (let i = 1; i < bundle.tourismHotspots.items.length; i += 1) {
+      assert.ok(
+        bundle.tourismHotspots.items[i].distance.fromUserKm >=
+          bundle.tourismHotspots.items[i - 1].distance.fromUserKm
+      );
+    }
+
+    // 2. Daily Weather Only Endpoint
+    const weatherRes = await fetch(`${baseUrl}/api/v1/mobile/balasore/weather/daily`);
+    assert.equal(weatherRes.status, 200);
+    const weatherJson = await weatherRes.json();
+    assert.equal(weatherJson.weather.dailyForecasts.length, 7);
+    assert.equal(weatherJson.weather.current.temperatureCelsius, 30.6);
+
+    // 3. Tourism Hotspots Filtered Endpoint (category + keyword search + imageUrl)
+    const beachRes = await fetch(
+      `${baseUrl}/api/v1/mobile/balasore/tourism/hotspots?category=BEACH&lat=21.4934&lon=86.9135`
+    );
+    assert.equal(beachRes.status, 200);
+    const beachJson = await beachRes.json();
+    assert.equal(beachJson.tourismHotspots.selectedCategory, 'BEACH');
+    assert.ok(beachJson.tourismHotspots.totalCount >= 1);
+    assert.ok(beachJson.tourismHotspots.items.every((item) => item.category === 'BEACH'));
+    assert.ok(beachJson.tourismHotspots.items[0].details.imageUrl.length > 0);
+    assert.ok(Array.isArray(beachJson.tourismHotspots.items[0].details.galleryImageUrls) && beachJson.tourismHotspots.items[0].details.galleryImageUrls.length >= 1);
+
+    const searchFilterRes = await fetch(
+      `${baseUrl}/api/v1/mobile/balasore/tourism/hotspots?category=TEMPLE&q=remuna`
+    );
+    assert.equal(searchFilterRes.status, 200);
+    const searchFilterJson = await searchFilterRes.json();
+    assert.ok(searchFilterJson.tourismHotspots.totalCount >= 1);
+    assert.ok(
+      searchFilterJson.tourismHotspots.items.every(
+        (item) =>
+          item.category === 'TEMPLE' &&
+          /remuna/i.test(`${item.name} ${item.details.address} ${item.details.shortDescription} ${item.details.tags.join(' ')}`)
+      )
+    );
+
+    // 4. Invalid query parameters return HTTP 400
+    const badLimitRes = await fetch(`${baseUrl}/api/v1/mobile/balasore/bundle?limit=999`);
+    assert.equal(badLimitRes.status, 400);
+
+    const badCoordRes = await fetch(`${baseUrl}/api/v1/mobile/balasore/tourism/hotspots?lat=abc&lon=86.9`);
+    assert.equal(badCoordRes.status, 400);
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+  }
+});
+
+
 
 

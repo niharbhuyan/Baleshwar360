@@ -116,7 +116,7 @@ class NewsTextToSpeechHelper private constructor(context: Context) :
         val targetLocale = try {
             Locale.Builder().setLanguage(language.isoCode).setRegion("IN").build()
         } catch (e: Exception) {
-            if (language == AppLanguage.ODIA) Locale("or", "IN") else Locale.ENGLISH
+            if (language == AppLanguage.ODIA) Locale.forLanguageTag("or-IN") else Locale.ENGLISH
         }
 
         val result = tts?.setLanguage(targetLocale)

@@ -23,10 +23,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
+import androidx.compose.material.icons.automirrored.filled.RotateLeft
+import androidx.compose.material.icons.automirrored.filled.RotateRight
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.LocationOn
-import androidx.compose.material.icons.filled.RotateLeft
-import androidx.compose.material.icons.filled.RotateRight
 import androidx.compose.material.icons.filled.Streetview
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -276,7 +276,7 @@ fun CivicDefectStreetViewOverlay(
                             border = BorderStroke(1.dp, Color(0xFF475569)),
                             colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFE2E8F0))
                         ) {
-                            Icon(Icons.Default.RotateLeft, contentDescription = "Rotate Street View left", modifier = Modifier.size(15.dp))
+                            Icon(Icons.AutoMirrored.Filled.RotateLeft, contentDescription = "Rotate Street View left", modifier = Modifier.size(15.dp))
                             Spacer(modifier = Modifier.width(4.dp))
                             Text("-45°", fontSize = 11.5.sp)
                         }
@@ -288,7 +288,7 @@ fun CivicDefectStreetViewOverlay(
                             border = BorderStroke(1.dp, Color(0xFF475569)),
                             colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFE2E8F0))
                         ) {
-                            Icon(Icons.Default.RotateRight, contentDescription = "Rotate Street View right", modifier = Modifier.size(15.dp))
+                            Icon(Icons.AutoMirrored.Filled.RotateRight, contentDescription = "Rotate Street View right", modifier = Modifier.size(15.dp))
                             Spacer(modifier = Modifier.width(4.dp))
                             Text("+45°", fontSize = 11.5.sp)
                         }
@@ -333,7 +333,10 @@ fun CivicDefectStreetViewOverlay(
                                     pano.isUserNavigationEnabled = true
                                     pano.isStreetNamesEnabled = true
                                     pano.setOnStreetViewPanoramaChangeListener { location ->
-                                        if (location == null || location.position == null) {
+                                        val isUnavailable = runCatching {
+                                            location.panoId.isBlank()
+                                        }.getOrDefault(true)
+                                        if (isUnavailable) {
                                             panoramaUnavailable = true
                                         }
                                     }

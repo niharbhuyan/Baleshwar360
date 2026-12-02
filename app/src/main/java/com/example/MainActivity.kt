@@ -353,6 +353,7 @@ class MainActivity : ComponentActivity() {
                     try {
                         com.example.data.notification.TideAndWeatherNotificationManager.createNotificationChannels(appCtx)
                         com.example.data.notification.TideAndWeatherNotificationManager.schedulePeriodicTideAndWeatherChecks(appCtx, intervalMinutes = 15)
+                        com.example.data.notification.ChandipurHighTideAlertWorker.scheduleNextHighTideCheck(appCtx, intervalMinutes = 15, leadMinutes = 30)
                         com.example.data.notification.BalasoreSevereWeatherAlertWorker.schedulePeriodicWeatherAlertCheck(appCtx, repeatIntervalMinutes = 60)
                         com.example.data.notification.ChandipurTidalTelemetryWorker.schedulePeriodic(appCtx, intervalMinutes = 15)
                         com.example.data.service.ChandipurSafeWalkService.startService(appCtx)

@@ -789,6 +789,7 @@
         <p data-i18n="appSubtitle">Real-Time Balasore Weather, Chandipur Tides, News, Civic Eye &amp; Smart Explorer</p>
       </div>
       <div class="header-controls">
+        <button type="button" id="autoUpdateToggleBtn" class="badge" style="cursor:pointer;border:1px solid rgba(255,255,255,0.35);background:rgba(16,185,129,0.22);color:#ffffff;" aria-pressed="true" title="Toggle automatic 5-minute live updates">● Auto-Update: ON</button>
         <div class="lang-toggle" id="langToggleGroup" role="group" aria-label="Language switch English or Odia">
           <button type="button" class="active" data-lang-choice="en" aria-pressed="true">EN</button>
           <button type="button" data-lang-choice="or" aria-pressed="false">ଓଡ଼ିଆ</button>
@@ -3390,10 +3391,70 @@
       }
     });
 
+    const AUTO_UPDATE_INTERVAL_MS = 5 * 60 * 1000;
+    let autoUpdateEnabled = true;
+    let autoUpdateTimerId = null;
+    let lastAutoUpdateMs = Date.now();
+
+    function updateAutoUpdateBadge(statusSuffix = '') {
+      const btn = document.getElementById('autoUpdateToggleBtn');
+      if (!btn) return;
+      btn.setAttribute('aria-pressed', autoUpdateEnabled ? 'true' : 'false');
+      if (autoUpdateEnabled) {
+        const ts = new Date(lastAutoUpdateMs).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        btn.textContent = statusSuffix || `● Auto-Update: ON (${ts})`;
+        btn.style.background = 'rgba(16,185,129,0.22)';
+      } else {
+        btn.textContent = '○ Auto-Update: PAUSED';
+        btn.style.background = 'rgba(148,163,184,0.22)';
+      }
+    }
+
+    async function runFullAutoUpdateCycle() {
+      if (!autoUpdateEnabled) return;
+      try {
+        await Promise.allSettled([
+          loadDashboard(),
+          loadLocations(selectedLocationCategory, currentLocationQuery, false),
+          loadCivicPinsForMap(),
+        ]);
+        lastAutoUpdateMs = Date.now();
+        updateAutoUpdateBadge();
+      } catch (_) {}
+    }
+
+    function startDashboardAutoUpdates() {
+      if (autoUpdateTimerId) clearInterval(autoUpdateTimerId);
+      autoUpdateTimerId = setInterval(() => {
+        if (autoUpdateEnabled && !document.hidden) {
+          runFullAutoUpdateCycle();
+        }
+      }, AUTO_UPDATE_INTERVAL_MS);
+      updateAutoUpdateBadge();
+    }
+
+    const autoUpdateToggleBtn = document.getElementById('autoUpdateToggleBtn');
+    if (autoUpdateToggleBtn) {
+      autoUpdateToggleBtn.addEventListener('click', () => {
+        autoUpdateEnabled = !autoUpdateEnabled;
+        updateAutoUpdateBadge();
+        if (autoUpdateEnabled) {
+          runFullAutoUpdateCycle();
+        }
+      });
+    }
+
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden && autoUpdateEnabled && Date.now() - lastAutoUpdateMs >= 60 * 1000) {
+        runFullAutoUpdateCycle();
+      }
+    });
+
     loadDashboard();
     loadGoogleMapsSdkIfConfigured();
     loadLocations('ALL', '', true);
     loadCivicPinsForMap();
+    startDashboardAutoUpdates();
   </script>
 </body>
 </html>

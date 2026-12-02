@@ -130,10 +130,10 @@ fun VoiceGuidedEvacuationCompanionCard(
         var instance: TextToSpeech? = null
         instance = TextToSpeech(context) { status ->
             if (status == TextToSpeech.SUCCESS) {
-                val locale = if (isOdia) Locale("or", "IN") else Locale.US
+                val locale = if (isOdia) Locale.forLanguageTag("or-IN") else Locale.US
                 val res = instance?.setLanguage(locale)
                 if (res == TextToSpeech.LANG_MISSING_DATA || res == TextToSpeech.LANG_NOT_SUPPORTED) {
-                    instance?.setLanguage(Locale("en", "IN"))
+                    instance?.setLanguage(Locale.forLanguageTag("en-IN"))
                 }
             }
         }

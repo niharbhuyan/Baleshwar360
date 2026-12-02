@@ -143,7 +143,7 @@ val CITIZEN_SERVICE_DOCS = listOf(
         officialGovtFee = "Free online / ₹50 certified copy",
         deliveryTimeDays = "Instant view / 7 days certified",
         mandatoryDocs = listOf("District: Balasore", "Tehsil & RI Circle name", "Village (Mauza) name", "Khata Number or Plot Number"),
-        portalUrl = "http://bhulekh.ori.nic.in"
+        portalUrl = "https://bhulekh.ori.nic.in"
     ),
     CitizenServiceDoc(
         serviceName = "Legal Heir Certificate",

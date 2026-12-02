@@ -5,7 +5,6 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.drawable.BitmapDrawable
-import android.preference.PreferenceManager
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
@@ -118,7 +117,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -418,7 +417,8 @@ fun CivicIssuesMapScreen(
 
     // Initialize OSMDroid Configuration
     remember {
-        Configuration.getInstance().load(context, PreferenceManager.getDefaultSharedPreferences(context))
+        val osmPrefs = context.getSharedPreferences("${context.packageName}_osmdroid", Context.MODE_PRIVATE)
+        Configuration.getInstance().load(context, osmPrefs)
         Configuration.getInstance().userAgentValue = context.packageName
     }
 
@@ -1742,17 +1742,19 @@ fun CivicIssuesMapScreen(
                                 val distanceMeters = calculateDistanceMeters(userLatitude, userLongitude, rLat, rLng)
                                 val distanceText = formatProximityDistance(distanceMeters)
 
-                                NearbyReportMiniCard(
-                                    report = report,
-                                    distanceText = distanceText,
-                                    onClick = {
-                                        selectedReport = report
-                                        mapViewInstance?.controller?.apply {
-                                            setZoom(15.0)
-                                            animateTo(GeoPoint(rLat, rLng))
+                                Box(modifier = Modifier.animateItem()) {
+                                    NearbyReportMiniCard(
+                                        report = report,
+                                        distanceText = distanceText,
+                                        onClick = {
+                                            selectedReport = report
+                                            mapViewInstance?.controller?.apply {
+                                                setZoom(15.0)
+                                                animateTo(GeoPoint(rLat, rLng))
+                                            }
                                         }
-                                    }
-                                )
+                                    )
+                                }
                             }
                         }
                     }

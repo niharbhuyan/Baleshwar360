@@ -57,6 +57,8 @@ fun Hotspot.toEntity(
         localTip = "Best visited during morning or golden hour in Balasore.",
         latitude = latitude,
         longitude = longitude,
+        imageUrl = imageUrl,
+        galleryImageUrls = galleryImageUrls.joinToString("|"),
         isFavorite = isFavorite,
         timestamp = timestamp
     )
@@ -66,6 +68,10 @@ fun Hotspot.toEntity(
  * Extension mapper converting Room [HotspotEntity] to UI/Domain [Hotspot].
  */
 fun HotspotEntity.toDomainModel(): Hotspot {
+    val parsedGallery = galleryImageUrls
+        .split("|")
+        .map { it.trim() }
+        .filter { it.isNotEmpty() }
     return Hotspot(
         id = id,
         name = name,
@@ -81,7 +87,9 @@ fun HotspotEntity.toDomainModel(): Hotspot {
         historicalSignificance = specialty,
         operatingHours = timings,
         latitude = latitude,
-        longitude = longitude
+        longitude = longitude,
+        imageUrl = imageUrl.ifBlank { parsedGallery.firstOrNull().orEmpty() },
+        galleryImageUrls = parsedGallery
     )
 }
 
@@ -94,6 +102,7 @@ interface ITourismRepository {
     fun getUnifiedHotspotsFlow(forceRefresh: Boolean = false): Flow<Resource<List<HotspotEntity>>>
     fun getHotspotsByCategory(category: String): Flow<List<HotspotEntity>>
     fun searchHotspots(query: String): Flow<List<HotspotEntity>>
+    fun searchAndFilterHotspots(query: String, category: String): Flow<List<HotspotEntity>>
     fun getHotspotById(id: String): Flow<HotspotEntity?>
     suspend fun getHotspotByIdSync(id: String): HotspotEntity?
     suspend fun isCacheOlderThan24Hours(): Boolean
@@ -216,6 +225,20 @@ class TourismRepository(
 
     override fun searchHotspots(query: String): Flow<List<HotspotEntity>> =
         if (query.isBlank()) hotspotDao.getAllHotspots() else hotspotDao.searchHotspots(query.trim())
+
+    override fun searchAndFilterHotspots(query: String, category: String): Flow<List<HotspotEntity>> {
+        val cleanQuery = query.trim()
+        val cleanCategory = category.trim()
+        return if (cleanCategory.equals("Favorites", ignoreCase = true) || cleanCategory.equals("Saved", ignoreCase = true)) {
+            if (cleanQuery.isBlank()) hotspotDao.getFavoriteHotspots()
+            else hotspotDao.searchHotspots(cleanQuery)
+        } else {
+            hotspotDao.searchAndFilterHotspots(
+                query = cleanQuery,
+                category = if (cleanCategory.isBlank()) "All" else cleanCategory
+            )
+        }
+    }
 
     override fun getHotspotById(id: String): Flow<HotspotEntity?> =
         hotspotDao.getHotspotById(id)

@@ -42,7 +42,10 @@ const {
 const {
   BALASORE_NEWS_SOURCES,
   NEWS_SECTIONS,
+  detectBalasoreBlock,
   classifyBalasoreNewsSection,
+  computeRegionalCurationMetadata,
+  curateRegionalBalasoreNews,
   normalizeNewsSectionKey,
   filterNewsBySection,
   parseRssFeedXml,
@@ -90,7 +93,16 @@ const {
   getCitizenWardScorecardAndResolutionWall,
   getHeritageAudioWalkingPassport,
   buildAiBalasoreConciergeResponse,
+  getDecisionRubricTemplates,
+  evaluateBalasoreDecisionRubric,
 } = require('./nextgen_features');
+const {
+  BALASORE_DISTRICT_META,
+  computeDailyTourismWeatherSuitability,
+  normalizeMobileDailyWeather,
+  normalizeMobileTourismHotspot,
+  buildMobileWeatherAndTourismPayload,
+} = require('./mobile_api_integration');
 
 const BALASORE_LAT = 21.4934;
 const BALASORE_LON = 86.9135;
@@ -858,6 +870,7 @@ function createServer({
     dbPath: ':memory:',
     weatherFetcher: (opts) => weatherFetcher(fetch, opts),
     newsFetcher: (opts) => newsFetcher(fetch, opts),
+    mongoStore: mongo,
   });
   const hourlyPipeline = hourlyPipelineService || createHourlyDataPipeline({
     weatherFetcher: (opts) => weatherFetcher(fetch, opts),
@@ -1409,6 +1422,45 @@ function createServer({
         });
       }
 
+      if (req.method === 'GET' && reqUrl.pathname === '/api/news/sources') {
+        return sendJson(res, 200, {
+          district: 'Balasore (Baleshwar), Odisha',
+          totalRegionalSources: BALASORE_NEWS_SOURCES.length,
+          sources: BALASORE_NEWS_SOURCES,
+          sections: NEWS_SECTIONS,
+          dailyScheduler: dailyUpdates.getSchedulerStatus(),
+          storage: mongo.getEngineInfo(),
+        });
+      }
+
+      if (req.method === 'GET' && reqUrl.pathname === '/api/news/curated/daily') {
+        let curatedBatch = dailyUpdates.getLatestCuratedNewsBatch();
+        if (!curatedBatch) {
+          curatedBatch = await dailyUpdates.runDailyCuratedNewsJob({
+            trigger: 'ON_DEMAND_CURATION',
+            bypassCache: false,
+          });
+        }
+        return sendJson(res, 200, {
+          ...curatedBatch,
+          scheduler: dailyUpdates.getSchedulerStatus(),
+          storage: mongo.getEngineInfo(),
+        });
+      }
+
+      if (req.method === 'POST' && reqUrl.pathname === '/api/news/curated/daily/run') {
+        const curatedBatch = await dailyUpdates.runDailyCuratedNewsJob({
+          trigger: 'MANUAL_DAILY_CURATION_TRIGGER',
+          bypassCache: true,
+        });
+        return sendJson(res, 200, {
+          executed: true,
+          ...curatedBatch,
+          scheduler: dailyUpdates.getSchedulerStatus(),
+          storage: mongo.getEngineInfo(),
+        });
+      }
+
       if (req.method === 'GET' && reqUrl.pathname === '/api/news/stored') {
         const category = reqUrl.searchParams.get('category') ?? reqUrl.searchParams.get('section') ?? 'ALL';
         const q = reqUrl.searchParams.get('q') ?? '';
@@ -1506,11 +1558,15 @@ function createServer({
         });
       }
 
-      // Feature 1: AI Balasore Concierge & Odia Voice Assistant
-      if (reqUrl.pathname === '/api/concierge/ask' && (req.method === 'GET' || req.method === 'POST')) {
+      // Feature 1: AI Balasore Concierge & Odia Voice Assistant (with Search & Maps Grounding + Multi-Turn History)
+      if ((reqUrl.pathname === '/api/concierge/ask' || reqUrl.pathname === '/api/concierge/chat') && (req.method === 'GET' || req.method === 'POST')) {
         const body = req.method === 'POST' ? await readJsonBody(req) : {};
-        const query = String(body.query || body.q || reqUrl.searchParams.get('q') || '').trim();
+        const query = String(body.query || body.message || body.q || reqUrl.searchParams.get('q') || '').trim();
         const language = String(body.language || body.lang || reqUrl.searchParams.get('lang') || 'AUTO').trim();
+        const model = String(body.model || reqUrl.searchParams.get('model') || 'gemini-3.8-flash').trim();
+        const history = Array.isArray(body.history) ? body.history : [];
+        const enableSearchGrounding = body.enableSearchGrounding !== false;
+        const enableMapsGrounding = body.enableMapsGrounding !== false;
         const [tides, weather, news] = await Promise.all([
           tidesFetcher(48).catch(() => null),
           weatherFetcher().catch(() => null),
@@ -1519,11 +1575,27 @@ function createServer({
         const response = buildAiBalasoreConciergeResponse({
           query,
           language,
+          model,
+          history,
+          enableSearchGrounding,
+          enableMapsGrounding,
           tidesPayload: tides,
           weatherPayload: weather,
           newsPayload: news,
         });
         return sendJson(res, 200, response);
+      }
+
+      // Sort, Score & Decide (`gemini-decision-1` Calibrated Rubric Engine)
+      if (req.method === 'GET' && reqUrl.pathname === '/api/ai/decisions/rubrics') {
+        return sendJson(res, 200, getDecisionRubricTemplates());
+      }
+
+      if ((req.method === 'POST' || req.method === 'GET') && reqUrl.pathname === '/api/ai/decisions/evaluate') {
+        const body = req.method === 'POST' ? await readJsonBody(req) : {};
+        const scenario = String(body.scenario || body.input || reqUrl.searchParams.get('scenario') || '').trim();
+        const language = String(body.language || reqUrl.searchParams.get('lang') || 'EN').trim();
+        return sendJson(res, 200, evaluateBalasoreDecisionRubric({ scenario, language }));
       }
 
       // Feature 2: Subarnarekha & Budhabalanga Flood & Cyclone Early-Warning Tracker
@@ -1546,6 +1618,84 @@ function createServer({
       // Feature 5: Interactive Heritage Audio Walking Tours & Passport Stamps
       if (req.method === 'GET' && reqUrl.pathname === '/api/heritage/audio-passport') {
         return sendJson(res, 200, getHeritageAudioWalkingPassport());
+      }
+
+      // Mobile API Integration Module: Unified Daily Weather + Top Tourism Hotspots Bundle
+      if (req.method === 'GET' && reqUrl.pathname === '/api/v1/mobile/balasore/bundle') {
+        const category = reqUrl.searchParams.get('category') || null;
+        const searchQuery = reqUrl.searchParams.get('q') || null;
+        const rawLimit = reqUrl.searchParams.get('limit');
+        const rawLat = reqUrl.searchParams.get('lat');
+        const rawLon = reqUrl.searchParams.get('lon');
+        const limit = rawLimit !== null ? Number(rawLimit) : 12;
+        if (!Number.isFinite(limit) || limit < 1 || limit > 50) {
+          return sendJson(res, 400, { error: 'limit must be a number between 1 and 50' });
+        }
+        const userLat = rawLat !== null && rawLat !== '' ? Number(rawLat) : null;
+        const userLon = rawLon !== null && rawLon !== '' ? Number(rawLon) : null;
+        if ((userLat !== null && !Number.isFinite(userLat)) || (userLon !== null && !Number.isFinite(userLon))) {
+          return sendJson(res, 400, { error: 'lat and lon must be valid numeric coordinates' });
+        }
+        const payload = await buildMobileWeatherAndTourismPayload({
+          weatherFetcher,
+          tourismStore: store,
+          category,
+          searchQuery,
+          limit,
+          userLat,
+          userLon,
+        });
+        return sendJson(res, 200, payload);
+      }
+
+      // Mobile API Integration Module: Normalized 7-Day Daily Weather Forecast for Balasore
+      if (req.method === 'GET' && reqUrl.pathname === '/api/v1/mobile/balasore/weather/daily') {
+        const rawWeather = await weatherFetcher();
+        const normalizedWeather = normalizeMobileDailyWeather(rawWeather);
+        return sendJson(res, 200, {
+          schemaVersion: '1.0.0',
+          targetConsumer: 'mobile-client-sdk',
+          district: BALASORE_DISTRICT_META,
+          weather: normalizedWeather,
+          syncMetadata: {
+            generatedAt: new Date().toISOString(),
+            cacheTtlSeconds: 300,
+          },
+        });
+      }
+
+      // Mobile API Integration Module: Top Tourism Hotspots with Coordinates, GeoJSON & Details
+      if (req.method === 'GET' && reqUrl.pathname === '/api/v1/mobile/balasore/tourism/hotspots') {
+        const category = reqUrl.searchParams.get('category') || null;
+        const searchQuery = reqUrl.searchParams.get('q') || null;
+        const rawLimit = reqUrl.searchParams.get('limit');
+        const rawLat = reqUrl.searchParams.get('lat');
+        const rawLon = reqUrl.searchParams.get('lon');
+        const limit = rawLimit !== null ? Number(rawLimit) : 12;
+        if (!Number.isFinite(limit) || limit < 1 || limit > 50) {
+          return sendJson(res, 400, { error: 'limit must be a number between 1 and 50' });
+        }
+        const userLat = rawLat !== null && rawLat !== '' ? Number(rawLat) : null;
+        const userLon = rawLon !== null && rawLon !== '' ? Number(rawLon) : null;
+        if ((userLat !== null && !Number.isFinite(userLat)) || (userLon !== null && !Number.isFinite(userLon))) {
+          return sendJson(res, 400, { error: 'lat and lon must be valid numeric coordinates' });
+        }
+        const payload = await buildMobileWeatherAndTourismPayload({
+          weatherFetcher,
+          tourismStore: store,
+          category,
+          searchQuery,
+          limit,
+          userLat,
+          userLon,
+        });
+        return sendJson(res, 200, {
+          schemaVersion: payload.schemaVersion,
+          targetConsumer: payload.targetConsumer,
+          district: payload.district,
+          tourismHotspots: payload.tourismHotspots,
+          syncMetadata: payload.syncMetadata,
+        });
       }
 
       if (req.method === 'GET' && reqUrl.pathname === '/api/dashboard/balasore') {
@@ -1647,6 +1797,7 @@ if (require.main === module) {
     dbPath: dailyUpdateDbPath,
     weatherFetcher: (opts) => fetchLiveBalasoreWeather(fetch, opts || { bypassCache: true }),
     newsFetcher: (opts) => fetchLiveBalasoreNews(fetch, opts || { bypassCache: true }),
+    mongoStore: persistentMongo,
   });
   const server = createServer({
     tourismStore: persistentStore,
@@ -1688,8 +1839,11 @@ module.exports = {
   VALID_TIDE_TYPES,
   BALASORE_NEWS_SOURCES,
   NEWS_SECTIONS,
+  detectBalasoreBlock,
   classifyNewsCategory,
   classifyBalasoreNewsSection,
+  computeRegionalCurationMetadata,
+  curateRegionalBalasoreNews,
   normalizeNewsCategoryKey,
   filterNewsByCategory,
   parseGoogleNewsRss,
@@ -1750,5 +1904,10 @@ module.exports = {
   formatTourismHotspotsListResponse,
   registerMongooseModels,
   getMongoArchitectureSpec,
+  BALASORE_DISTRICT_META,
+  computeDailyTourismWeatherSuitability,
+  normalizeMobileDailyWeather,
+  normalizeMobileTourismHotspot,
+  buildMobileWeatherAndTourismPayload,
   createServer,
 };

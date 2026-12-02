@@ -6,6 +6,7 @@ const crypto = require('node:crypto');
 const { DatabaseSync } = require('node:sqlite');
 const {
   classifyBalasoreNewsSection,
+  computeRegionalCurationMetadata,
   normalizeNewsSectionKey,
   summarizeSectionCounts,
 } = require('./news_scraper');
@@ -28,8 +29,9 @@ function isValidMongoUri(uri) {
 /**
  * MongoDB-backed persistence repository for Baleshwar 360 Node.js service.
  * Collections managed:
- *  - `NewsArticles`: Deduplicated real-time Balasore RSS/NewsAPI headlines
+ *  - `NewsArticles`: Deduplicated, curated regional Balasore RSS/Web/NewsAPI headlines
  *  - `WeatherAlerts`: OpenWeatherMap live weather warnings & IMD official bulletins
+ *  - `DailyNewsWeatherUpdates`: Daily scheduled curated Balasore news & weather snapshots
  *  - `TourismHotspots`: Categorized Balasore tourism spots with descriptions, GeoJSON & image URLs
  *
  * Uses official `mongoose` / `mongodb` driver automatically when `MONGODB_URI` is provided and
@@ -59,6 +61,9 @@ function createMongoDataStore({
       region TEXT NOT NULL DEFAULT 'BALASORE_DISTRICT',
       is_breaking INTEGER NOT NULL DEFAULT 0,
       priority_score INTEGER NOT NULL DEFAULT 50,
+      curation_score INTEGER NOT NULL DEFAULT 60,
+      reliability_tier TEXT NOT NULL DEFAULT 'AGGREGATOR_VERIFIED',
+      is_curated INTEGER NOT NULL DEFAULT 1,
       ingestion_method TEXT NOT NULL DEFAULT 'RSS',
       published_at TEXT NOT NULL,
       fetched_at TEXT NOT NULL,
@@ -91,17 +96,28 @@ function createMongoDataStore({
       ON mongo_weather_alerts (triggered_at DESC);
     CREATE INDEX IF NOT EXISTS idx_mongo_alerts_sev_active
       ON mongo_weather_alerts (severity, active);
+
+    CREATE TABLE IF NOT EXISTS mongo_daily_news_weather_updates (
+      date_key TEXT PRIMARY KEY,
+      generated_at TEXT NOT NULL,
+      trigger_source TEXT NOT NULL,
+      news_count INTEGER NOT NULL DEFAULT 0,
+      doc_json TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_mongo_daily_generated_at
+      ON mongo_daily_news_weather_updates (generated_at DESC);
   `);
 
   const upsertNewsStmt = db.prepare(`
     INSERT OR REPLACE INTO mongo_news_articles (
       id, title, summary, source, source_id, url, image_url, category, region,
-      is_breaking, priority_score, ingestion_method, published_at, fetched_at, doc_json
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      is_breaking, priority_score, curation_score, reliability_tier, is_curated,
+      ingestion_method, published_at, fetched_at, doc_json
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `);
   const listNewsStmt = db.prepare(`
     SELECT doc_json FROM mongo_news_articles
-    ORDER BY is_breaking DESC, published_at DESC, priority_score DESC
+    ORDER BY is_breaking DESC, curation_score DESC, published_at DESC, priority_score DESC
     LIMIT ?
   `);
   const countNewsStmt = db.prepare(`SELECT COUNT(*) AS cnt FROM mongo_news_articles`);
@@ -119,6 +135,13 @@ function createMongoDataStore({
     LIMIT ?
   `);
   const countAlertsStmt = db.prepare(`SELECT COUNT(*) AS cnt FROM mongo_weather_alerts`);
+
+  const upsertDailySnapshotStmt = db.prepare(`
+    INSERT OR REPLACE INTO mongo_daily_news_weather_updates (
+      date_key, generated_at, trigger_source, news_count, doc_json
+    ) VALUES (?, ?, ?, ?, ?)
+  `);
+  const countDailySnapshotStmt = db.prepare(`SELECT COUNT(*) AS cnt FROM mongo_daily_news_weather_updates`);
 
   let remoteModels = null;
   let remoteConnected = false;
@@ -165,6 +188,18 @@ function createMongoDataStore({
     const id =
       String(article.id || '').trim() ||
       `news_${crypto.createHash('sha1').update(`${article.source || 'rss'}:${title}`).digest('hex').slice(0, 12)}`;
+    const curationMeta = computeRegionalCurationMetadata({
+      ...article,
+      title,
+      summary,
+    });
+    const curationScore = Number.isFinite(Number(article.curationScore))
+      ? Number(article.curationScore)
+      : curationMeta.curationScore;
+    const priorityScore = Number.isFinite(Number(article.priorityScore))
+      ? Number(article.priorityScore)
+      : curationMeta.priorityScore;
+
     return {
       _id: id,
       id,
@@ -176,9 +211,12 @@ function createMongoDataStore({
       url: String(article.url || '').trim(),
       imageUrl: article.imageUrl || null,
       category,
-      region: String(article.region || 'BALASORE_DISTRICT'),
-      isBreaking: Boolean(article.isBreaking),
-      priorityScore: Number.isFinite(Number(article.priorityScore)) ? Number(article.priorityScore) : 50,
+      region: String(article.region || curationMeta.region || 'BALASORE_DISTRICT'),
+      isBreaking: Boolean(article.isBreaking ?? curationMeta.isBreaking),
+      priorityScore,
+      curationScore,
+      reliabilityTier: String(article.reliabilityTier || curationMeta.reliabilityTier || 'AGGREGATOR_VERIFIED'),
+      isCurated: article.isCurated !== false,
       ingestionMethod: ['RSS', 'NEWS_API', 'WEB_SCRAPER'].includes(article.ingestionMethod)
         ? article.ingestionMethod
         : 'RSS',
@@ -205,6 +243,9 @@ function createMongoDataStore({
         doc.region,
         doc.isBreaking ? 1 : 0,
         doc.priorityScore,
+        doc.curationScore,
+        doc.reliabilityTier,
+        doc.isCurated ? 1 : 0,
         doc.ingestionMethod,
         doc.publishedAt,
         doc.fetchedAt,
@@ -371,6 +412,41 @@ function createMongoDataStore({
     };
   }
 
+  async function upsertDailyNewsWeatherSnapshot(snapshot) {
+    if (!snapshot || !snapshot.dateKey) return null;
+    const dateKey = String(snapshot.dateKey).trim();
+    const generatedAt = String(snapshot.generatedAt || new Date().toISOString());
+    const trigger = String(snapshot.trigger || 'SCHEDULED_DAILY');
+    const newsCount = Number(snapshot?.news?.totalCount ?? snapshot?.newsCount ?? 0);
+    const doc = {
+      _id: dateKey,
+      collection: 'DailyNewsWeatherUpdates',
+      ...snapshot,
+      dateKey,
+      generatedAt,
+      trigger,
+    };
+
+    upsertDailySnapshotStmt.run(
+      dateKey,
+      generatedAt,
+      trigger,
+      newsCount,
+      JSON.stringify(doc)
+    );
+
+    const models = await ensureMongoConnection();
+    if (models && models.DailyNewsWeatherUpdate) {
+      await models.DailyNewsWeatherUpdate.updateOne(
+        { dateKey },
+        { $set: doc },
+        { upsert: true }
+      ).catch(() => null);
+    }
+
+    return doc;
+  }
+
   function getEngineInfo() {
     const uriSet = isValidMongoUri(mongoUri);
     return {
@@ -391,6 +467,7 @@ function createMongoDataStore({
       storedCounts: {
         newsArticles: Number(countNewsStmt.get().cnt || 0),
         weatherAlerts: Number(countAlertsStmt.get().cnt || 0),
+        dailyUpdates: Number(countDailySnapshotStmt.get().cnt || 0),
       },
       tourismCategories: TOURISM_CATEGORY_TAXONOMY.length,
     };
@@ -408,6 +485,7 @@ function createMongoDataStore({
     queryStoredNews,
     upsertWeatherAlert,
     listStoredWeatherAlerts,
+    upsertDailyNewsWeatherSnapshot,
     getEngineInfo,
     close,
   };

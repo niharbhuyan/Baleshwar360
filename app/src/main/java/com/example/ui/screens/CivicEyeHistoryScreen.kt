@@ -462,40 +462,44 @@ fun CivicEyeHistoryScreen(
                 } else {
                     sections.forEach { section ->
                         item(key = "section_header_${section.dayKey}") {
-                            ChronologicalDateHeader(
-                                label = section.headerLabel,
-                                count = section.entries.size
-                            )
+                            Box(modifier = Modifier.animateItem()) {
+                                ChronologicalDateHeader(
+                                    label = section.headerLabel,
+                                    count = section.entries.size
+                                )
+                            }
                         }
                         itemsIndexed(
                             items = section.entries,
                             key = { _, entry -> entry.report.id }
                         ) { index, entry ->
-                            CivicHistoryTimelineRow(
-                                entry = entry,
-                                isFirstInSection = index == 0,
-                                isLastInSection = index == section.entries.lastIndex,
-                                isExpanded = expandedReportId == entry.report.id,
-                                isOdia = isOdia,
-                                isDark = isDark,
-                                onToggleExpand = {
-                                    BalasoreHapticHelper.vibrateButtonClick(context)
-                                    expandedReportId = if (expandedReportId == entry.report.id) null else entry.report.id
-                                },
-                                onUpvote = {
-                                    BalasoreHapticHelper.vibrateButtonClick(context)
-                                    onUpvoteReport(entry.report.id)
-                                    Toast.makeText(
-                                        context,
-                                        context.getString(R.string.civic_layers_map_upvoted_toast),
-                                        Toast.LENGTH_SHORT
-                                    ).show()
-                                },
-                                onViewOnMap = {
-                                    BalasoreHapticHelper.vibrateButtonClick(context)
-                                    onOpenLayersMap()
-                                }
-                            )
+                            Box(modifier = Modifier.animateItem()) {
+                                CivicHistoryTimelineRow(
+                                    entry = entry,
+                                    isFirstInSection = index == 0,
+                                    isLastInSection = index == section.entries.lastIndex,
+                                    isExpanded = expandedReportId == entry.report.id,
+                                    isOdia = isOdia,
+                                    isDark = isDark,
+                                    onToggleExpand = {
+                                        BalasoreHapticHelper.vibrateButtonClick(context)
+                                        expandedReportId = if (expandedReportId == entry.report.id) null else entry.report.id
+                                    },
+                                    onUpvote = {
+                                        BalasoreHapticHelper.vibrateButtonClick(context)
+                                        onUpvoteReport(entry.report.id)
+                                        Toast.makeText(
+                                            context,
+                                            context.getString(R.string.civic_layers_map_upvoted_toast),
+                                            Toast.LENGTH_SHORT
+                                        ).show()
+                                    },
+                                    onViewOnMap = {
+                                        BalasoreHapticHelper.vibrateButtonClick(context)
+                                        onOpenLayersMap()
+                                    }
+                                )
+                            }
                         }
                     }
                 }

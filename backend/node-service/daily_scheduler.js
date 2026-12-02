@@ -8,6 +8,11 @@ const {
   organizeDailyUpdatePayload,
 } = require('./data_parser');
 const {
+  BALASORE_NEWS_SOURCES,
+  curateRegionalBalasoreNews,
+  summarizeSectionCounts,
+} = require('./news_scraper');
+const {
   DEFAULT_DAILY_CRON_EXPRESSION,
   parseCronScheduleExpression,
 } = require('./mongodb_architecture');
@@ -56,14 +61,18 @@ function computeNextDailyRunIso(hourIst = 6, minuteIst = 0, nowDate = new Date()
 }
 
 /**
- * Daily automatic update service (MongoDB-compatible document store with SQLite persistence)
- * that fetches local Balasore RSS feeds and weather telemetry via cron schedule (`0 6 * * *` IST),
- * organizes them through the Data Parsing Layer, and stores daily snapshots for frontend retrieval.
+ * Daily automatic update & regional Balasore news curation service.
+ * Fetches local Balasore news from reliable regional Odisha sources (Sambad, Pragativadi,
+ * OrissaPOST, OdishaBytes, OdishaTV, KalingaTV, Google News Balasore) and weather telemetry
+ * via cron schedule (`0 6 * * *` IST), curates and scores the regional content, and stores
+ * both the curated articles in MongoDB (`NewsArticles`) and the daily digest snapshot in
+ * MongoDB (`DailyNewsWeatherUpdates`).
  */
 function createDailyUpdateService({
   dbPath = ':memory:',
   weatherFetcher,
   newsFetcher,
+  mongoStore = null,
   cronExpression = process.env.DAILY_CRON_SCHEDULE || DEFAULT_DAILY_CRON_EXPRESSION,
   dailyHourIst = process.env.DAILY_UPDATE_HOUR_IST !== undefined ? Number(process.env.DAILY_UPDATE_HOUR_IST) : null,
   dailyMinuteIst = process.env.DAILY_UPDATE_MINUTE_IST !== undefined ? Number(process.env.DAILY_UPDATE_MINUTE_IST) : null,
@@ -111,6 +120,7 @@ function createDailyUpdateService({
   let schedulerRunning = false;
   let nextRunIso = null;
   let lastRunStatus = null;
+  let lastCuratedBatch = null;
   let totalRuns = 0;
 
   function hydrateRow(row) {
@@ -125,6 +135,63 @@ function createDailyUpdateService({
     } catch (_) {
       return null;
     }
+  }
+
+  /**
+   * Scrapes/fetches regional Balasore news, runs curation scoring & block tagging,
+   * and persists the curated content directly into the MongoDB `NewsArticles` collection.
+   */
+  async function runDailyCuratedNewsJob({
+    trigger = 'SCHEDULED_DAILY_CURATION',
+    nowDate = new Date(),
+    bypassCache = true,
+  } = {}) {
+    if (typeof newsFetcher !== 'function') {
+      throw new Error('newsFetcher must be configured for daily regional news curation');
+    }
+    const safeNow = nowDate instanceof Date && !Number.isNaN(nowDate.getTime()) ? nowDate : new Date();
+    const dateKey = getIstDateKey(safeNow);
+    const nextSchedule = computeNextDailyRunIso(resolvedHourIst, resolvedMinuteIst, safeNow);
+
+    const newsResult = await newsFetcher({ bypassCache });
+    const rawArticles = Array.isArray(newsResult?.articles) ? newsResult.articles : [];
+    const curatedArticles = curateRegionalBalasoreNews(rawArticles, { maxArticles: 30 });
+
+    let mongoResult = {
+      upsertedCount: curatedArticles.length,
+      totalStored: curatedArticles.length,
+      collection: 'NewsArticles',
+    };
+    if (mongoStore && typeof mongoStore.upsertNewsArticles === 'function') {
+      mongoResult = await mongoStore.upsertNewsArticles(curatedArticles, {
+        fetchedAt: newsResult?.fetchedAt || safeNow.toISOString(),
+      });
+    }
+
+    const regionBreakdown = {};
+    for (const art of curatedArticles) {
+      const reg = art.region || 'BALASORE_DISTRICT';
+      regionBreakdown[reg] = (regionBreakdown[reg] || 0) + 1;
+    }
+
+    lastCuratedBatch = {
+      dateKey,
+      generatedAt: safeNow.toISOString(),
+      trigger,
+      provider: newsResult?.provider || 'Balasore Regional RSS & Web Scraper',
+      collection: 'NewsArticles',
+      upsertedCount: mongoResult.upsertedCount,
+      totalStoredInMongo: mongoResult.totalStored,
+      curatedCount: curatedArticles.length,
+      breakingCount: curatedArticles.filter((a) => a.isBreaking).length,
+      sectionCounts: summarizeSectionCounts(curatedArticles),
+      regionBreakdown,
+      sources: Array.isArray(newsResult?.sources) ? newsResult.sources : BALASORE_NEWS_SOURCES,
+      nextScheduledAt: nextSchedule.nextRunIso,
+      articles: curatedArticles,
+    };
+
+    return lastCuratedBatch;
   }
 
   async function runDailySync({
@@ -169,6 +236,18 @@ function createDailyUpdateService({
 
     const parsedWeather = weatherResult ? parseOpenWeatherMapPayload(weatherResult) : null;
     const rawArticles = Array.isArray(newsResult?.articles) ? newsResult.articles : [];
+    const curatedArticles = curateRegionalBalasoreNews(rawArticles, { maxArticles: 30 });
+
+    let mongoNewsUpserted = 0;
+    let mongoNewsTotalStored = 0;
+    if (mongoStore && typeof mongoStore.upsertNewsArticles === 'function' && curatedArticles.length > 0) {
+      const savedNews = await mongoStore.upsertNewsArticles(curatedArticles, {
+        fetchedAt: newsResult?.fetchedAt || safeNow.toISOString(),
+      });
+      mongoNewsUpserted = savedNews.upsertedCount || 0;
+      mongoNewsTotalStored = savedNews.totalStored || 0;
+    }
+
     const sourceAudit = [
       {
         id: 'weather_api',
@@ -184,7 +263,7 @@ function createDailyUpdateService({
               name: newsResult?.provider || 'Balasore Local RSS Feeds',
               type: 'RSS',
               ok: Boolean(newsResult),
-              count: rawArticles.length,
+              count: curatedArticles.length,
             },
           ]),
     ];
@@ -192,12 +271,18 @@ function createDailyUpdateService({
     const organized = organizeDailyUpdatePayload({
       dateKey,
       weather: parsedWeather,
-      articles: rawArticles,
+      articles: curatedArticles,
       sources: sourceAudit,
       nextScheduledAt: nextSchedule.nextRunIso,
       trigger,
       generatedAt: safeNow.toISOString(),
     });
+
+    organized.mongoPersistence = {
+      collectionsUpdated: ['DailyNewsWeatherUpdates', 'NewsArticles'],
+      newsUpsertedCount: mongoNewsUpserted,
+      totalStoredNewsInMongo: mongoNewsTotalStored,
+    };
 
     if (errors.length > 0) {
       organized.partialErrors = errors;
@@ -212,6 +297,27 @@ function createDailyUpdateService({
       JSON.stringify(organized)
     );
 
+    if (mongoStore && typeof mongoStore.upsertDailyNewsWeatherSnapshot === 'function') {
+      await mongoStore.upsertDailyNewsWeatherSnapshot(organized).catch(() => {});
+    }
+
+    lastCuratedBatch = {
+      dateKey: organized.dateKey,
+      generatedAt: organized.generatedAt,
+      trigger,
+      provider: newsResult?.provider || 'Balasore Regional RSS & Web Scraper',
+      collection: 'NewsArticles',
+      upsertedCount: mongoNewsUpserted,
+      totalStoredInMongo: mongoNewsTotalStored,
+      curatedCount: organized.news.totalCount,
+      breakingCount: organized.news.breakingCount,
+      sectionCounts: organized.news.sectionCounts,
+      regionBreakdown: organized.news.regionCounts || {},
+      sources: sourceAudit.filter((s) => s.type !== 'WEATHER'),
+      nextScheduledAt: nextSchedule.nextRunIso,
+      articles: organized.news.articles,
+    };
+
     totalRuns += 1;
     lastRunStatus = {
       ok: true,
@@ -219,6 +325,8 @@ function createDailyUpdateService({
       dateKey: organized.dateKey,
       ranAt: organized.generatedAt,
       newsCount: organized.news.totalCount,
+      mongoNewsUpserted,
+      mongoNewsTotalStored,
       weatherProvider: parsedWeather ? parsedWeather.provider : 'Unavailable',
       partialErrors: errors,
     };
@@ -228,6 +336,26 @@ function createDailyUpdateService({
 
   function getLatestDailyUpdate() {
     return hydrateRow(getLatestStmt.get());
+  }
+
+  function getLatestCuratedNewsBatch() {
+    if (lastCuratedBatch) {
+      return lastCuratedBatch;
+    }
+    const latest = getLatestDailyUpdate();
+    if (!latest || !latest.news) return null;
+    return {
+      dateKey: latest.dateKey,
+      generatedAt: latest.generatedAt,
+      trigger: latest.trigger,
+      provider: 'Balasore Regional RSS & Web Scraper',
+      collection: 'NewsArticles',
+      curatedCount: latest.news.totalCount,
+      breakingCount: latest.news.breakingCount,
+      sectionCounts: latest.news.sectionCounts,
+      regionBreakdown: latest.news.regionCounts || {},
+      articles: latest.news.articles || [],
+    };
   }
 
   function getDailyUpdateByDate(dateKey) {
@@ -300,6 +428,8 @@ function createDailyUpdateService({
       cronExpression: resolvedCronExpression,
       timezone: 'Asia/Kolkata',
       collection: 'DailyNewsWeatherUpdates',
+      targetCollections: ['NewsArticles', 'DailyNewsWeatherUpdates'],
+      regionalSourcesCount: BALASORE_NEWS_SOURCES.length,
       scheduleLabel: next.scheduleLabel,
       nextScheduledAt: schedulerRunning ? (nextRunIso || next.nextRunIso) : next.nextRunIso,
       totalRuns,
@@ -314,7 +444,9 @@ function createDailyUpdateService({
 
   return {
     runDailySync,
+    runDailyCuratedNewsJob,
     getLatestDailyUpdate,
+    getLatestCuratedNewsBatch,
     getDailyUpdateByDate,
     getDailyHistory,
     startDailyScheduler,

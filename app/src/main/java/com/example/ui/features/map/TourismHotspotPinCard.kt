@@ -61,7 +61,7 @@ import com.example.data.local.HotspotEntity
 import java.util.Locale
 
 data class HotspotPinPhoto(
-    @DrawableRes val drawableRes: Int,
+    @param:DrawableRes val drawableRes: Int,
     val caption: String
 )
 

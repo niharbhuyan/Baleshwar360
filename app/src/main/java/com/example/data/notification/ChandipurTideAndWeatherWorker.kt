@@ -91,6 +91,17 @@ class ChandipurTideAndWeatherWorker(
             return false
         }
 
+        // Delegate next High Tide 30-minute check & pre-arrival WorkManager scheduling
+        val highTideEval = runCatching {
+            ChandipurHighTideAlertWorker.evaluateAndNotifyOrSchedule(
+                context = context,
+                leadMinutes = TideAndWeatherNotificationManager.getAdvanceWarningMinutes(context).coerceIn(15, 60)
+            )
+        }.getOrNull()
+        if (highTideEval?.notificationTriggered == true) {
+            return true
+        }
+
         val db = AppDatabase.getInstance(context)
         val storedTide: ChandipurTideEntity? = try {
             db.chandipurTideDao().getLatestTideForecastSync()

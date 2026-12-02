@@ -342,6 +342,60 @@
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
   gap: 12px;
+  position: relative;
+}
+
+@keyframes civicCardEnter {
+  0% {
+    opacity: 0;
+    transform: translateY(14px) scale(0.97);
+  }
+  70% {
+    opacity: 1;
+    transform: translateY(-2px) scale(1.005);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes civicCardExit {
+  0% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-10px) scale(0.95);
+  }
+}
+
+@keyframes civicStatusPulse {
+  0% {
+    box-shadow: 0 0 0 0 rgba(2, 132, 199, 0.35);
+    transform: scale(1);
+  }
+  45% {
+    box-shadow: 0 0 0 6px rgba(2, 132, 199, 0);
+    transform: scale(1.015);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(2, 132, 199, 0);
+    transform: scale(1);
+  }
+}
+
+@keyframes civicStatusPillPop {
+  0% {
+    transform: scale(0.88);
+  }
+  60% {
+    transform: scale(1.12);
+  }
+  100% {
+    transform: scale(1);
+  }
 }
 
 .civic-card {
@@ -352,6 +406,59 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
+  will-change: transform, opacity;
+  transition:
+    transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 200ms ease,
+    border-color 220ms ease,
+    box-shadow 220ms ease,
+    background-color 220ms ease;
+}
+
+.civic-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 20px rgba(15, 23, 42, 0.07);
+}
+
+.civic-card.is-entering {
+  animation: civicCardEnter 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: calc(var(--civic-index, 0) * 40ms);
+}
+
+.civic-card.is-exiting,
+.civic-grid.is-filtering-out .civic-card {
+  animation: civicCardExit 170ms cubic-bezier(0.4, 0, 1, 1) forwards;
+  pointer-events: none;
+}
+
+.civic-card.is-status-updating {
+  opacity: 0.72;
+  transform: scale(0.985);
+}
+
+.civic-card.is-status-updated {
+  animation: civicStatusPulse 460ms cubic-bezier(0.22, 1, 0.36, 1);
+  border-color: #38bdf8;
+}
+
+.civic-card[data-civic-status="RESOLVED"].is-status-updated {
+  border-color: #22c55e;
+}
+
+.civic-card[data-civic-status="REPORTED"].is-status-updated {
+  border-color: #f59e0b;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .civic-card,
+  .civic-card.is-entering,
+  .civic-card.is-exiting,
+  .civic-grid.is-filtering-out .civic-card,
+  .civic-card.is-status-updated,
+  .civic-status-pill.is-pulsing {
+    animation: none !important;
+    transition: none !important;
+  }
 }
 
 .civic-photo-thumb {
@@ -639,6 +746,12 @@
   font-weight: 800;
   padding: 3px 9px;
   border-radius: 999px;
+  display: inline-block;
+  transition: background-color 220ms ease, color 220ms ease, transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.civic-status-pill.is-pulsing {
+  animation: civicStatusPillPop 320ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .civic-status-pill.REPORTED { background: #fef3c7; color: #b45309; }
@@ -664,12 +777,18 @@
   font-size: 0.8rem;
   font-weight: 700;
   cursor: pointer;
+  transition: transform 150ms ease, border-color 150ms ease, background-color 150ms ease, color 150ms ease;
 }
 
 .upvote-btn:hover {
   border-color: var(--primary);
   background: var(--primary-soft);
   color: var(--primary);
+  transform: translateY(-1px);
+}
+
+.upvote-btn:active {
+  transform: scale(0.95);
 }
 
 .status-select {
@@ -680,6 +799,14 @@
   font-weight: 600;
   background: #ffffff;
   color: var(--text);
+  cursor: pointer;
+  transition: border-color 160ms ease, box-shadow 160ms ease;
+}
+
+.status-select:focus {
+  outline: none;
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.16);
 }
 
 /* 5. Transit & Offline Emergency Directory */

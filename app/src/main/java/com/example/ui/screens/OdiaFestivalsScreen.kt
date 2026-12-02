@@ -1125,7 +1125,7 @@ fun FestivalItemCard(
                 exit = fadeOut() + shrinkVertically()
             ) {
                 Column(modifier = Modifier.padding(top = 12.dp)) {
-                    Divider(color = Color(0xFFFED7AA), thickness = 0.8.dp)
+                    HorizontalDivider(color = Color(0xFFFED7AA), thickness = 0.8.dp)
 
                     Spacer(modifier = Modifier.height(8.dp))
 

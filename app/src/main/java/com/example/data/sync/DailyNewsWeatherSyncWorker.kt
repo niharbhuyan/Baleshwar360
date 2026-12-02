@@ -8,10 +8,12 @@ import androidx.work.workDataOf
 import com.example.BuildConfig
 import com.example.data.local.AppDatabase
 import com.example.data.local.CacheSyncMetadataEntity
+import com.example.data.local.SevereWeatherAlertEntity
 import com.example.data.parser.BalasoreDailyDataParser
 import com.example.data.parser.ParsedLocalNewsItem
 import com.example.data.parser.ParsedWeatherDigest
 import com.example.data.remote.OpenWeatherMapApiService
+import com.example.data.repository.NewsApiOrgClient
 import com.example.data.service.BalasorePublicNewsWeatherService
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -51,24 +53,27 @@ class DailyNewsWeatherSyncWorker(
             .build()
 
         try {
-            val (weatherDigest, rssArticles) = coroutineScope {
+            val (weatherDigest, rssArticles, newsApiArticles) = coroutineScope {
                 val weatherJob = async { fetchParsedWeather(applicationContext) }
-                val newsJob = async { fetchParsedRssNews(httpClient) }
-                weatherJob.await() to newsJob.await()
+                val rssJob = async { fetchParsedRssNews(httpClient) }
+                val newsApiJob = async { fetchParsedNewsApiArticles() }
+                Triple(weatherJob.await(), rssJob.await(), newsApiJob.await())
             }
+            val mergedArticles = BalasoreDailyDataParser.deduplicateNews(newsApiArticles + rssArticles).take(25)
 
             // If OpenWeatherMap is unconfigured/unreachable, delegate weather fallback to keyless Open-Meteo service
             if (weatherDigest == null) {
                 val fallbackService = BalasorePublicNewsWeatherService.fromContext(applicationContext)
                 val fallbackRes = fallbackService.fetchAndSyncDailyUpdates(forceRefresh = true)
-                if (rssArticles.isNotEmpty()) {
-                    persistNewsArticles(db, rssArticles)
+                if (mergedArticles.isNotEmpty()) {
+                    persistNewsArticles(db, mergedArticles)
                 }
-                return@withContext if (fallbackRes.isSuccess || rssArticles.isNotEmpty()) {
+                refreshHomeScreenWidgets(applicationContext)
+                return@withContext if (fallbackRes.isSuccess || mergedArticles.isNotEmpty()) {
                     Result.success(
                         workDataOf(
                             KEY_STATUS to "SUCCESS_FALLBACK",
-                            KEY_NEWS_COUNT to rssArticles.size,
+                            KEY_NEWS_COUNT to mergedArticles.size,
                             KEY_SYNCED_AT to System.currentTimeMillis()
                         )
                     )
@@ -81,17 +86,23 @@ class DailyNewsWeatherSyncWorker(
 
             val brief = BalasoreDailyDataParser.organizeDailyBrief(
                 weather = weatherDigest,
-                rawArticles = rssArticles,
-                sourceLabel = if (rssArticles.isNotEmpty()) "Balasore Local RSS Feeds" else "Cached Local News"
+                rawArticles = mergedArticles,
+                sourceLabel = when {
+                    newsApiArticles.isNotEmpty() && rssArticles.isNotEmpty() -> "NewsAPI + Balasore Local RSS"
+                    newsApiArticles.isNotEmpty() -> "NewsAPI Balasore"
+                    rssArticles.isNotEmpty() -> "Balasore Local RSS Feeds"
+                    else -> "Cached Local News"
+                }
             )
 
-            // Persist parsed weather, 5-day forecast, RSS news, and unified daily snapshot
+            // Persist parsed weather, 5-day forecast, severe alerts, NewsAPI+RSS news, and unified daily snapshot
             db.weatherDao().insertOrUpdateWeather(brief.weather.toWeatherCacheEntity())
             if (brief.weather.dailyForecast.isNotEmpty()) {
                 db.weatherDao().insertDailyForecasts(
                     brief.weather.dailyForecast.map { it.toRoomEntity(brief.generatedAtMs) }
                 )
             }
+            persistWeatherAlertIfElevated(db, brief.weather, brief.generatedAtMs)
             if (brief.news.articles.isNotEmpty()) {
                 persistNewsArticles(db, brief.news.articles)
             }
@@ -102,14 +113,15 @@ class DailyNewsWeatherSyncWorker(
                     lastSyncedAt = brief.generatedAtMs,
                     itemCount = brief.news.totalCount,
                     status = "FRESH",
-                    cacheLabel = "Daily RSS & OpenWeatherMap",
+                    cacheLabel = "Daily NewsAPI, RSS & OpenWeatherMap",
                     details = "${brief.weather.provider} • ${brief.news.totalCount} articles"
                 )
             )
+            refreshHomeScreenWidgets(applicationContext)
 
             Log.i(
                 TAG,
-                "Daily RSS + OpenWeatherMap sync succeeded: temp=${brief.weather.temperatureC}°C, news=${brief.news.totalCount}"
+                "Daily NewsAPI + RSS + OpenWeatherMap sync succeeded: temp=${brief.weather.temperatureC}°C, news=${brief.news.totalCount}"
             )
             Result.success(
                 workDataOf(
@@ -196,6 +208,66 @@ class DailyNewsWeatherSyncWorker(
             }
         }
         return BalasoreDailyDataParser.deduplicateNews(collected).take(20)
+    }
+
+    private suspend fun fetchParsedNewsApiArticles(): List<ParsedLocalNewsItem> {
+        return runCatching {
+            val client = NewsApiOrgClient()
+            if (!client.isConfigured()) return emptyList()
+            val items = client.fetchBalasoreDailyNews(pageSize = 12).getOrDefault(emptyList())
+            val nowMs = System.currentTimeMillis()
+            items.mapIndexed { idx, item ->
+                ParsedLocalNewsItem(
+                    id = item.id,
+                    title = item.title,
+                    summary = "${item.source} • ${item.category} update for Balasore district.",
+                    source = item.source,
+                    category = item.category,
+                    regionCode = "BALASORE_TOWN",
+                    publishedAtLabel = item.publishedAt,
+                    publishedAtMs = nowMs - (idx * 60_000L),
+                    linkUrl = item.url,
+                    imageUrl = null,
+                    isBreaking = idx == 0 && item.category.equals("Weather", ignoreCase = true)
+                )
+            }
+        }.onFailure { err ->
+            Log.w(TAG, "NewsAPI daily fetch skipped: ${err.message}")
+        }.getOrDefault(emptyList())
+    }
+
+    private suspend fun persistWeatherAlertIfElevated(
+        db: AppDatabase,
+        weather: ParsedWeatherDigest,
+        nowMs: Long
+    ) {
+        val level = weather.alertLevel.trim().uppercase()
+        if (level !in setOf("CRITICAL", "SEVERE", "WARNING", "ADVISORY")) return
+        runCatching {
+            val dateBucket = nowMs / (6 * 60 * 60 * 1000L)
+            db.severeWeatherAlertDao().insertAlert(
+                SevereWeatherAlertEntity(
+                    id = "owm_auto_${level.lowercase()}_$dateBucket",
+                    title = weather.alertTitle.ifBlank { "Balasore Weather $level" },
+                    odiaTitle = "ବାଲେଶ୍ୱର ପାଣିପାଗ ସତର୍କତା ($level)",
+                    summary = weather.alertMessage.ifBlank { weather.conditionSummary },
+                    severity = level,
+                    affectedZones = "Balasore Town, Chandipur, Remuna, Bhograi",
+                    issuingAuthority = weather.provider,
+                    validFromMillis = nowMs,
+                    validUntilMillis = nowMs + (6 * 60 * 60 * 1000L),
+                    receivedAtMillis = nowMs
+                )
+            )
+        }.onFailure { err ->
+            Log.w(TAG, "Severe alert cache persistence notice: ${err.message}")
+        }
+    }
+
+    private fun refreshHomeScreenWidgets(context: Context) {
+        runCatching { com.example.widget.BalasoreWeatherWidgetProvider.updateAllWidgets(context) }
+        runCatching { com.example.widget.BalasoreTideWeatherSummaryWidgetProvider.updateAllWidgets(context) }
+        runCatching { com.example.widget.ChandipurSafeWalkWidgetProvider.updateAllWidgets(context) }
     }
 
     private suspend fun persistNewsArticles(db: AppDatabase, parsed: List<ParsedLocalNewsItem>) {

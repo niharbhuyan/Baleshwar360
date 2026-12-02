@@ -33,7 +33,7 @@ import androidx.room.TypeConverters
         DailyNewsWeatherUpdateEntity::class,
         ScheduledTideAlertEntity::class
     ],
-    version = 24,
+    version = 25,
     exportSchema = false
 )
 @TypeConverters(Converters::class)

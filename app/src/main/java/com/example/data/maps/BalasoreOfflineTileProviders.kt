@@ -12,7 +12,6 @@ import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
-import android.preference.PreferenceManager
 import android.util.LruCache
 import com.example.ui.components.BALASORE_TOURIST_LOCATIONS
 import com.google.android.gms.maps.model.Tile
@@ -230,7 +229,8 @@ object BalasoreOfflineTileCacheManager {
     fun configureOsmDroidForUnstableNetwork(context: Context) {
         try {
             val osmConfig = Configuration.getInstance()
-            osmConfig.load(context, PreferenceManager.getDefaultSharedPreferences(context))
+            val osmPrefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            osmConfig.load(context, osmPrefs)
             osmConfig.userAgentValue = context.packageName.ifBlank { "com.example.balasore360" }
 
             val baseDir = File(context.cacheDir, "osmdroid").apply { if (!exists()) mkdirs() }

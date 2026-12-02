@@ -99,6 +99,8 @@ data class HotspotEntity(
     val localTip: String,
     val latitude: Double = 21.4934,
     val longitude: Double = 86.9325,
+    val imageUrl: String = "",
+    val galleryImageUrls: String = "", // pipe-separated image URLs
     val isFavorite: Boolean = false,
     val timestamp: Long = System.currentTimeMillis()
 )

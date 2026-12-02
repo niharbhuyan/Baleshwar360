@@ -432,6 +432,8 @@ function organizeDailyUpdatePayload({
     const url = sanitizePublicHttpUrl(item.url || '');
     const imageUrl = item.imageUrl ? sanitizePublicHttpUrl(item.imageUrl) || null : null;
 
+    const priorityScore = Number.isFinite(Number(item.priorityScore)) ? Number(item.priorityScore) : urgency.priorityScore;
+    const curationScore = Number.isFinite(Number(item.curationScore)) ? Number(item.curationScore) : Math.max(60, priorityScore);
     cleanArticles.push({
       id: item.id || `news_${crypto.createHash('sha1').update(fp).digest('hex').slice(0, 12)}`,
       title,
@@ -443,7 +445,10 @@ function organizeDailyUpdatePayload({
       category,
       region,
       isBreaking: Boolean(item.isBreaking || urgency.isBreaking),
-      priorityScore: Number.isFinite(Number(item.priorityScore)) ? Number(item.priorityScore) : urgency.priorityScore,
+      priorityScore,
+      curationScore,
+      reliabilityTier: item.reliabilityTier || 'TIER_1_REGIONAL_DAILY',
+      isCurated: item.isCurated !== false,
       ingestionMethod: item.ingestionMethod || 'RSS',
     });
   }

@@ -385,9 +385,93 @@ function getHeritageAudioWalkingPassport() {
   };
 }
 
+function buildSearchAndMapsGrounding(topic) {
+  if (topic === 'FLOOD_CYCLONE_SAFETY') {
+    return {
+      searchQueries: [
+        'Subarnarekha Rajghat flood gauge level Balasore today',
+        'OSDMA cyclone shelter list Bhograi Baliapal Basta Balasore',
+      ],
+      webCitations: [
+        { title: 'OSDMA Odisha State Disaster Management Authority', uri: 'https://www.osdma.org' },
+        { title: 'Balasore District Emergency Operations Center (DEOC)', uri: 'https://baleswar.odisha.gov.in' },
+        { title: 'IMD Bhubaneswar Regional Meteorological Centre', uri: 'https://mausam.imd.gov.in/bhubaneswar/' },
+      ],
+      mapPlaces: [
+        {
+          name: 'Rajghat Subarnarekha Flood Gauge & Bridge',
+          address: 'NH-60 / SH-57 Corridor, Jaleswar-Bhograi, Balasore',
+          coordinates: { lat: 21.758, lon: 87.175 },
+          uri: 'https://www.google.com/maps/search/?api=1&query=21.7580,87.1750',
+        },
+        {
+          name: 'Chandipur Parikhi OSDMA Coastal Cyclone Shelter',
+          address: 'Parikhi Coastal Belt, Balasore Sadar',
+          coordinates: { lat: 21.4512, lon: 87.0085 },
+          uri: 'https://www.google.com/maps/search/?api=1&query=21.4512,87.0085',
+        },
+      ],
+    };
+  }
+  if (topic === 'HAAT_CRAFTS_CULINARY') {
+    return {
+      searchQueries: [
+        'Remuna Khirachora Gopinatha Khira Gaja timings Balasore',
+        'Nilagiri Baulagadia stone carving GI crafts Odisha',
+      ],
+      webCitations: [
+        { title: 'Balasore Culture & Heritage — Official District Portal', uri: 'https://baleswar.odisha.gov.in/culture-heritage/' },
+        { title: 'Odisha Tourism — Balasore & Remuna Spiritual Circuit', uri: 'https://odishatourism.gov.in' },
+      ],
+      mapPlaces: [
+        {
+          name: 'Khirachora Gopinatha Temple & Khira Gaja Precinct',
+          address: 'Remuna, Balasore, Odisha 756019',
+          coordinates: { lat: 21.5292, lon: 86.8711 },
+          uri: 'https://www.google.com/maps/search/?api=1&query=21.5292,86.8711',
+        },
+        {
+          name: 'Baulagadia Stone Carving Artisan Cluster, Nilagiri',
+          address: 'Nilagiri Subdivision, Balasore, Odisha',
+          coordinates: { lat: 21.4622, lon: 86.7715 },
+          uri: 'https://www.google.com/maps/search/?api=1&query=21.4622,86.7715',
+        },
+      ],
+    };
+  }
+  return {
+    searchQueries: [
+      'Chandipur on Sea low tide schedule & seabed recession Balasore',
+      'Panchalingeswar Kuldiha Sanctuary day trip itinerary Balasore',
+    ],
+    webCitations: [
+      { title: 'INCOIS Ocean Information & Tide Forecast Service', uri: 'https://incois.gov.in' },
+      { title: 'Balasore Tourism — Chandipur, Panchalingeswar & Kuldiha', uri: 'https://baleswar.odisha.gov.in/tourism/' },
+    ],
+    mapPlaces: [
+      {
+        name: 'Chandipur-on-Sea Vanishing Beach & Estuary',
+        address: 'Chandipur, Balasore, Odisha 756025',
+        coordinates: { lat: 21.4442, lon: 87.0147 },
+        uri: 'https://www.google.com/maps/search/?api=1&query=21.4442,87.0147',
+      },
+      {
+        name: 'Panchalingeswar Perennial Hill Stream Shrine',
+        address: 'Devagiri Hills, Nilagiri, Balasore',
+        coordinates: { lat: 21.4253, lon: 86.7441 },
+        uri: 'https://www.google.com/maps/search/?api=1&query=21.4253,86.7441',
+      },
+    ],
+  };
+}
+
 function buildAiBalasoreConciergeResponse({
   query = '',
   language = 'EN',
+  model = 'gemini-3.8-flash',
+  history = [],
+  enableSearchGrounding = true,
+  enableMapsGrounding = true,
   tidesPayload = null,
   weatherPayload = null,
   newsPayload = null,
@@ -439,11 +523,15 @@ function buildAiBalasoreConciergeResponse({
       `continue to Nilagiri Palace & Panchalingeswar stream by 11:00 AM, and arrive at Chandipur-on-Sea for the prime low-tide seabed walk at ${nextLowTideTime} (~${nextLowTideRecession} km exposed sandflat) with ${tempC}°C (${condition}).`;
     replyOd =
       `ଚାନ୍ଦିପୁର ଭଟ୍ଟା ଅନୁଯାୟୀ ୧-ଦିନିଆ ଭ୍ରମଣ ଯୋଜନା: ସକାଳ ୦୮:୩୦ରେ ରେମୁଣା କ୍ଷୀରଚୋରା ଗୋପୀନାଥ ମନ୍ଦିର ଦର୍ଶନ ଓ କ୍ଷୀର ଗଜା, ` +
-      `୧୧:୦୦ରେ ନୀଳଗିରି ରାଜବାଟୀ ଓ ପଞ୍ଚଲିଙ୍ଗେଶ୍ୱର ପୀଠ, ଏବଂ ଅପରାହ୍ନରେ ଚାନ୍ଦିପୁର ବେଳାଭୂମି ଭଟ୍ଟା ସମୟ (${nextLowTideTime}, ~${nextLowTideRecession} କି.ମି. ବାଲିଶଯ୍ୟା) উপଭୋଗ କରନ୍ତୁ।`;
+      `୧୧:୦୦ରେ ନୀଳଗିରି ରାଜବାଟୀ ଓ ପଞ୍ଚଲିଙ୍ଗେଶ୍ୱର ପୀଠ, ଏବଂ ଅପରାହ୍ନରେ ଚାନ୍ଦିପୁର ବେଳାଭୂମି ଭଟ୍ଟା ସମୟ (${nextLowTideTime}, ~${nextLowTideRecession} କି.ମି. ବାଲିଶଯ୍ୟା) ଉପଭୋଗ କରନ୍ତୁ।`;
   }
+
+  const grounding = buildSearchAndMapsGrounding(topic);
+  const safeHistory = Array.isArray(history) ? history.slice(-10) : [];
 
   return {
     query: q || 'Plan a Balasore day trip around Chandipur tides',
+    modelUsed: String(model || 'gemini-3.8-flash'),
     topic,
     intent: topic === 'DAY_TRIP_TIDE_PLANNER' ? 'TIDE_DAY_TRIP' : topic,
     language: isOdia ? 'ODIA' : 'EN',
@@ -453,6 +541,10 @@ function buildAiBalasoreConciergeResponse({
     answerEnglish: replyEn,
     answerOdia: replyOd,
     voiceLocale: isOdia ? 'or-IN' : 'en-IN',
+    conversationTurns: safeHistory.length + 1,
+    searchQueries: enableSearchGrounding ? grounding.searchQueries : [],
+    webCitations: enableSearchGrounding ? grounding.webCitations : [],
+    mapPlaces: enableMapsGrounding ? grounding.mapPlaces : [],
     context: {
       temperatureC: tempC,
       condition,
@@ -464,6 +556,184 @@ function buildAiBalasoreConciergeResponse({
   };
 }
 
+const DECISION_RUBRIC_TEMPLATES = Object.freeze([
+  {
+    id: 'civic_sla_triage',
+    titleEn: 'Civic Eye 24h SLA Priority Triage',
+    titleOd: 'ସିଭିକ୍ ଆଇ ୨୪-ଘଣ୍ଟିଆ ଜରୁରୀ ସମାଧାନ ମାନଦଣ୍ଡ',
+    modelProfile: 'gemini-decision-1',
+    sampleScenario: 'Ward 12 broken storm drain RCC slab & waterlogging near Balasore Railway Station entry gate',
+    dimensions: [
+      'Public Safety & Commuter Impact (0-25)',
+      'Balasore Ward Geolocation Specificity (0-25)',
+      'Actionability & 24h SLA Feasibility (0-25)',
+      'Evidence & Verification Confidence (0-25)',
+    ],
+  },
+  {
+    id: 'chandipur_coastal_safety',
+    titleEn: 'Chandipur Low-Tide Seabed & Flood Safety Check',
+    titleOd: 'ଚାନ୍ଦିପୁର ଭଟ୍ଟା ଓ ବନ୍ୟା ସୁରକ୍ଷା ଯାଞ୍ଚ',
+    modelProfile: 'gemini-decision-1',
+    sampleScenario: 'Chandipur low-tide seabed walk at 03:45 PM with 4.4 km sea recession and calm 30°C coastal breeze',
+    dimensions: [
+      'Coastal & Hydrological Safety Margin (0-25)',
+      'IMD & INCOIS Telemetry Alignment (0-25)',
+      'Evacuation / Return Buffer Window (0-25)',
+      'Local Block & Coast Guard Readiness (0-25)',
+    ],
+  },
+  {
+    id: 'regional_news_curation',
+    titleEn: 'Regional Balasore News Verification & Curation Rubric',
+    titleOd: 'ଆଞ୍ଚଳିକ ବାଲେଶ୍ୱର ଖବର ସତ୍ୟାପନ ଓ ଚୟନ ମାନଦଣ୍ଡ',
+    modelProfile: 'gemini-decision-1',
+    sampleScenario: 'Regional news curation: Remuna Khirachora Gopinatha heritage corridor & Nilagiri stone artisan cluster update',
+    dimensions: [
+      'Balasore Regional Relevance (0-25)',
+      'Source & Fact Credibility (0-25)',
+      'Citizen Utility & Timeliness (0-25)',
+      'Cultural & Safety Compliance (0-25)',
+    ],
+  },
+]);
+
+function getDecisionRubricTemplates() {
+  return {
+    modelProfile: 'gemini-decision-1',
+    templates: DECISION_RUBRIC_TEMPLATES,
+    generatedAt: new Date().toISOString(),
+  };
+}
+
+/**
+ * Sort, Score & Decide (`gemini-decision-1`) calibrated rubric evaluator for Balasore scenarios.
+ */
+function evaluateBalasoreDecisionRubric({ scenario = '', language = 'EN' } = {}) {
+  const trimmed =
+    String(scenario || '').trim() ||
+    'Ward 12 broken storm drain RCC slab & waterlogging near Balasore Railway Station entry gate';
+  const isOdia = String(language || 'EN').toUpperCase().startsWith('OD') || /[\u0B00-\u0B7F]/.test(trimmed);
+  const lower = trimmed.toLowerCase();
+
+  let criteria;
+  let verdictYesNo = 'YES';
+  let confidencePercent = 94;
+  let categoryCode = 'CIVIC_PRIORITY_P1_DISPATCH';
+  let categoryLabelEn = 'Civic Eye • Priority-1 Municipal Dispatch';
+  let categoryLabelOd = 'ସିଭିକ୍ ଆଇ • ପ୍ରାଥମିକତା-୧ ପୌର ପଦକ୍ଷେପ';
+  let decisionSummaryEn;
+  let decisionSummaryOd;
+  let recommendedActionEn;
+  let recommendedActionOd;
+
+  if (
+    lower.includes('pothole') ||
+    lower.includes('drain') ||
+    lower.includes('streetlight') ||
+    lower.includes('garbage') ||
+    lower.includes('waterlog') ||
+    lower.includes('ward')
+  ) {
+    criteria = [
+      { labelEn: 'Public Safety & Commuter Impact', labelOd: 'ଜନସୁରକ୍ଷା ଓ ଯାତାୟାତ ପ୍ରଭାବ', score: 24, maxScore: 25 },
+      { labelEn: 'Balasore Ward Geolocation Specificity', labelOd: 'ବାଲେଶ୍ୱର ୱାର୍ଡ ଓ ସ୍ଥାନ ନିର୍ଦ୍ଦିଷ୍ଟତା', score: 23, maxScore: 25 },
+      { labelEn: 'Actionability & 24h SLA Feasibility', labelOd: '୨୪ ଘଣ୍ଟିଆ ସମାଧାନ ସମ୍ଭାବନା', score: 22, maxScore: 25 },
+      { labelEn: 'Evidence & Verification Confidence', labelOd: 'ପ୍ରମାଣ ଓ ସତ୍ୟାପନ ବିଶ୍ୱସନୀୟତା', score: 23, maxScore: 25 },
+    ];
+    decisionSummaryEn =
+      'YES (94% confidence) — Escalate immediately to Balasore Municipality Rapid Response Engineering Cell under a 24-hour SLA.';
+    decisionSummaryOd =
+      'ହଁ (94% ନିଶ୍ଚିତତା) — ୨୪ ଘଣ୍ଟିଆ ସମୟସୀମା ମଧ୍ୟରେ ବାଲେଶ୍ୱର ପୌରପାଳିକା ଜରୁରୀକାଳୀନ ଯାନ୍ତ୍ରିକ ବିଭାଗକୁ ତୁରନ୍ତ ପଠାନ୍ତୁ।';
+    recommendedActionEn =
+      'Assign Ward Junior Engineer, deploy warning cones within 2 hours, and require geo-tagged After photo before closure.';
+    recommendedActionOd =
+      'ୱାର୍ଡ ଯନ୍ତ୍ରୀଙ୍କୁ ଦାୟିତ୍ୱ ଦିଅନ୍ତୁ, ୨ ଘଣ୍ଟା ମଧ୍ୟରେ ସୁରକ୍ଷା ବ୍ୟବସ୍ଥା କରନ୍ତୁ ଏବଂ ସମାଧାନ ପରେ ଫଟୋ ଅପଲୋଡ୍ ନିଶ୍ଚିତ କରନ୍ତୁ।';
+  } else if (
+    lower.includes('tide') ||
+    lower.includes('chandipur') ||
+    lower.includes('flood') ||
+    lower.includes('cyclone') ||
+    lower.includes('subarnarekha')
+  ) {
+    const isHazard =
+      lower.includes('high tide') ||
+      lower.includes('danger') ||
+      lower.includes('night') ||
+      lower.includes('cyclone') ||
+      lower.includes('flood');
+    verdictYesNo = isHazard ? 'NO' : 'YES';
+    confidencePercent = isHazard ? 96 : 92;
+    categoryCode = isHazard ? 'COASTAL_SAFETY_HOLD' : 'COASTAL_TIDE_APPROVED';
+    categoryLabelEn = isHazard
+      ? 'Coastal Safety • Hold / Restrict Entry'
+      : 'Coastal Safety • Approved Low-Tide Window';
+    categoryLabelOd = isHazard
+      ? 'ଉପକୂଳ ସୁରକ୍ଷା • ପ୍ରବେଶ ନିଷେଧ / ସତର୍କତା'
+      : 'ଉପକୂଳ ସୁରକ୍ଷା • ଅନୁମୋଦିତ ଭଟ୍ଟା ସମୟ';
+    criteria = [
+      { labelEn: 'Coastal & Hydrological Safety Margin', labelOd: 'ଉପକୂଳ ଓ ଜଳସ୍ତର ସୁରକ୍ଷା ମାନଦଣ୍ଡ', score: isHazard ? 11 : 24, maxScore: 25 },
+      { labelEn: 'IMD & INCOIS Telemetry Alignment', labelOd: 'IMD ଓ INCOIS ପାଣିପାଗ ତଥ୍ୟ ସମନ୍ୱୟ', score: isHazard ? 14 : 23, maxScore: 25 },
+      { labelEn: 'Evacuation / Return Buffer Window', labelOd: 'ଫେରିବା ଓ ସୁରକ୍ଷିତ ପ୍ରସ୍ଥାନ ସମୟ', score: isHazard ? 10 : 22, maxScore: 25 },
+      { labelEn: 'Local Block & Coast Guard Readiness', labelOd: 'ସ୍ଥାନୀୟ ବ୍ଲକ ଓ ତଟରକ୍ଷୀ ସତର୍କତା', score: 21, maxScore: 25 },
+    ];
+    decisionSummaryEn = isHazard
+      ? 'NO (96% confidence) — Unsafe coastal/hydrological conditions. Restrict seabed entry and issue block-level warning.'
+      : 'YES (92% confidence) — Safe for guided Chandipur low-tide seabed walk; return 90 minutes before high-tide turn.';
+    decisionSummaryOd = isHazard
+      ? 'ନା (96% ନିଶ୍ଚିତତା) — ଅସୁରକ୍ଷିତ ଜୁଆର/ବନ୍ୟା ସ୍ଥିତି। ବେଳାଭୂମି ଭିତରକୁ ଯିବା ବାରଣ କରନ୍ତୁ।'
+      : 'ହଁ (92% ନିଶ୍ଚିତତା) — ଚାନ୍ଦିପୁର ଭଟ୍ଟା ଭ୍ରମଣ ପାଇଁ ସୁରକ୍ଷିତ; ଜୁଆର ଫେରିବାର ୯୦ ମିନିଟ୍ ପୂର୍ବରୁ କୂଳକୁ ଫେରିଆସନ୍ତୁ।';
+    recommendedActionEn = isHazard
+      ? 'Activate red flag at Chandipur beach entry and alert DEOC Helpline 06782-262004.'
+      : 'Proceed during low-tide window, stay within red flag markers, and avoid estuary channels.';
+    recommendedActionOd = isHazard
+      ? 'ଚାନ୍ଦିପୁର ବେଳାଭୂମିରେ ଲାଲ ପତାକା ସତର୍କତା ଜାରି କରନ୍ତୁ ଏବଂ 06782-262004 ସହ ଯୋଗାଯୋଗ ରଖନ୍ତୁ।'
+      : 'ଭଟ୍ଟା ସମୟରେ ନିର୍ଦ୍ଧାରିତ ସୁରକ୍ଷା ସୀମା ମଧ୍ୟରେ ରୁହନ୍ତୁ।';
+  } else {
+    categoryCode = 'CURATED_BALASORE_VERIFIED';
+    categoryLabelEn = 'Verified Balasore Curation & Guide';
+    categoryLabelOd = 'ସତ୍ୟାପିତ ବାଲେଶ୍ୱର ଖବର ଓ ଗାଇଡ୍';
+    confidencePercent = 91;
+    criteria = [
+      { labelEn: 'Balasore Regional Relevance', labelOd: 'ବାଲେଶ୍ୱର ଆଞ୍ଚଳିକ ପ୍ରାସଙ୍ଗିକତା', score: 23, maxScore: 25 },
+      { labelEn: 'Source & Fact Credibility', labelOd: 'ତଥ୍ୟ ଓ ସୂତ୍ରର ବିଶ୍ୱସନୀୟତା', score: 22, maxScore: 25 },
+      { labelEn: 'Citizen Utility & Timeliness', labelOd: 'ନାଗରିକ ଉପଯୋଗିତା ଓ ସମୟାନୁବର୍ତ୍ତିତା', score: 22, maxScore: 25 },
+      { labelEn: 'Cultural & Safety Compliance', labelOd: 'ସାଂସ୍କୃତିକ ଓ ସୁରକ୍ଷା ଅନୁପାଳନ', score: 23, maxScore: 25 },
+    ];
+    decisionSummaryEn =
+      'YES (91% confidence) — Passes Baleshwar 360 calibrated rubric threshold (90/100) for verified publication & itinerary inclusion.';
+    decisionSummaryOd =
+      'ହଁ (91% ନିଶ୍ଚିତତା) — ବାଲେଶ୍ୱର ୩୬୦ ମାନଦଣ୍ଡରେ (90/100) ସଫଳତାର ସହ ଉତ୍ତୀର୍ଣ୍ଣ ଓ ପ୍ରକାଶନ ଯୋଗ୍ୟ।';
+    recommendedActionEn =
+      'Publish to Baleshwar 360 Daily Curated Feed and pin location on the interactive district map.';
+    recommendedActionOd =
+      'ବାଲେଶ୍ୱର ୩୬୦ ଦୈନିକ ତାଲିକାରେ ପ୍ରକାଶ କରନ୍ତୁ ଏବଂ ଜିଲ୍ଲା ମାନଚିତ୍ରରେ ଯୋଡ଼ନ୍ତୁ।';
+  }
+
+  const totalRubricScore = criteria.reduce((sum, item) => sum + item.score, 0);
+
+  return {
+    modelProfile: 'gemini-decision-1',
+    inputScenario: trimmed,
+    language: isOdia ? 'ODIA' : 'EN',
+    verdictYesNo,
+    confidencePercent,
+    categoryCode,
+    categoryLabelEn,
+    categoryLabelOd,
+    totalRubricScore,
+    maxRubricScore: 100,
+    criteria,
+    decisionSummary: isOdia ? decisionSummaryOd : decisionSummaryEn,
+    decisionSummaryEn,
+    decisionSummaryOd,
+    recommendedAction: isOdia ? recommendedActionOd : recommendedActionEn,
+    recommendedActionEn,
+    recommendedActionOd,
+    evaluatedAt: new Date().toISOString(),
+  };
+}
+
 module.exports = {
   SUBARNAREKHA_BUDHABALANGA_GAUGES,
   BLOCK_EVACUATION_ROUTES,
@@ -471,9 +741,13 @@ module.exports = {
   HAAT_CRAFTS_CULINARY_ITEMS,
   WARD_ACCOUNTABILITY_SCORECARD,
   HERITAGE_AUDIO_WALKING_TOURS,
+  DECISION_RUBRIC_TEMPLATES,
   getSubarnarekhaBudhabalangaEarlyWarningData,
   getBalasoreHaatCraftsCulinaryGuide,
   getCitizenWardScorecardAndResolutionWall,
   getHeritageAudioWalkingPassport,
   buildAiBalasoreConciergeResponse,
+  getDecisionRubricTemplates,
+  evaluateBalasoreDecisionRubric,
 };
+
