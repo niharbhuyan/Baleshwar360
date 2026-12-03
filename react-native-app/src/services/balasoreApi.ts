@@ -970,9 +970,15 @@ async function fetchJsonWithTimeout<T>(url: string, timeoutMs = 4500): Promise<T
 }
 
 export async function fetchBalasoreNews(): Promise<{ articles: NewsArticle[]; isLive: boolean }> {
-  const payload = await fetchJsonWithTimeout<{ articles?: Array<Record<string, unknown>> }>(
-    `${API_BASE_URL}/api/news/balasore?limit=20`
+  const rssPayload = await fetchJsonWithTimeout<{ articles?: Array<Record<string, unknown>> }>(
+    `${API_BASE_URL}/api/rss/balasore?limit=20`
   );
+  const payload =
+    rssPayload?.articles?.length
+      ? rssPayload
+      : await fetchJsonWithTimeout<{ articles?: Array<Record<string, unknown>> }>(
+          `${API_BASE_URL}/api/news/balasore?limit=20`
+        );
   if (!payload?.articles?.length) {
     return { articles: FALLBACK_NEWS, isLive: false };
   }
@@ -1170,16 +1176,29 @@ export async function registerPushSubscriptionOnBackend(params: {
   try {
     let syncedAny = false;
     if (params.includeWeatherAlerts) {
-      const res = await fetch(`${API_BASE_URL}/api/alerts/subscriptions`, {
+      const isExpoToken = /^(ExponentPushToken|ExpoPushToken)\[/.test(params.deviceToken);
+      const endpoint = isExpoToken
+        ? `${API_BASE_URL}/api/alerts/expo-push/register`
+        : `${API_BASE_URL}/api/alerts/subscriptions`;
+      const payload = isExpoToken
+        ? {
+            deviceLabel: `Baleshwar 360 (${Platform.OS})`,
+            platform: 'EXPO',
+            pushToken: params.deviceToken,
+            regionBlock: 'BALASORE_DISTRICT',
+            minSeverity: 'WARNING',
+          }
+        : {
+            subscriberName: `Baleshwar 360 (${Platform.OS})`,
+            channel: 'FCM',
+            deviceToken: params.deviceToken,
+            minSeverity: 'WARNING',
+          };
+      const res = await fetch(endpoint, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         signal: controller.signal,
-        body: JSON.stringify({
-          subscriberName: `Baleshwar 360 (${Platform.OS})`,
-          channel: 'FCM',
-          deviceToken: params.deviceToken,
-          minSeverity: 'WARNING',
-        }),
+        body: JSON.stringify(payload),
       });
       if (res.ok) syncedAny = true;
     }

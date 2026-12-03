@@ -1,8 +1,6 @@
 import React from 'react';
 import {
   Image,
-  Linking,
-  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -10,7 +8,9 @@ import {
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import MapView, { Marker, PROVIDER_GOOGLE } from 'react-native-maps';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
+import { openGoogleMapsDirections } from '../components/BalasoreTourismHotspotsMapList';
 import { HotspotsStackParamList } from '../navigation/RootNavigator';
 import { CoastalColors, platformCardShadow, Radii, Spacing } from '../theme/theme';
 
@@ -18,19 +18,6 @@ type Props = NativeStackScreenProps<HotspotsStackParamList, 'HotspotDetail'>;
 
 export function HotspotDetailScreen({ route }: Props) {
   const { hotspot } = route.params;
-
-  const openNativeMaps = () => {
-    const label = encodeURIComponent(hotspot.name);
-    const url =
-      Platform.OS === 'ios'
-        ? `maps://?ll=${hotspot.latitude},${hotspot.longitude}&q=${label}`
-        : `geo:${hotspot.latitude},${hotspot.longitude}?q=${hotspot.latitude},${hotspot.longitude}(${label})`;
-    Linking.openURL(url).catch(() => {
-      Linking.openURL(
-        `https://www.google.com/maps/search/?api=1&query=${hotspot.latitude},${hotspot.longitude}`
-      );
-    });
-  };
 
   return (
     <ScrollView
@@ -74,15 +61,46 @@ export function HotspotDetailScreen({ route }: Props) {
 
         <Text style={styles.description}>{hotspot.fullDescription}</Text>
 
+        <View style={styles.miniMapWrap}>
+          <MapView
+            provider={PROVIDER_GOOGLE}
+            style={styles.miniMap}
+            initialRegion={{
+              latitude: hotspot.latitude,
+              longitude: hotspot.longitude,
+              latitudeDelta: 0.04,
+              longitudeDelta: 0.04,
+            }}
+            scrollEnabled={false}
+            zoomEnabled={false}
+            pitchEnabled={false}
+            rotateEnabled={false}
+          >
+            <Marker
+              coordinate={{ latitude: hotspot.latitude, longitude: hotspot.longitude }}
+              title={hotspot.name}
+              description={`${hotspot.category} • ${hotspot.distanceKm} km from Balasore`}
+              pinColor={hotspot.accentColor}
+            />
+          </MapView>
+          <View style={styles.coordsPill}>
+            <Ionicons name="location" size={12} color={CoastalColors.primary} />
+            <Text style={styles.coordsPillText}>
+              {hotspot.latitude.toFixed(4)}°N, {hotspot.longitude.toFixed(4)}°E
+            </Text>
+          </View>
+        </View>
+
         <Pressable
-          onPress={openNativeMaps}
+          onPress={() => openGoogleMapsDirections(hotspot)}
           android_ripple={{ color: 'rgba(255,255,255,0.25)' }}
           style={({ pressed }) => [styles.navBtn, pressed && { opacity: 0.88 }]}
+          accessibilityRole="button"
+          accessibilityLabel={`Get directions to ${hotspot.name}`}
+          testID={`detail_get_directions_${hotspot.id}`}
         >
-          <Ionicons name="map-outline" size={18} color={CoastalColors.white} />
-          <Text style={styles.navBtnText}>
-            Open in {Platform.OS === 'ios' ? 'Apple Maps' : 'Google Maps'}
-          </Text>
+          <Ionicons name="navigate" size={18} color={CoastalColors.white} />
+          <Text style={styles.navBtnText}>Get Directions</Text>
         </Pressable>
       </View>
     </ScrollView>
@@ -98,6 +116,34 @@ const styles = StyleSheet.create({
     padding: Spacing.lg,
     paddingBottom: Spacing.xxl,
     gap: Spacing.lg,
+  },
+  miniMapWrap: {
+    height: 170,
+    borderRadius: Radii.md,
+    overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: CoastalColors.border,
+    position: 'relative',
+  },
+  miniMap: {
+    ...StyleSheet.absoluteFillObject,
+  },
+  coordsPill: {
+    position: 'absolute',
+    left: 10,
+    bottom: 10,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: 'rgba(255,255,255,0.94)',
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: Radii.pill,
+  },
+  coordsPillText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: CoastalColors.textPrimary,
   },
   heroWrap: {
     height: 230,

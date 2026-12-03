@@ -116,6 +116,16 @@ const {
   normalizeToScrapedSchema,
   createCheerioBalasoreNewsService,
 } = require('./cheerio_news_scraper');
+const {
+  ALLOWED_RSS_HOSTS,
+  BALASORE_RSS_FEEDS,
+  VALID_PUSH_PLATFORMS,
+  ALLOWED_REGION_BLOCKS,
+  validateAllowlistedRssFeedUrl,
+  validatePushDeviceRegistration,
+  getBackendArchitectureBlueprint,
+  createRssWeatherPushService,
+} = require('./rss_weather_push_architecture');
 
 const BALASORE_LAT = 21.4934;
 const BALASORE_LON = 86.9135;
@@ -864,12 +874,14 @@ function createServer({
   hourlyPipelineService = null,
   fourHourRunnerService = null,
   cheerioNewsService = null,
+  rssWeatherPushService = null,
   portalScraperFetcher = null,
   autoStartWeatherMonitor = false,
   autoStartTideMonitor = false,
   autoStartDailyScheduler = false,
   autoStartHourlyPipeline = false,
   autoStartFourHourRunner = false,
+  autoStartRssWeatherPush = false,
   mapsApiKey = null,
 } = {}) {
   const store = tourismStore || createTourismStore({ dbPath: ':memory:' });
@@ -905,6 +917,10 @@ function createServer({
   const cheerioScraper = cheerioNewsService || createCheerioBalasoreNewsService({
     fetchImpl: portalScraperFetcher || fetch,
   });
+  const rssWeatherPush = rssWeatherPushService || createRssWeatherPushService({
+    dbPath: ':memory:',
+    weatherFetcher,
+  });
   if (autoStartWeatherMonitor) {
     alerts.startMonitor(Number(process.env.WEATHER_ALERT_POLL_MS || 60 * 60 * 1000));
   }
@@ -919,6 +935,12 @@ function createServer({
   }
   if (autoStartFourHourRunner) {
     fourHourRunner.start({ runImmediately: true });
+  }
+  if (autoStartRssWeatherPush) {
+    rssWeatherPush.startSchedulers({
+      rssIntervalMs: Number(process.env.RSS_POLL_MS || 15 * 60 * 1000),
+      weatherIntervalMs: Number(process.env.WEATHER_PUSH_POLL_MS || 5 * 60 * 1000),
+    });
   }
 
   const server = http.createServer(async (req, res) => {
@@ -1784,6 +1806,51 @@ function createServer({
         });
       }
 
+      if (req.method === 'GET' && reqUrl.pathname === '/api/rss/balasore') {
+        const category = reqUrl.searchParams.get('category') || 'ALL';
+        const region = reqUrl.searchParams.get('region') || 'ALL';
+        const q = reqUrl.searchParams.get('q') || '';
+        const limit = reqUrl.searchParams.get('limit') || '20';
+        const forceRefresh = reqUrl.searchParams.get('refresh') === '1';
+        const rssPayload = await rssWeatherPush.getBalasoreRssNews({
+          category,
+          region,
+          q,
+          limit,
+          forceRefresh,
+        });
+        return sendJson(res, 200, rssPayload);
+      }
+
+      if (req.method === 'GET' && reqUrl.pathname === '/api/architecture/rss-weather-push') {
+        return sendJson(res, 200, rssWeatherPush.getArchitectureStatus());
+      }
+
+      if (req.method === 'GET' && reqUrl.pathname === '/api/alerts/expo-push/devices') {
+        const devices = rssWeatherPush.listPushDevices();
+        return sendJson(res, 200, { count: devices.length, devices });
+      }
+
+      if (req.method === 'POST' && reqUrl.pathname === '/api/alerts/expo-push/register') {
+        const body = await readJsonBody(req);
+        const registered = rssWeatherPush.registerPushDevice(body);
+        return sendJson(res, 201, {
+          status: 'registered',
+          device: registered,
+        });
+      }
+
+      if (req.method === 'POST' && reqUrl.pathname === '/api/alerts/weather/evaluate-push') {
+        const body = await readJsonBody(req);
+        const result = await rssWeatherPush.evaluateOpenWeatherAndNotify({
+          forceNotify: Boolean(body && body.forceNotify),
+          weatherOverride: body && body.weatherOverride && typeof body.weatherOverride === 'object'
+            ? body.weatherOverride
+            : null,
+        });
+        return sendJson(res, 200, result);
+      }
+
       if (req.method === 'GET' && reqUrl.pathname === '/api/dashboard/balasore') {
         const [weather, news, tides] = await Promise.all([
           weatherFetcher(),
@@ -1864,6 +1931,15 @@ function createServer({
         fourHourRunner.stop();
       } catch (_) {}
     }
+    if (!rssWeatherPushService) {
+      try {
+        rssWeatherPush.close();
+      } catch (_) {}
+    } else {
+      try {
+        rssWeatherPush.stopSchedulers();
+      } catch (_) {}
+    }
   });
 
   return server;
@@ -1878,6 +1954,7 @@ if (require.main === module) {
   const tideAlertDbPath = process.env.TIDE_ALERTS_DB_PATH || path.join(__dirname, 'data', 'balasore_tide_alerts.db');
   const dailyUpdateDbPath = process.env.DAILY_UPDATES_DB_PATH || path.join(__dirname, 'data', 'balasore_daily_updates.db');
   const updatesSqlDbPath = process.env.UPDATES_SQL_DB_PATH || path.join(__dirname, 'data', 'balasore_news_weather_updates.db');
+  const rssPushDbPath = process.env.RSS_WEATHER_PUSH_DB_PATH || path.join(__dirname, 'data', 'balasore_rss_weather_push.db');
   const persistentStore = createTourismStore({ dbPath });
   const persistentCivic = createCivicStore({ dbPath: civicDbPath });
   const persistentMongo = createMongoDataStore({ dbPath: mongoDbPath });
@@ -1903,6 +1980,10 @@ if (require.main === module) {
     mongoStore: persistentMongo,
     weatherAlertService: persistentAlerts,
   });
+  const persistentRssWeatherPush = createRssWeatherPushService({
+    dbPath: rssPushDbPath,
+    weatherFetcher: () => fetchLiveBalasoreWeather(fetch, { bypassCache: true }),
+  });
   const server = createServer({
     tourismStore: persistentStore,
     civicStore: persistentCivic,
@@ -1911,11 +1992,13 @@ if (require.main === module) {
     tideAlertService: persistentTideAlerts,
     dailyUpdateService: persistentDailyUpdates,
     fourHourRunnerService: persistentFourHourRunner,
+    rssWeatherPushService: persistentRssWeatherPush,
     autoStartWeatherMonitor: true,
     autoStartTideMonitor: true,
     autoStartDailyScheduler: true,
     autoStartHourlyPipeline: true,
     autoStartFourHourRunner: true,
+    autoStartRssWeatherPush: true,
   });
   server.on('close', () => {
     persistentStore.close();
@@ -1926,6 +2009,7 @@ if (require.main === module) {
     persistentDailyUpdates.close();
     persistentFourHourRunner.stop();
     persistentUpdatesDb.close();
+    persistentRssWeatherPush.close();
   });
   server.listen(port, () => {
     console.log(`Balasore Real-Time News & Weather Node.js service listening on port ${port} (DB: ${dbPath})`);
@@ -2026,5 +2110,13 @@ module.exports = {
   scrapePortalHtmlWithCheerio,
   normalizeToScrapedSchema,
   createCheerioBalasoreNewsService,
+  ALLOWED_RSS_HOSTS,
+  BALASORE_RSS_FEEDS,
+  VALID_PUSH_PLATFORMS,
+  ALLOWED_REGION_BLOCKS,
+  validateAllowlistedRssFeedUrl,
+  validatePushDeviceRegistration,
+  getBackendArchitectureBlueprint,
+  createRssWeatherPushService,
   createServer,
 };
