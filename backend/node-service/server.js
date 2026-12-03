@@ -103,6 +103,19 @@ const {
   normalizeMobileTourismHotspot,
   buildMobileWeatherAndTourismPayload,
 } = require('./mobile_api_integration');
+const {
+  FOUR_HOURS_MS,
+  FOUR_HOUR_CRON_EXPRESSION,
+  createNewsAndWeatherDbStore,
+  createFourHourTaskRunner,
+} = require('./four_hour_task_runner');
+const {
+  SCRAPED_NEWS_SCHEMA,
+  BALASORE_PORTAL_SOURCES,
+  scrapePortalHtmlWithCheerio,
+  normalizeToScrapedSchema,
+  createCheerioBalasoreNewsService,
+} = require('./cheerio_news_scraper');
 
 const BALASORE_LAT = 21.4934;
 const BALASORE_LON = 86.9135;
@@ -849,10 +862,14 @@ function createServer({
   tideAlertService = null,
   dailyUpdateService = null,
   hourlyPipelineService = null,
+  fourHourRunnerService = null,
+  cheerioNewsService = null,
+  portalScraperFetcher = null,
   autoStartWeatherMonitor = false,
   autoStartTideMonitor = false,
   autoStartDailyScheduler = false,
   autoStartHourlyPipeline = false,
+  autoStartFourHourRunner = false,
   mapsApiKey = null,
 } = {}) {
   const store = tourismStore || createTourismStore({ dbPath: ':memory:' });
@@ -879,6 +896,15 @@ function createServer({
     weatherAlertService: alerts,
     dailyUpdateService: dailyUpdates,
   });
+  const fourHourRunner = fourHourRunnerService || createFourHourTaskRunner({
+    weatherFetcher: (opts) => weatherFetcher(fetch, opts),
+    newsFetcher: (opts) => newsFetcher(fetch, opts),
+    mongoStore: mongo,
+    weatherAlertService: alerts,
+  });
+  const cheerioScraper = cheerioNewsService || createCheerioBalasoreNewsService({
+    fetchImpl: portalScraperFetcher || fetch,
+  });
   if (autoStartWeatherMonitor) {
     alerts.startMonitor(Number(process.env.WEATHER_ALERT_POLL_MS || 60 * 60 * 1000));
   }
@@ -890,6 +916,9 @@ function createServer({
   }
   if (autoStartHourlyPipeline) {
     hourlyPipeline.startHourlyPipeline({ runImmediately: true });
+  }
+  if (autoStartFourHourRunner) {
+    fourHourRunner.start({ runImmediately: true });
   }
 
   const server = http.createServer(async (req, res) => {
@@ -1037,6 +1066,34 @@ function createServer({
           pipeline: hourlyPipeline.getPipelineStatus(),
           storage: mongo.getEngineInfo(),
         });
+      }
+
+      // Automated 4-Hour Task Runner & Stored News/Weather SQL Endpoints
+      if (req.method === 'GET' && reqUrl.pathname === '/api/pipeline/four-hour') {
+        return sendJson(res, 200, fourHourRunner.getStatus());
+      }
+
+      if (req.method === 'POST' && reqUrl.pathname === '/api/pipeline/four-hour/run') {
+        const runSummary = await fourHourRunner.runRefreshCycle({
+          trigger: 'MANUAL_API_TRIGGER',
+          bypassCache: true,
+        });
+        return sendJson(res, 200, {
+          executed: true,
+          run: runSummary,
+          runner: fourHourRunner.getStatus(),
+        });
+      }
+
+      if (req.method === 'GET' && reqUrl.pathname === '/api/updates/stored') {
+        const category = reqUrl.searchParams.get('category') || 'ALL';
+        const newsLimit = Number(reqUrl.searchParams.get('newsLimit') || 25);
+        const weatherLimit = Number(reqUrl.searchParams.get('weatherLimit') || 10);
+        return sendJson(
+          res,
+          200,
+          fourHourRunner.getLatestStoredUpdates({ category, newsLimit, weatherLimit })
+        );
       }
 
       // Tourism Schema & Categorized Balasore Hotspots Endpoints
@@ -1521,6 +1578,35 @@ function createServer({
         });
       }
 
+      // Cheerio HTML Portal Scraper Endpoints (title, summary, category, timestamp schema)
+      if (req.method === 'GET' && reqUrl.pathname === '/api/news/scraped') {
+        const category = reqUrl.searchParams.get('category') ?? reqUrl.searchParams.get('section') ?? 'ALL';
+        const q = reqUrl.searchParams.get('q') ?? '';
+        const rawLimit = reqUrl.searchParams.get('limit');
+        const limit = rawLimit !== null ? Number(rawLimit) : 30;
+        if (!Number.isFinite(limit) || limit < 1 || limit > 100) {
+          return sendJson(res, 400, { error: 'limit must be a number between 1 and 100' });
+        }
+        const forceRefresh = reqUrl.searchParams.get('refresh') === 'true';
+        const scraped = await cheerioScraper.fetchScrapedNews({
+          category,
+          q,
+          limit,
+          forceRefresh,
+        });
+        return sendJson(res, 200, scraped);
+      }
+
+      if (req.method === 'POST' && reqUrl.pathname === '/api/news/scraped/refresh') {
+        const scraped = await cheerioScraper.fetchScrapedNews({
+          forceRefresh: true,
+        });
+        return sendJson(res, 200, {
+          refreshed: true,
+          ...scraped,
+        });
+      }
+
       // Daily Automatic RSS News + Weather Digest (Parsed & Organized for Frontend)
       if (req.method === 'GET' && reqUrl.pathname === '/api/daily-updates') {
         const requestedDate = (reqUrl.searchParams.get('date') || '').trim();
@@ -1769,6 +1855,15 @@ function createServer({
     try {
       hourlyPipeline.stopHourlyPipeline();
     } catch (_) {}
+    if (!fourHourRunnerService) {
+      try {
+        fourHourRunner.close();
+      } catch (_) {}
+    } else {
+      try {
+        fourHourRunner.stop();
+      } catch (_) {}
+    }
   });
 
   return server;
@@ -1782,6 +1877,7 @@ if (require.main === module) {
   const alertDbPath = process.env.ALERTS_DB_PATH || path.join(__dirname, 'data', 'balasore_alerts.db');
   const tideAlertDbPath = process.env.TIDE_ALERTS_DB_PATH || path.join(__dirname, 'data', 'balasore_tide_alerts.db');
   const dailyUpdateDbPath = process.env.DAILY_UPDATES_DB_PATH || path.join(__dirname, 'data', 'balasore_daily_updates.db');
+  const updatesSqlDbPath = process.env.UPDATES_SQL_DB_PATH || path.join(__dirname, 'data', 'balasore_news_weather_updates.db');
   const persistentStore = createTourismStore({ dbPath });
   const persistentCivic = createCivicStore({ dbPath: civicDbPath });
   const persistentMongo = createMongoDataStore({ dbPath: mongoDbPath });
@@ -1799,6 +1895,14 @@ if (require.main === module) {
     newsFetcher: (opts) => fetchLiveBalasoreNews(fetch, opts || { bypassCache: true }),
     mongoStore: persistentMongo,
   });
+  const persistentUpdatesDb = createNewsAndWeatherDbStore({ dbPath: updatesSqlDbPath });
+  const persistentFourHourRunner = createFourHourTaskRunner({
+    weatherFetcher: (opts) => fetchLiveBalasoreWeather(fetch, opts || { bypassCache: true }),
+    newsFetcher: (opts) => fetchLiveBalasoreNews(fetch, opts || { bypassCache: true }),
+    dbStore: persistentUpdatesDb,
+    mongoStore: persistentMongo,
+    weatherAlertService: persistentAlerts,
+  });
   const server = createServer({
     tourismStore: persistentStore,
     civicStore: persistentCivic,
@@ -1806,10 +1910,12 @@ if (require.main === module) {
     weatherAlertService: persistentAlerts,
     tideAlertService: persistentTideAlerts,
     dailyUpdateService: persistentDailyUpdates,
+    fourHourRunnerService: persistentFourHourRunner,
     autoStartWeatherMonitor: true,
     autoStartTideMonitor: true,
     autoStartDailyScheduler: true,
     autoStartHourlyPipeline: true,
+    autoStartFourHourRunner: true,
   });
   server.on('close', () => {
     persistentStore.close();
@@ -1818,6 +1924,8 @@ if (require.main === module) {
     persistentAlerts.close();
     persistentTideAlerts.close();
     persistentDailyUpdates.close();
+    persistentFourHourRunner.stop();
+    persistentUpdatesDb.close();
   });
   server.listen(port, () => {
     console.log(`Balasore Real-Time News & Weather Node.js service listening on port ${port} (DB: ${dbPath})`);
@@ -1909,5 +2017,14 @@ module.exports = {
   normalizeMobileDailyWeather,
   normalizeMobileTourismHotspot,
   buildMobileWeatherAndTourismPayload,
+  FOUR_HOURS_MS,
+  FOUR_HOUR_CRON_EXPRESSION,
+  createNewsAndWeatherDbStore,
+  createFourHourTaskRunner,
+  SCRAPED_NEWS_SCHEMA,
+  BALASORE_PORTAL_SOURCES,
+  scrapePortalHtmlWithCheerio,
+  normalizeToScrapedSchema,
+  createCheerioBalasoreNewsService,
   createServer,
 };

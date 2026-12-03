@@ -69,9 +69,11 @@ import com.example.data.model.AppLanguage
 import com.example.data.service.BalasorePublicNewsWeatherService
 import com.example.data.service.DailyNewsWeatherFeed
 import com.example.data.service.DailyPublicNewsItem
+import com.example.data.sync.SyncManager
 import com.example.ui.theme.EmeraldGreen
 import com.example.ui.theme.OceanBlue
 import com.example.ui.theme.OceanBlueDark
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -122,7 +124,12 @@ fun BalasoreDailyNewsWeatherDashboardCard(
     }
 
     LaunchedEffect(service) {
+        SyncManager.scheduleHourlyNewsWeatherUpdates(context)
         triggerDailyFetch(false)
+        while (true) {
+            delay(BalasorePublicNewsWeatherService.HOURLY_REFRESH_INTERVAL_MS)
+            triggerDailyFetch(true)
+        }
     }
 
     val activeFeed: DailyNewsWeatherFeed? = remember(recentFeeds, selectedDateKey) {
@@ -168,10 +175,12 @@ fun BalasoreDailyNewsWeatherDashboardCard(
                                 .background(alertAccent)
                         )
                         Text(
-                            text = syncStatusNote ?: stringResource(R.string.daily_updates_source_badge),
+                            text = "${syncStatusNote ?: stringResource(R.string.daily_updates_source_badge)} • ${if (isOdia) "ପ୍ରତି ୧ ଘଣ୍ଟାରେ ଅପଡେଟ୍" else "1h Auto-Refresh"}",
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.Bold,
-                            color = OceanBlue
+                            color = OceanBlue,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                     Spacer(Modifier.height(2.dp))

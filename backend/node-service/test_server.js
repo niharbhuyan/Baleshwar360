@@ -21,6 +21,14 @@ const {
   createTourismStore,
   evaluateChandipurTideReminders,
   createTideReminderService,
+  FOUR_HOURS_MS,
+  FOUR_HOUR_CRON_EXPRESSION,
+  createNewsAndWeatherDbStore,
+  createFourHourTaskRunner,
+  SCRAPED_NEWS_SCHEMA,
+  BALASORE_PORTAL_SOURCES,
+  scrapePortalHtmlWithCheerio,
+  createCheerioBalasoreNewsService,
   createServer,
 } = require('./server');
 
@@ -1610,6 +1618,210 @@ test('Mobile API integration endpoints return structured daily Balasore forecast
     await new Promise((resolve) => server.close(resolve));
   }
 });
+
+test('4-hour automated task runner persists Balasore RSS/NewsAPI articles and OpenWeatherMap snapshots to SQL schema and serves HTTP endpoints', async () => {
+  assert.equal(FOUR_HOURS_MS, 4 * 60 * 60 * 1000);
+  assert.equal(FOUR_HOUR_CRON_EXPRESSION, '0 */4 * * *');
+
+  const server = createServer({
+    weatherFetcher: async () => ({
+      location: 'Balasore, Odisha',
+      source: 'OpenWeatherMap Live Telemetry',
+      temperatureC: 29.5,
+      feelsLikeC: 31.8,
+      humidityPercent: 80,
+      windSpeedKmh: 28.4,
+      windDirectionCardinal: 'SE',
+      rainfall1hMm: 16.5,
+      condition: 'Heavy Rain & Coastal Breeze',
+      alert: {
+        isSevere: true,
+        level: 'WARNING',
+        category: 'HEAVY_RAIN',
+        title: 'Heavy Rainfall Advisory — Balasore',
+      },
+      dailyForecast: [
+        { date: '2026-12-02', tempMaxC: 30.2, tempMinC: 22.0, precipitationProbPercent: 70 },
+      ],
+    }),
+    newsFetcher: async () => ({
+      provider: 'NewsAPI + Multi-Source RSS',
+      articles: [
+        {
+          id: 'bls-4h-1',
+          title: 'Chandipur Promenade Solar Lighting Completed',
+          summary: 'New promenade lighting and tide signboards installed.',
+          source: 'Balasore Bureau',
+          category: 'Tourism',
+          url: 'https://example.com/news/chandipur-solar',
+          publishedAt: '2026-12-02T08:00:00Z',
+          isBreaking: true,
+        },
+        {
+          id: 'bls-4h-2',
+          title: 'Balasore Coastal Wind Watch Issued',
+          summary: 'OpenWeatherMap & IMD advise small boats to stay anchored.',
+          source: 'Odisha Weather Desk',
+          category: 'Weather',
+          url: 'https://example.com/news/coastal-wind',
+          publishedAt: '2026-12-02T09:00:00Z',
+        },
+      ],
+    }),
+  });
+  await new Promise((resolve) => server.listen(0, resolve));
+  const { port } = server.address();
+  const baseUrl = `http://127.0.0.1:${port}`;
+
+  try {
+    // Trigger 4-hour refresh cycle twice to confirm idempotent article deduplication
+    const run1Res = await fetch(`${baseUrl}/api/pipeline/four-hour/run`, { method: 'POST' });
+    assert.equal(run1Res.status, 200);
+    const run1Json = await run1Res.json();
+    assert.equal(run1Json.executed, true);
+    assert.equal(run1Json.run.status, 'SUCCESS');
+    assert.equal(run1Json.run.cronExpression, '0 */4 * * *');
+    assert.equal(run1Json.run.intervalHours, 4);
+    assert.equal(run1Json.run.newsUpserted, 2);
+    assert.equal(run1Json.run.weatherSaved, 1);
+
+    const run2Res = await fetch(`${baseUrl}/api/pipeline/four-hour/run`, { method: 'POST' });
+    assert.equal(run2Res.status, 200);
+    const run2Json = await run2Res.json();
+    assert.equal(run2Json.runner.totalRuns, 2);
+    assert.equal(run2Json.runner.storageStats.newsCount, 2);
+    assert.equal(run2Json.runner.storageStats.weatherCount, 2);
+    assert.equal(run2Json.runner.storageStats.runCount, 2);
+
+    // Status endpoint reports 4-hour interval schedule
+    const statusRes = await fetch(`${baseUrl}/api/pipeline/four-hour`);
+    assert.equal(statusRes.status, 200);
+    const statusJson = await statusRes.json();
+    assert.equal(statusJson.intervalMinutes, 240);
+    assert.equal(statusJson.intervalHours, 4);
+
+    // Stored SQL updates endpoint returns filtered news and weather snapshots
+    const storedRes = await fetch(`${baseUrl}/api/updates/stored?category=Tourism`);
+    assert.equal(storedRes.status, 200);
+    const storedJson = await storedRes.json();
+    assert.equal(storedJson.newsArticles.length, 1);
+    assert.equal(storedJson.newsArticles[0].category, 'Tourism');
+    assert.equal(storedJson.weatherSnapshots.length, 2);
+    assert.equal(storedJson.weatherSnapshots[0].alertLevel, 'WARNING');
+    assert.equal(storedJson.taskRuns.length, 2);
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+  }
+});
+
+test('Cheerio news scraper parses local Balasore portal HTML into normalized {title, summary, category, timestamp} schema and caches API responses', async () => {
+  assert.deepEqual(SCRAPED_NEWS_SCHEMA.requiredFields, ['title', 'summary', 'category', 'timestamp']);
+  assert.ok(BALASORE_PORTAL_SOURCES.length >= 4);
+
+  const mockOdishatvHtml = `
+    <html><body>
+      <article class="story-card">
+        <h2><a href="/news/balasore-cyclone-prep">Balasore Administration Activates Cyclone Shelters Ahead of Bay Squall</a></h2>
+        <p class="excerpt">District Collector reviewed Chandipur and Bhograi cyclone shelter readiness with IMD rainfall advisories.</p>
+        <time datetime="2026-12-02T09:15:00Z">Dec 2, 2026</time>
+        <img data-src="https://cdn.example.org/chandipur-alert.jpg" />
+      </article>
+      <article class="story-card">
+        <h3><a href="/news/remuna-temple-festival">Khirachora Gopinatha Temple at Remuna Draws Pilgrims for Winter Festival</a></h3>
+        <p class="summary">Heritage devotees visited Remuna temple in Balasore for morning darshan and Amruta Keli bhog.</p>
+        <time datetime="2026-12-02T07:45:00Z">Dec 2, 2026</time>
+      </article>
+      <article class="story-card">
+        <h3><a href="javascript:alert(1)">Balasore District Cricket League Opens at Barabati Maidan</a></h3>
+        <p>Local youth cricket teams from Soro, Jaleswar, and Balasore town kicked off the championship.</p>
+        <time datetime="2026-12-02T06:00:00Z">Dec 2, 2026</time>
+      </article>
+    </body></html>
+  `;
+
+  const parsed = scrapePortalHtmlWithCheerio(mockOdishatvHtml, {
+    sourceId: 'odishatv_balasore',
+    sourceName: 'OdishaTV Balasore',
+    baseOrigin: 'https://odishatv.in',
+    alwaysDistrictRelevant: true,
+  });
+
+  assert.equal(parsed.length, 3);
+  assert.equal(parsed[0].title, 'Balasore Administration Activates Cyclone Shelters Ahead of Bay Squall');
+  assert.ok(parsed[0].summary.includes('Chandipur and Bhograi'));
+  assert.equal(parsed[0].category, 'Weather');
+  assert.equal(parsed[0].timestamp, '2026-12-02T09:15:00.000Z');
+  assert.equal(parsed[0].url, 'https://odishatv.in/news/balasore-cyclone-prep');
+  assert.equal(parsed[0].imageUrl, 'https://cdn.example.org/chandipur-alert.jpg');
+  assert.equal(parsed[0].ingestionMethod, 'CHEERIO_HTML_SCRAPER');
+  assert.equal(parsed[1].category, 'Tourism');
+  assert.equal(parsed[2].category, 'Sports');
+  assert.equal(parsed[2].url, ''); // javascript: URL sanitized away
+
+  let upstreamFetchCalls = 0;
+  const cheerioService = createCheerioBalasoreNewsService({
+    portals: [
+      {
+        id: 'odishatv_balasore',
+        name: 'OdishaTV Balasore',
+        type: 'HTML',
+        url: 'https://odishatv.in/tag/balasore',
+        baseOrigin: 'https://odishatv.in',
+        alwaysDistrictRelevant: true,
+      },
+    ],
+    fetchImpl: async () => {
+      upstreamFetchCalls += 1;
+      return {
+        ok: true,
+        status: 200,
+        text: async () => mockOdishatvHtml,
+      };
+    },
+  });
+
+  const server = createServer({
+    cheerioNewsService: cheerioService,
+  });
+  await new Promise((resolve) => server.listen(0, resolve));
+  const { port } = server.address();
+  const baseUrl = `http://127.0.0.1:${port}`;
+
+  try {
+    // 1. Initial scrape misses cache and scrapes portal
+    const firstRes = await fetch(`${baseUrl}/api/news/scraped`);
+    assert.equal(firstRes.status, 200);
+    const firstJson = await firstRes.json();
+    assert.equal(firstJson.cacheHit, false);
+    assert.equal(firstJson.count, 3);
+    assert.equal(upstreamFetchCalls, 1);
+    assert.deepEqual(firstJson.schema.requiredFields, ['title', 'summary', 'category', 'timestamp']);
+
+    // 2. Subsequent filtered GET hits local cache without re-fetching portal
+    const filteredRes = await fetch(`${baseUrl}/api/news/scraped?category=Weather&q=cyclone`);
+    assert.equal(filteredRes.status, 200);
+    const filteredJson = await filteredRes.json();
+    assert.equal(filteredJson.cacheHit, true);
+    assert.equal(filteredJson.count, 1);
+    assert.equal(filteredJson.articles[0].category, 'Weather');
+    assert.equal(upstreamFetchCalls, 1);
+
+    // 3. Explicit POST refresh bypasses cache and re-scrapes portal
+    const refreshRes = await fetch(`${baseUrl}/api/news/scraped/refresh`, { method: 'POST' });
+    assert.equal(refreshRes.status, 200);
+    const refreshJson = await refreshRes.json();
+    assert.equal(refreshJson.refreshed, true);
+    assert.equal(refreshJson.cacheHit, false);
+    assert.equal(upstreamFetchCalls, 2);
+
+    // 4. Invalid limit parameter returns HTTP 400
+    const badRes = await fetch(`${baseUrl}/api/news/scraped?limit=500`);
+    assert.equal(badRes.status, 400);
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+  }
+});
+
 
 
 

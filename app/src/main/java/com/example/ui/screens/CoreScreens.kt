@@ -111,6 +111,9 @@ import com.example.ui.components.PersonalizedRecommendationsCard
 import com.example.data.recommendation.BalasoreRecommendationEngine
 import com.example.ui.features.admin.ContentModerationRepository
 import com.example.ui.features.admin.ReviewModerationBadgeAndFlagButton
+import com.example.ui.features.tourism.BalasoreTourismSpotlightDashboard
+import com.example.ui.features.tourism.TourismDashboardViewModel
+import com.example.ui.features.tourism.TourismPhotoLightboxDialog
 import com.example.data.local.NewsArticleEntity
 import com.example.data.local.ReviewEntity
 import com.example.data.local.UserEntity
@@ -225,6 +228,7 @@ fun TourismScreen(
     var visitedSpotIds by remember { mutableStateOf<Set<String>>(emptySet()) }
     var ratingDialogSpot by remember { mutableStateOf<Hotspot?>(null) }
     var selectedDetailHotspot by remember { mutableStateOf<Hotspot?>(null) }
+    var lightboxHotspotState by remember { mutableStateOf<Pair<Hotspot, Int>?>(null) }
 
     val allStoredReviews by reviewDao.getAllReviews().collectAsStateWithLifecycle(initialValue = emptyList())
     val isOdia = language == AppLanguage.ODIA || com.example.ui.components.LocalAppLanguage.current.isOdia
@@ -268,7 +272,12 @@ fun TourismScreen(
                 historicalSignificance = entity.specialty,
                 operatingHours = entity.timings,
                 latitude = entity.latitude,
-                longitude = entity.longitude
+                longitude = entity.longitude,
+                imageUrl = entity.imageUrl,
+                galleryImageUrls = entity.galleryImageUrls
+                    .split("|")
+                    .map { it.trim() }
+                    .filter { it.isNotEmpty() }
             )
         }
         (hotspots + offlineConverted).distinctBy { it.id.ifBlank { it.name.lowercase() } }
@@ -417,6 +426,16 @@ fun TourismScreen(
                     }
                     context.startActivity(Intent.createChooser(sendIntent, "Share Baleshwar 360"))
                 }
+            )
+        }
+
+        // 1-Spotlight. Balasore Tourism Dashboard Spotlight Rail (Chandipur Beach, Remuna, Talasari, Panchalingeswar)
+        item {
+            BalasoreTourismSpotlightDashboard(
+                language = language,
+                favoriteIds = favoriteIds,
+                onToggleFavorite = onToggleFavorite,
+                onOpenFullDetails = { selectedDetailHotspot = it }
             )
         }
 
@@ -1017,7 +1036,8 @@ fun TourismScreen(
                     HotspotSwipeablePhotoGallery(
                         spot = spot,
                         isOdia = isOdia,
-                        modifier = Modifier.padding(bottom = 12.dp)
+                        modifier = Modifier.padding(bottom = 12.dp),
+                        onPhotoClick = { page -> lightboxHotspotState = spot to page }
                     )
 
                     Row(
@@ -1094,26 +1114,48 @@ fun TourismScreen(
                                 )
                             }
                             Spacer(modifier = Modifier.height(6.dp))
-                            // Operating Hours Pill with Material Schedule Icon
-                            Surface(
-                                shape = RoundedCornerShape(10.dp),
-                                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
+                            // Operating Hours & Map Coordinates Pills
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                modifier = Modifier.fillMaxWidth()
                             ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(5.dp),
-                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp)
+                                Surface(
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
+                                    modifier = Modifier.weight(1f, fill = false)
                                 ) {
-                                    Icon(
-                                        imageVector = Icons.Default.Schedule,
-                                        contentDescription = "Operating Hours",
-                                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                                        modifier = Modifier.size(13.dp)
-                                    )
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.Schedule,
+                                            contentDescription = "Operating Hours",
+                                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                            modifier = Modifier.size(13.dp)
+                                        )
+                                        Text(
+                                            text = "${if (isOdia) "ଖୋଲିବା ସମୟ" else "Hours"}: ${spot.effectiveOperatingHours}",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                            maxLines = 1
+                                        )
+                                    }
+                                }
+                                Surface(
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = OceanBlue.copy(alpha = 0.10f),
+                                    modifier = Modifier.testTag("hotspot_coords_${spot.id}")
+                                ) {
                                     Text(
-                                        text = "${if (isOdia) "ଖୋଲିବା ସମୟ" else "Hours"}: ${spot.effectiveOperatingHours}",
+                                        text = String.format(java.util.Locale.US, "%.4f°N, %.4f°E", spotLat, spotLng),
                                         style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onPrimaryContainer
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = OceanBlue,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                                        maxLines = 1
                                     )
                                 }
                             }
@@ -1779,6 +1821,18 @@ fun TourismScreen(
                 ) {
                     Text(if (isOdia) "ବନ୍ଦ କରନ୍ତୁ" else "Close")
                 }
+            }
+        )
+    }
+
+    lightboxHotspotState?.let { (spot, initialPage) ->
+        TourismPhotoLightboxDialog(
+            spot = spot,
+            initialPage = initialPage,
+            isOdia = isOdia,
+            onDismiss = { lightboxHotspotState = null },
+            onGetDirections = {
+                TourismDashboardViewModel.launchDirectionsToSpot(context, spot)
             }
         )
     }

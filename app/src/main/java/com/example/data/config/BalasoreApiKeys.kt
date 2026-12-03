@@ -39,8 +39,7 @@ object BalasoreApiKeys {
                 clean.endsWith("_DEFAULT_VALUE", ignoreCase = true) ||
                 clean.contains("PLACEHOLDER", ignoreCase = true) ||
                 clean.contains("REPLACE_ME", ignoreCase = true) ||
-                clean.equals("AIzaSyBalasore360MapsKey", ignoreCase = true) ||
-                clean.equals("AIzaSyBiQAArK-Hc0lYU35S41zBvPQnZT1S0d0k", ignoreCase = true)
+                clean.equals("AIzaSyBalasore360MapsKey", ignoreCase = true)
         return if (isPlaceholder) "" else clean
     }
 

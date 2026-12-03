@@ -1057,6 +1057,7 @@ class BalasoreViewModel(
                 launch {
                     try {
                         cNewsRepo.ensureSeeded()
+                        com.example.data.sync.SyncManager.scheduleHourlyNewsWeatherUpdates(appCtx)
                         com.example.data.sync.HourlyMultiSourceNewsSyndicator.scheduleHourlyAutoPull(appCtx)
                         com.example.data.sync.HourlyMultiSourceNewsSyndicator.pullAndAutoPublishAllSections(
                             context = appCtx,
@@ -2833,6 +2834,12 @@ class BalasoreViewModel(
                             forceNetworkRss = true
                         )
                     } catch (_: Throwable) {}
+                    appContext?.let { nonNullCtx ->
+                        try {
+                            com.example.data.service.BalasorePublicNewsWeatherService.fromContext(nonNullCtx)
+                                .fetchAndSyncDailyUpdates(forceRefresh = true)
+                        } catch (_: Throwable) {}
+                    }
                 }
                 delay(800)
                 _uiState.value = _uiState.value.copy(isRefreshing = false)

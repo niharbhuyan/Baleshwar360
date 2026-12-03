@@ -383,6 +383,10 @@ class SyncManager(private val context: Context) {
             SyncManager(context).scheduleDailyNewsWeatherUpdates()
         }
 
+        fun scheduleHourlyNewsWeatherUpdates(context: Context) {
+            SyncManager(context).scheduleHourlyNewsWeatherUpdates()
+        }
+
         fun triggerImmediateDailyNewsWeatherSync(context: Context) {
             SyncManager(context).triggerImmediateDailyNewsWeatherSync()
         }
@@ -754,6 +758,23 @@ class SyncManager(private val context: Context) {
                 .build()
             WorkManager.getInstance(context).enqueueUniquePeriodicWork(
                 DailyNewsWeatherSyncWorker.WORK_NAME_DAILY,
+                ExistingPeriodicWorkPolicy.KEEP,
+                request
+            )
+        } catch (_: Throwable) {}
+    }
+
+    fun scheduleHourlyNewsWeatherUpdates() {
+        try {
+            val constraints = Constraints.Builder()
+                .setRequiredNetworkType(NetworkType.CONNECTED)
+                .build()
+            val request = PeriodicWorkRequestBuilder<DailyNewsWeatherSyncWorker>(1L, TimeUnit.HOURS)
+                .setConstraints(constraints)
+                .addTag(DailyNewsWeatherSyncWorker.TAG)
+                .build()
+            WorkManager.getInstance(context).enqueueUniquePeriodicWork(
+                "BalasoreHourlyNewsWeatherAutoUpdate",
                 ExistingPeriodicWorkPolicy.KEEP,
                 request
             )

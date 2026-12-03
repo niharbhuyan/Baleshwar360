@@ -97,7 +97,8 @@ class BalasorePublicNewsWeatherService(
         const val BALASORE_LON = 86.9335
         private const val GOOGLE_NEWS_BALASORE_RSS =
             "https://news.google.com/rss/search?q=Balasore+OR+Chandipur+OR+Baleshwar+Odisha&hl=en-IN&gl=IN&ceid=IN:en"
-        private const val STALE_THRESHOLD_MS = 6 * 60 * 60 * 1000L // 6 hours within the same day
+        const val HOURLY_REFRESH_INTERVAL_MS = 1 * 60 * 60 * 1000L // Refresh live news & weather every 1 hour
+        private const val STALE_THRESHOLD_MS = HOURLY_REFRESH_INTERVAL_MS
         private const val MAX_STORED_HEADLINES = 8
 
         fun fromContext(context: Context): BalasorePublicNewsWeatherService {

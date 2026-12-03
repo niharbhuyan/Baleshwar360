@@ -17,6 +17,7 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -97,8 +98,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -106,6 +109,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.app.NotificationCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import coil.compose.AsyncImage
+import coil.request.ImageRequest
 import com.example.data.local.AppDatabase
 import com.example.data.local.CacheSyncMetadataEntity
 import com.example.data.local.DailyForecastEntity
@@ -121,6 +126,7 @@ import com.example.data.model.WeatherInfo
 import com.example.data.repository.BalasoreRepository
 import com.example.data.repository.OdiaFestivalRepository
 import com.example.data.repository.OpenWeatherRepository
+import com.example.ui.features.tourism.TourismDashboardViewModel
 import com.example.ui.theme.AmberGold
 import com.example.ui.theme.BentoSlate100
 import com.example.ui.theme.BentoSlate200
@@ -2141,59 +2147,23 @@ fun CoastalWellnessAndCommunityPulseCard(
 
 /**
  * 5. SWIPEABLE MULTI-PHOTO GALLERY FOR TOURISM HOTSPOTS
- * Displays a HorizontalPager with curated visual slides, captions, and page indicator dots.
+ * Displays a HorizontalPager with real landmark photography (remote cached URLs + bundled
+ * offline drawables), readable scrim captions, optional tap-to-zoom lightbox callback,
+ * and page indicator dots.
  */
-private data class HotspotGallerySlide(
-    val title: String,
-    val subtitle: String,
-    val badge: String,
-    val gradientColors: List<Color>,
-    val emoji: String
-)
-
 @Composable
 fun HotspotSwipeablePhotoGallery(
     spot: Hotspot,
     isOdia: Boolean,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onPhotoClick: ((Int) -> Unit)? = null
 ) {
-    val slides = remember(spot.id, spot.name, spot.category) {
-        listOf(
-            HotspotGallerySlide(
-                title = if (isOdia) spot.odiaName else spot.name,
-                subtitle = "Panoramic View • ${spot.location}",
-                badge = "1/3 • ${spot.category.uppercase(Locale.US)}",
-                gradientColors = when {
-                    spot.category.contains("Picnic", ignoreCase = true) -> listOf(Color(0xFF14532D), Color(0xFF16A34A), Color(0xFF4ADE80))
-                    spot.category.contains("Temple", ignoreCase = true) -> listOf(Color(0xFF7C2D12), Color(0xFFEA580C), Color(0xFFFB923C))
-                    else -> listOf(Color(0xFF0C4A6E), Color(0xFF0284C7), Color(0xFF38BDF8))
-                },
-                emoji = when {
-                    spot.category.contains("Beach", ignoreCase = true) -> "🏖️"
-                    spot.category.contains("Temple", ignoreCase = true) -> "🛕"
-                    spot.category.contains("Picnic", ignoreCase = true) -> "🧺"
-                    spot.category.contains("Wildlife", ignoreCase = true) || spot.category.contains("Eco", ignoreCase = true) -> "🐘"
-                    else -> "🏛️"
-                }
-            ),
-            HotspotGallerySlide(
-                title = "Golden Hour at ${spot.name}",
-                subtitle = "Hours: ${spot.timing} • ${spot.distanceKm} km from BLS",
-                badge = "2/3 • GOLDEN HOUR",
-                gradientColors = listOf(Color(0xFF7C2D12), Color(0xFFD97706), Color(0xFFFBBF24)),
-                emoji = "🌅"
-            ),
-            HotspotGallerySlide(
-                title = "Heritage & Local Culture",
-                subtitle = spot.description.take(68),
-                badge = "3/3 • OFFLINE CACHED",
-                gradientColors = listOf(Color(0xFF064E3B), Color(0xFF059669), Color(0xFF34D399)),
-                emoji = "📸"
-            )
-        )
+    val context = LocalContext.current
+    val photos = remember(spot.id, spot.imageUrl, spot.galleryImageUrls, spot.name, spot.category) {
+        TourismDashboardViewModel.resolveSpotPhotos(spot)
     }
 
-    val pagerState = rememberPagerState(pageCount = { slides.size })
+    val pagerState = rememberPagerState(pageCount = { photos.size.coerceAtLeast(1) })
 
     Column(
         modifier = modifier
@@ -2204,54 +2174,108 @@ fun HotspotSwipeablePhotoGallery(
             state = pagerState,
             modifier = Modifier
                 .fillMaxWidth()
-                .height(118.dp)
+                .height(148.dp)
                 .clip(RoundedCornerShape(14.dp))
         ) { page ->
-            val slide = slides[page]
+            val photo = photos[page]
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(Brush.linearGradient(slide.gradientColors))
-                    .padding(12.dp)
+                    .then(
+                        if (onPhotoClick != null) {
+                            Modifier.clickable { onPhotoClick(page) }
+                        } else {
+                            Modifier
+                        }
+                    )
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.Top
-                ) {
-                    Surface(
-                        shape = RoundedCornerShape(6.dp),
-                        color = Color.Black.copy(alpha = 0.35f)
-                    ) {
-                        Text(
-                            text = slide.badge,
-                            fontSize = 9.5.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = Color.White,
-                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
-                        )
-                    }
-                    Text(text = slide.emoji, fontSize = 24.sp)
+                if (photo.url != null) {
+                    AsyncImage(
+                        model = ImageRequest.Builder(context)
+                            .data(photo.url)
+                            .crossfade(true)
+                            .placeholder(photo.fallbackDrawableRes)
+                            .error(photo.fallbackDrawableRes)
+                            .build(),
+                        contentDescription = photo.caption,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                } else {
+                    Image(
+                        painter = painterResource(id = photo.fallbackDrawableRes),
+                        contentDescription = photo.caption,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize()
+                    )
                 }
 
-                Column(
-                    modifier = Modifier.align(Alignment.BottomStart)
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(
+                            Brush.verticalGradient(
+                                colors = listOf(
+                                    Color.Black.copy(alpha = 0.28f),
+                                    Color.Transparent,
+                                    Color.Black.copy(alpha = 0.72f)
+                                )
+                            )
+                        )
+                        .padding(12.dp)
                 ) {
-                    Text(
-                        text = slide.title,
-                        fontWeight = FontWeight.ExtraBold,
-                        fontSize = 14.sp,
-                        color = Color.White,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Text(
-                        text = "${slide.subtitle} • Swipe ⇄",
-                        fontSize = 11.sp,
-                        color = Color.White.copy(alpha = 0.9f),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.Top
+                    ) {
+                        Surface(
+                            shape = RoundedCornerShape(6.dp),
+                            color = Color.Black.copy(alpha = 0.55f)
+                        ) {
+                            Text(
+                                text = "${page + 1}/${photos.size} • ${spot.category.uppercase(Locale.US)}",
+                                fontSize = 9.5.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = Color.White,
+                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
+                            )
+                        }
+                        if (onPhotoClick != null) {
+                            Surface(
+                                shape = RoundedCornerShape(6.dp),
+                                color = Color.Black.copy(alpha = 0.55f)
+                            ) {
+                                Text(
+                                    text = if (isOdia) "ଜୁମ୍ କରନ୍ତୁ" else "Tap to zoom",
+                                    fontSize = 9.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color.White,
+                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
+                                )
+                            }
+                        }
+                    }
+
+                    Column(
+                        modifier = Modifier.align(Alignment.BottomStart)
+                    ) {
+                        Text(
+                            text = if (isOdia) spot.odiaName else photo.caption,
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 13.5.sp,
+                            color = Color.White,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = "${spot.timing} • ${spot.distanceKm} km from BLS • Swipe ⇄",
+                            fontSize = 11.sp,
+                            color = Color.White.copy(alpha = 0.92f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 }
             }
         }
@@ -2264,7 +2288,7 @@ fun HotspotSwipeablePhotoGallery(
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            repeat(slides.size) { index ->
+            repeat(photos.size) { index ->
                 val selected = pagerState.currentPage == index
                 Box(
                     modifier = Modifier

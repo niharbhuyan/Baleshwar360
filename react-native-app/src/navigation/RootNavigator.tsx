@@ -139,8 +139,8 @@ export function RootNavigator({ activeAlertCount = 2 }: RootNavigatorProps) {
         name="NewsTab"
         component={NewsStackNavigator}
         options={{
-          title: 'News Feed',
-          tabBarAccessibilityLabel: 'Baleshwar 360 News Feed Tab',
+          title: 'Local News',
+          tabBarAccessibilityLabel: 'Baleshwar 360 Local News Tab',
         }}
       />
       <Tab.Screen
@@ -150,15 +150,15 @@ export function RootNavigator({ activeAlertCount = 2 }: RootNavigatorProps) {
           title: 'Weather Alerts',
           tabBarBadge: activeAlertCount > 0 ? activeAlertCount : undefined,
           tabBarBadgeStyle: styles.alertBadge,
-          tabBarAccessibilityLabel: 'Baleshwar 360 Weather Alerts Tab',
+          tabBarAccessibilityLabel: 'Baleshwar 360 Real-Time Weather Alerts Tab',
         }}
       />
       <Tab.Screen
         name="HotspotsTab"
         component={HotspotsStackNavigator}
         options={{
-          title: 'Hotspots',
-          tabBarAccessibilityLabel: 'Baleshwar 360 Tourist Hotspots Gallery Tab',
+          title: 'Tourism Hotspots',
+          tabBarAccessibilityLabel: 'Baleshwar 360 Tourism Hotspots & Map View Tab',
         }}
       />
     </Tab.Navigator>
