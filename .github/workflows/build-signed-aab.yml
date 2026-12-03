@@ -55,6 +55,9 @@ jobs:
           ls -lh Baleshwar360-signed-release.aab Baleshwar360-v1.0.1-mapping.txt
           jarsigner -verify -certs Baleshwar360-signed-release.aab | tail -n 5
           unzip -l Baleshwar360-signed-release.aab | grep -E "proguard\.map|native\.zip" || true
+          if [ -d play_store_release_kit ]; then
+            zip -r play_store_release_kit/baleshwar360_google_play_kit.zip play_store_release_kit -x "*.zip"
+          fi
 
       - name: Upload Signed AAB & R8 Mapping (Direct Download Artifact)
         uses: actions/upload-artifact@v4
