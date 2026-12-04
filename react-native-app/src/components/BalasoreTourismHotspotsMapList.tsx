@@ -15,8 +15,12 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import MapView, { Callout, Marker, PROVIDER_GOOGLE, Region } from 'react-native-maps';
+import {
+  computeHaversineDistanceKm,
+  requestAndGetCurrentGpsLocation,
+} from '../services/gpsLocationService';
 import { CoastalColors, platformCardShadow, Radii, Spacing } from '../theme/theme';
-import { HotspotCategory, TouristHotspot } from '../types/balasore';
+import { GpsCoordinate, HotspotCategory, TouristHotspot } from '../types/balasore';
 
 export type TourismDisplayMode = 'split' | 'list' | 'map';
 
@@ -26,6 +30,8 @@ export interface BalasoreTourismHotspotsMapListProps {
   onRefresh?: () => void;
   onSelectHotspot?: (hotspot: TouristHotspot) => void;
   initialDisplayMode?: TourismDisplayMode;
+  userCoordinate?: GpsCoordinate | null;
+  onUserCoordinateChange?: (coord: GpsCoordinate) => void;
 }
 
 const HOTSPOT_CATEGORIES: HotspotCategory[] = [
@@ -57,28 +63,40 @@ function isValidCoordinate(lat: number, lon: number): boolean {
 }
 
 /**
- * Opens turn-by-turn directions to a Balasore landmark in Google Maps (with Apple Maps / web fallback).
+ * Opens turn-by-turn GPS directions to a Balasore landmark in Google Maps (with Apple Maps / web fallback).
  */
-export async function openGoogleMapsDirections(hotspot: TouristHotspot): Promise<void> {
+export async function openGoogleMapsDirections(
+  hotspot: TouristHotspot,
+  originCoordinate?: GpsCoordinate | null
+): Promise<void> {
   if (!isValidCoordinate(hotspot.latitude, hotspot.longitude)) {
     Alert.alert('Directions Unavailable', 'Invalid map coordinates for this landmark.');
     return;
   }
 
   const dest = `${hotspot.latitude.toFixed(6)},${hotspot.longitude.toFixed(6)}`;
+  const hasOrigin =
+    originCoordinate && isValidCoordinate(originCoordinate.latitude, originCoordinate.longitude);
+  const originParam = hasOrigin
+    ? `&origin=${originCoordinate!.latitude.toFixed(6)},${originCoordinate!.longitude.toFixed(6)}`
+    : '';
   const encodedName = encodeURIComponent(`${hotspot.name}, Balasore, Odisha`);
   const webDirectionsUrl =
-    `https://www.google.com/maps/dir/?api=1&destination=${dest}&travelmode=driving`;
+    `https://www.google.com/maps/dir/?api=1${originParam}&destination=${dest}&travelmode=driving`;
 
   const candidateUrls =
     Platform.OS === 'ios'
       ? [
-          `comgooglemaps://?daddr=${dest}&directionsmode=driving`,
-          `maps://?daddr=${dest}&q=${encodedName}`,
+          hasOrigin
+            ? `comgooglemaps://?saddr=${originCoordinate!.latitude.toFixed(6)},${originCoordinate!.longitude.toFixed(6)}&daddr=${dest}&directionsmode=driving`
+            : `comgooglemaps://?daddr=${dest}&directionsmode=driving`,
+          hasOrigin
+            ? `maps://?saddr=${originCoordinate!.latitude.toFixed(6)},${originCoordinate!.longitude.toFixed(6)}&daddr=${dest}&q=${encodedName}`
+            : `maps://?daddr=${dest}&q=${encodedName}`,
           webDirectionsUrl,
         ]
       : [
-          `google.navigation:q=${dest}`,
+          `google.navigation:q=${dest}&mode=d`,
           `geo:${dest}?q=${dest}(${encodedName})`,
           webDirectionsUrl,
         ];
@@ -130,6 +148,8 @@ export function BalasoreTourismHotspotsMapList({
   onRefresh,
   onSelectHotspot,
   initialDisplayMode = 'split',
+  userCoordinate = null,
+  onUserCoordinateChange,
 }: BalasoreTourismHotspotsMapListProps) {
   const mapRef = useRef<MapView | null>(null);
   const [selectedCategory, setSelectedCategory] = useState<HotspotCategory>('All');
@@ -137,21 +157,55 @@ export function BalasoreTourismHotspotsMapList({
   const [displayMode, setDisplayMode] = useState<TourismDisplayMode>(initialDisplayMode);
   const [selectedSpotId, setSelectedSpotId] = useState<string>(hotspots[0]?.id ?? '');
   const [favorites, setFavorites] = useState<Record<string, boolean>>({});
+  const [localGps, setLocalGps] = useState<GpsCoordinate | null>(userCoordinate);
+  const [gpsStatus, setGpsStatus] = useState<string>(
+    userCoordinate ? 'Live GPS Active' : 'Balasore Town Reference'
+  );
+
+  useEffect(() => {
+    if (userCoordinate) {
+      setLocalGps(userCoordinate);
+      setGpsStatus(
+        `GPS ${userCoordinate.latitude.toFixed(3)}°N, ${userCoordinate.longitude.toFixed(3)}°E`
+      );
+    }
+  }, [userCoordinate]);
+
+  const activeGps = userCoordinate ?? localGps;
 
   const filteredHotspots = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    return hotspots.filter((spot) => {
-      if (!isValidCoordinate(spot.latitude, spot.longitude)) return false;
-      const catMatch = selectedCategory === 'All' || spot.category === selectedCategory;
-      const queryMatch =
-        !q ||
-        spot.name.toLowerCase().includes(q) ||
-        spot.odiaName.toLowerCase().includes(q) ||
-        spot.shortDescription.toLowerCase().includes(q) ||
-        spot.category.toLowerCase().includes(q);
-      return catMatch && queryMatch;
-    });
-  }, [hotspots, selectedCategory, searchQuery]);
+    const mapped = hotspots
+      .filter((spot) => {
+        if (!isValidCoordinate(spot.latitude, spot.longitude)) return false;
+        const catMatch = selectedCategory === 'All' || spot.category === selectedCategory;
+        const queryMatch =
+          !q ||
+          spot.name.toLowerCase().includes(q) ||
+          spot.odiaName.toLowerCase().includes(q) ||
+          spot.shortDescription.toLowerCase().includes(q) ||
+          (spot.historicalDescription || '').toLowerCase().includes(q) ||
+          spot.category.toLowerCase().includes(q);
+        return catMatch && queryMatch;
+      })
+      .map((spot) =>
+        activeGps
+          ? {
+              ...spot,
+              distanceKm: computeHaversineDistanceKm(
+                activeGps.latitude,
+                activeGps.longitude,
+                spot.latitude,
+                spot.longitude
+              ),
+            }
+          : spot
+      );
+    if (activeGps) {
+      mapped.sort((a, b) => a.distanceKm - b.distanceKm);
+    }
+    return mapped;
+  }, [hotspots, selectedCategory, searchQuery, activeGps]);
 
   const selectedSpot = useMemo(() => {
     return (
@@ -199,9 +253,25 @@ export function BalasoreTourismHotspotsMapList({
     );
   }, [filteredHotspots, focusMarkerOnMap]);
 
-  const recenterBalasore = useCallback(() => {
+  const recenterOnUserOrBalasore = useCallback(async () => {
+    const gpsResult = await requestAndGetCurrentGpsLocation();
+    setGpsStatus(gpsResult.statusMessage);
+    if (gpsResult.coordinate) {
+      setLocalGps(gpsResult.coordinate);
+      onUserCoordinateChange?.(gpsResult.coordinate);
+      mapRef.current?.animateToRegion(
+        {
+          latitude: gpsResult.coordinate.latitude,
+          longitude: gpsResult.coordinate.longitude,
+          latitudeDelta: 0.14,
+          longitudeDelta: 0.14,
+        },
+        450
+      );
+      return;
+    }
     mapRef.current?.animateToRegion(BALASORE_INITIAL_REGION, 450);
-  }, []);
+  }, [onUserCoordinateChange]);
 
   const toggleFavorite = useCallback((id: string) => {
     setFavorites((prev) => ({ ...prev, [id]: !prev[id] }));
@@ -213,7 +283,7 @@ export function BalasoreTourismHotspotsMapList({
         <View style={styles.headerTextWrap}>
           <Text style={styles.headerTitle}>Balasore Tourism Hotspots</Text>
           <Text style={styles.headerSubtitle}>
-            {filteredHotspots.length} landmarks • Google Maps markers & turn-by-turn directions
+            {filteredHotspots.length} landmarks • {activeGps ? 'Live GPS distances' : gpsStatus}
           </Text>
         </View>
 
@@ -307,6 +377,18 @@ export function BalasoreTourismHotspotsMapList({
         showsMyLocationButton={false}
         showsCompass
         toolbarEnabled={false}
+        onUserLocationChange={(event) => {
+          const coord = event.nativeEvent?.coordinate;
+          if (coord && isValidCoordinate(coord.latitude, coord.longitude)) {
+            const nextCoord: GpsCoordinate = {
+              latitude: coord.latitude,
+              longitude: coord.longitude,
+              updatedAt: Date.now(),
+            };
+            setLocalGps(nextCoord);
+            onUserCoordinateChange?.(nextCoord);
+          }
+        }}
         testID="balasore_google_map"
       >
         {filteredHotspots.map((spot) => {
@@ -316,7 +398,7 @@ export function BalasoreTourismHotspotsMapList({
               key={spot.id}
               coordinate={{ latitude: spot.latitude, longitude: spot.longitude }}
               title={spot.name}
-              description={`${spot.category} • ${spot.distanceKm} km from Balasore`}
+              description={`${spot.category} • ${spot.distanceKm} km ${activeGps ? 'from you' : 'from Balasore'}`}
               pinColor={spot.accentColor}
               zIndex={isSelected ? 10 : 1}
               onPress={() => setSelectedSpotId(spot.id)}
@@ -338,7 +420,7 @@ export function BalasoreTourismHotspotsMapList({
 
               <Callout
                 tooltip
-                onPress={() => openGoogleMapsDirections(spot)}
+                onPress={() => openGoogleMapsDirections(spot, activeGps)}
               >
                 <View style={styles.calloutBubble}>
                   <Text style={styles.calloutTitle} numberOfLines={1}>
@@ -349,7 +431,7 @@ export function BalasoreTourismHotspotsMapList({
                   </Text>
                   <View style={styles.calloutCtaRow}>
                     <Ionicons name="navigate" size={12} color={CoastalColors.primary} />
-                    <Text style={styles.calloutCtaText}>Tap for Get Directions</Text>
+                    <Text style={styles.calloutCtaText}>Tap for GPS Directions</Text>
                   </View>
                 </View>
               </Callout>
@@ -358,11 +440,17 @@ export function BalasoreTourismHotspotsMapList({
         })}
       </MapView>
 
-      {/* Floating Google Maps Badge & Quick Map Controls */}
+      {/* Floating Google Maps Badge & Quick GPS Controls */}
       <View style={styles.mapTopOverlay}>
         <View style={styles.mapBadge}>
-          <Ionicons name="location" size={13} color={CoastalColors.primary} />
-          <Text style={styles.mapBadgeText}>Google Maps • {filteredHotspots.length} pins</Text>
+          <Ionicons
+            name={activeGps ? 'navigate-circle' : 'location'}
+            size={14}
+            color={activeGps ? CoastalColors.emerald : CoastalColors.primary}
+          />
+          <Text style={styles.mapBadgeText}>
+            {activeGps ? `GPS Active • ${filteredHotspots.length} pins` : `Google Maps • ${filteredHotspots.length} pins`}
+          </Text>
         </View>
         <View style={styles.mapControlsGroup}>
           <Pressable
@@ -375,13 +463,13 @@ export function BalasoreTourismHotspotsMapList({
             <Ionicons name="scan-outline" size={16} color={CoastalColors.textPrimary} />
           </Pressable>
           <Pressable
-            onPress={recenterBalasore}
+            onPress={recenterOnUserOrBalasore}
             style={styles.mapIconBtn}
             accessibilityRole="button"
-            accessibilityLabel="Recenter map on Balasore"
+            accessibilityLabel="Center map on my GPS location"
             testID="map_recenter_button"
           >
-            <Ionicons name="locate-outline" size={16} color={CoastalColors.textPrimary} />
+            <Ionicons name="locate" size={16} color={activeGps ? CoastalColors.emerald : CoastalColors.primary} />
           </Pressable>
         </View>
       </View>
@@ -421,10 +509,10 @@ export function BalasoreTourismHotspotsMapList({
                 </Pressable>
               )}
               <Pressable
-                onPress={() => openGoogleMapsDirections(selectedSpot)}
+                onPress={() => openGoogleMapsDirections(selectedSpot, activeGps)}
                 style={styles.directionsBtn}
                 accessibilityRole="button"
-                accessibilityLabel={`Get directions to ${selectedSpot.name}`}
+                accessibilityLabel={`Get GPS directions to ${selectedSpot.name}`}
                 testID={`map_directions_${selectedSpot.id}`}
               >
                 <Ionicons name="navigate" size={14} color={CoastalColors.white} />
@@ -493,11 +581,17 @@ export function BalasoreTourismHotspotsMapList({
           </View>
 
           <Text style={styles.odiaSubtitle} numberOfLines={1}>
-            {item.odiaName} • {item.distanceKm} km from Balasore • {item.entryFee}
+            {item.odiaName} • {item.distanceKm} km {activeGps ? 'away' : 'from Balasore'} • {item.entryFee}
           </Text>
 
+          {Boolean(item.eraOrFounded) && (
+            <Text style={styles.eraSubtitle} numberOfLines={1}>
+              {item.eraOrFounded}
+            </Text>
+          )}
+
           <Text style={styles.cardDesc} numberOfLines={2}>
-            {item.shortDescription}
+            {item.historicalDescription || item.shortDescription}
           </Text>
 
           <View style={styles.cardActionsRow}>
@@ -519,18 +613,18 @@ export function BalasoreTourismHotspotsMapList({
                 onPress={() => onSelectHotspot(item)}
                 style={styles.secondaryActionBtn}
                 accessibilityRole="button"
-                accessibilityLabel={`View details for ${item.name}`}
+                accessibilityLabel={`View history and details for ${item.name}`}
                 testID={`details_${item.id}`}
               >
-                <Text style={styles.secondaryActionText}>Details</Text>
+                <Text style={styles.secondaryActionText}>History</Text>
               </Pressable>
             )}
 
             <Pressable
-              onPress={() => openGoogleMapsDirections(item)}
+              onPress={() => openGoogleMapsDirections(item, activeGps)}
               style={[styles.directionsBtn, { flex: 1 }]}
               accessibilityRole="button"
-              accessibilityLabel={`Get directions to ${item.name}`}
+              accessibilityLabel={`Get GPS directions to ${item.name}`}
               testID={`get_directions_${item.id}`}
             >
               <Ionicons name="navigate" size={15} color={CoastalColors.white} />
@@ -917,6 +1011,11 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '600',
     color: CoastalColors.primaryDeep,
+  },
+  eraSubtitle: {
+    fontSize: 11.5,
+    fontWeight: '700',
+    color: CoastalColors.amber,
   },
   cardDesc: {
     fontSize: 12.5,

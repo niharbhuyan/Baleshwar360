@@ -5,12 +5,18 @@ import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CoastalColors, platformCardShadow } from '../theme/theme';
-import { NewsArticle, TouristHotspot } from '../types/balasore';
+import { GpsCoordinate, NewsArticle, TouristHotspot } from '../types/balasore';
+import { BalasoreDashboardScreen } from '../screens/BalasoreDashboardScreen';
 import { NewsFeedScreen } from '../screens/NewsFeedScreen';
 import { NewsDetailScreen } from '../screens/NewsDetailScreen';
 import { WeatherAlertsScreen } from '../screens/WeatherAlertsScreen';
 import { HotspotsGalleryScreen } from '../screens/HotspotsGalleryScreen';
 import { HotspotDetailScreen } from '../screens/HotspotDetailScreen';
+
+export type DashboardStackParamList = {
+  DashboardHome: undefined;
+  HotspotDetail: { hotspot: TouristHotspot; userCoordinate?: GpsCoordinate | null };
+};
 
 export type NewsStackParamList = {
   NewsFeedHome: undefined;
@@ -23,15 +29,17 @@ export type WeatherStackParamList = {
 
 export type HotspotsStackParamList = {
   HotspotsGalleryHome: undefined;
-  HotspotDetail: { hotspot: TouristHotspot };
+  HotspotDetail: { hotspot: TouristHotspot; userCoordinate?: GpsCoordinate | null };
 };
 
 export type RootTabParamList = {
+  DashboardTab: undefined;
   NewsTab: undefined;
   WeatherTab: undefined;
   HotspotsTab: undefined;
 };
 
+const DashboardStack = createNativeStackNavigator<DashboardStackParamList>();
 const NewsStack = createNativeStackNavigator<NewsStackParamList>();
 const WeatherStack = createNativeStackNavigator<WeatherStackParamList>();
 const HotspotsStack = createNativeStackNavigator<HotspotsStackParamList>();
@@ -49,6 +57,23 @@ const sharedHeaderOptions = {
   headerTintColor: CoastalColors.primary,
   headerShadowVisible: Platform.OS === 'android',
 };
+
+function DashboardStackNavigator() {
+  return (
+    <DashboardStack.Navigator screenOptions={sharedHeaderOptions}>
+      <DashboardStack.Screen
+        name="DashboardHome"
+        component={BalasoreDashboardScreen}
+        options={{ title: 'Baleshwar 360 Dashboard' }}
+      />
+      <DashboardStack.Screen
+        name="HotspotDetail"
+        component={HotspotDetailScreen}
+        options={({ route }) => ({ title: route.params.hotspot.name })}
+      />
+    </DashboardStack.Navigator>
+  );
+}
 
 function NewsStackNavigator() {
   return (
@@ -85,7 +110,7 @@ function HotspotsStackNavigator() {
       <HotspotsStack.Screen
         name="HotspotsGalleryHome"
         component={HotspotsGalleryScreen}
-        options={{ title: 'Baleshwar 360 Hotspots' }}
+        options={{ title: 'Baleshwar 360 Map & Spots' }}
       />
       <HotspotsStack.Screen
         name="HotspotDetail"
@@ -106,7 +131,7 @@ export function RootNavigator({ activeAlertCount = 2 }: RootNavigatorProps) {
 
   return (
     <Tab.Navigator
-      initialRouteName="NewsTab"
+      initialRouteName="DashboardTab"
       screenOptions={({ route }) => ({
         headerShown: false,
         tabBarActiveTintColor: CoastalColors.primary,
@@ -123,8 +148,10 @@ export function RootNavigator({ activeAlertCount = 2 }: RootNavigatorProps) {
         ],
         tabBarLabelStyle: styles.tabBarLabel,
         tabBarIcon: ({ focused, color, size }) => {
-          let iconName: keyof typeof Ionicons.glyphMap = 'newspaper-outline';
-          if (route.name === 'NewsTab') {
+          let iconName: keyof typeof Ionicons.glyphMap = 'grid-outline';
+          if (route.name === 'DashboardTab') {
+            iconName = focused ? 'grid' : 'grid-outline';
+          } else if (route.name === 'NewsTab') {
             iconName = focused ? 'newspaper' : 'newspaper-outline';
           } else if (route.name === 'WeatherTab') {
             iconName = focused ? 'thunderstorm' : 'thunderstorm-outline';
@@ -136,10 +163,18 @@ export function RootNavigator({ activeAlertCount = 2 }: RootNavigatorProps) {
       })}
     >
       <Tab.Screen
+        name="DashboardTab"
+        component={DashboardStackNavigator}
+        options={{
+          title: 'Dashboard',
+          tabBarAccessibilityLabel: 'Baleshwar 360 Weather and Tourism Dashboard Tab',
+        }}
+      />
+      <Tab.Screen
         name="NewsTab"
         component={NewsStackNavigator}
         options={{
-          title: 'Local News',
+          title: 'News',
           tabBarAccessibilityLabel: 'Baleshwar 360 Local News Tab',
         }}
       />
@@ -147,7 +182,7 @@ export function RootNavigator({ activeAlertCount = 2 }: RootNavigatorProps) {
         name="WeatherTab"
         component={WeatherStackNavigator}
         options={{
-          title: 'Weather Alerts',
+          title: 'Alerts',
           tabBarBadge: activeAlertCount > 0 ? activeAlertCount : undefined,
           tabBarBadgeStyle: styles.alertBadge,
           tabBarAccessibilityLabel: 'Baleshwar 360 Real-Time Weather Alerts Tab',
@@ -157,8 +192,8 @@ export function RootNavigator({ activeAlertCount = 2 }: RootNavigatorProps) {
         name="HotspotsTab"
         component={HotspotsStackNavigator}
         options={{
-          title: 'Tourism Hotspots',
-          tabBarAccessibilityLabel: 'Baleshwar 360 Tourism Hotspots & Map View Tab',
+          title: 'Explore Map',
+          tabBarAccessibilityLabel: 'Baleshwar 360 Interactive Map & Tourism Spots Tab',
         }}
       />
     </Tab.Navigator>
@@ -172,7 +207,7 @@ const styles = StyleSheet.create({
     borderTopColor: CoastalColors.border,
   },
   tabBarLabel: {
-    fontSize: 11.5,
+    fontSize: 11,
     fontWeight: '700',
     marginTop: 2,
   },

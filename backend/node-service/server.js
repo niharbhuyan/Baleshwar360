@@ -126,6 +126,15 @@ const {
   getBackendArchitectureBlueprint,
   createRssWeatherPushService,
 } = require('./rss_weather_push_architecture');
+const {
+  FIREBASE_PROJECT_ID,
+  FIREBASE_DATABASE_ID,
+  FCM_WEATHER_TOPIC,
+  formatNewsForFirestore,
+  formatWeatherSnapshotForFirestore,
+  formatWeatherAlertsForFirestore,
+  createFirebaseNewsWeatherSyncService,
+} = require('./firebase_news_weather_sync');
 
 const BALASORE_LAT = 21.4934;
 const BALASORE_LON = 86.9135;
@@ -875,6 +884,7 @@ function createServer({
   fourHourRunnerService = null,
   cheerioNewsService = null,
   rssWeatherPushService = null,
+  firebaseSyncService = null,
   portalScraperFetcher = null,
   autoStartWeatherMonitor = false,
   autoStartTideMonitor = false,
@@ -882,6 +892,7 @@ function createServer({
   autoStartHourlyPipeline = false,
   autoStartFourHourRunner = false,
   autoStartRssWeatherPush = false,
+  autoStartFirebaseSync = false,
   mapsApiKey = null,
 } = {}) {
   const store = tourismStore || createTourismStore({ dbPath: ':memory:' });
@@ -921,6 +932,12 @@ function createServer({
     dbPath: ':memory:',
     weatherFetcher,
   });
+  const firebaseSync = firebaseSyncService || createFirebaseNewsWeatherSyncService({
+    dbPath: ':memory:',
+    newsFetcher: (opts) => newsFetcher(fetch, opts),
+    weatherFetcher: (opts) => weatherFetcher(fetch, opts),
+    mongoStore: mongo,
+  });
   if (autoStartWeatherMonitor) {
     alerts.startMonitor(Number(process.env.WEATHER_ALERT_POLL_MS || 60 * 60 * 1000));
   }
@@ -941,6 +958,9 @@ function createServer({
       rssIntervalMs: Number(process.env.RSS_POLL_MS || 15 * 60 * 1000),
       weatherIntervalMs: Number(process.env.WEATHER_PUSH_POLL_MS || 5 * 60 * 1000),
     });
+  }
+  if (autoStartFirebaseSync) {
+    firebaseSync.startScheduler({ runImmediately: true });
   }
 
   const server = http.createServer(async (req, res) => {
@@ -1851,6 +1871,29 @@ function createServer({
         return sendJson(res, 200, result);
       }
 
+      if (req.method === 'GET' && reqUrl.pathname === '/api/firebase/sync/status') {
+        return sendJson(res, 200, firebaseSync.getStatus());
+      }
+
+      if (req.method === 'POST' && reqUrl.pathname === '/api/firebase/sync/run') {
+        const body = await readJsonBody(req);
+        const runSummary = await firebaseSync.runSyncCycle({
+          trigger: body && body.trigger ? String(body.trigger).slice(0, 60) : 'MANUAL_API_SYNC',
+          bypassCache: body ? body.bypassCache !== false : true,
+        });
+        return sendJson(res, 200, {
+          executed: true,
+          run: runSummary,
+          status: firebaseSync.getStatus(),
+        });
+      }
+
+      if (req.method === 'GET' && reqUrl.pathname === '/api/firebase/synced-data') {
+        const newsLimit = Number(reqUrl.searchParams.get('newsLimit') || 20);
+        const alertLimit = Number(reqUrl.searchParams.get('alertLimit') || 10);
+        return sendJson(res, 200, firebaseSync.getSyncedData({ newsLimit, alertLimit }));
+      }
+
       if (req.method === 'GET' && reqUrl.pathname === '/api/dashboard/balasore') {
         const [weather, news, tides] = await Promise.all([
           weatherFetcher(),
@@ -1868,6 +1911,7 @@ function createServer({
           news,
           featuredLocations: featured,
           dailyScheduler: dailyUpdates.getSchedulerStatus(),
+          firebaseSyncStatus: firebaseSync.getStatus(),
           generatedAt: new Date().toISOString(),
         });
       }
@@ -1940,6 +1984,15 @@ function createServer({
         rssWeatherPush.stopSchedulers();
       } catch (_) {}
     }
+    if (!firebaseSyncService) {
+      try {
+        firebaseSync.close();
+      } catch (_) {}
+    } else {
+      try {
+        firebaseSync.stopScheduler();
+      } catch (_) {}
+    }
   });
 
   return server;
@@ -1955,6 +2008,7 @@ if (require.main === module) {
   const dailyUpdateDbPath = process.env.DAILY_UPDATES_DB_PATH || path.join(__dirname, 'data', 'balasore_daily_updates.db');
   const updatesSqlDbPath = process.env.UPDATES_SQL_DB_PATH || path.join(__dirname, 'data', 'balasore_news_weather_updates.db');
   const rssPushDbPath = process.env.RSS_WEATHER_PUSH_DB_PATH || path.join(__dirname, 'data', 'balasore_rss_weather_push.db');
+  const firebaseSyncDbPath = process.env.FIREBASE_SYNC_DB_PATH || path.join(__dirname, 'data', 'balasore_firebase_sync.db');
   const persistentStore = createTourismStore({ dbPath });
   const persistentCivic = createCivicStore({ dbPath: civicDbPath });
   const persistentMongo = createMongoDataStore({ dbPath: mongoDbPath });
@@ -1984,6 +2038,12 @@ if (require.main === module) {
     dbPath: rssPushDbPath,
     weatherFetcher: () => fetchLiveBalasoreWeather(fetch, { bypassCache: true }),
   });
+  const persistentFirebaseSync = createFirebaseNewsWeatherSyncService({
+    dbPath: firebaseSyncDbPath,
+    newsFetcher: (opts) => fetchLiveBalasoreNews(fetch, opts || { bypassCache: true }),
+    weatherFetcher: (opts) => fetchLiveBalasoreWeather(fetch, opts || { bypassCache: true }),
+    mongoStore: persistentMongo,
+  });
   const server = createServer({
     tourismStore: persistentStore,
     civicStore: persistentCivic,
@@ -1993,12 +2053,14 @@ if (require.main === module) {
     dailyUpdateService: persistentDailyUpdates,
     fourHourRunnerService: persistentFourHourRunner,
     rssWeatherPushService: persistentRssWeatherPush,
+    firebaseSyncService: persistentFirebaseSync,
     autoStartWeatherMonitor: true,
     autoStartTideMonitor: true,
     autoStartDailyScheduler: true,
     autoStartHourlyPipeline: true,
     autoStartFourHourRunner: true,
     autoStartRssWeatherPush: true,
+    autoStartFirebaseSync: true,
   });
   server.on('close', () => {
     persistentStore.close();
@@ -2010,6 +2072,7 @@ if (require.main === module) {
     persistentFourHourRunner.stop();
     persistentUpdatesDb.close();
     persistentRssWeatherPush.close();
+    persistentFirebaseSync.close();
   });
   server.listen(port, () => {
     console.log(`Balasore Real-Time News & Weather Node.js service listening on port ${port} (DB: ${dbPath})`);
@@ -2118,5 +2181,12 @@ module.exports = {
   validatePushDeviceRegistration,
   getBackendArchitectureBlueprint,
   createRssWeatherPushService,
+  FIREBASE_PROJECT_ID,
+  FIREBASE_DATABASE_ID,
+  FCM_WEATHER_TOPIC,
+  formatNewsForFirestore,
+  formatWeatherSnapshotForFirestore,
+  formatWeatherAlertsForFirestore,
+  createFirebaseNewsWeatherSyncService,
   createServer,
 };

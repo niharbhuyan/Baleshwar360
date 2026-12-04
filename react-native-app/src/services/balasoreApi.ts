@@ -1,11 +1,14 @@
 import Constants from 'expo-constants';
 import { Platform } from 'react-native';
 import {
+  BalasoreDashboardBundle,
   BalasoreWeatherSnapshot,
+  GpsCoordinate,
   NewsArticle,
   TouristHotspot,
   UpcomingTideEvent,
 } from '../types/balasore';
+import { computeHaversineDistanceKm } from './gpsLocationService';
 
 function resolveApiBaseUrl(): string {
   const configured = Constants.expoConfig?.extra?.apiBaseUrl as string | undefined;
@@ -1104,15 +1107,132 @@ export async function fetchBalasoreWeatherSnapshot(): Promise<{
   };
 }
 
-export async function fetchBalasoreHotspots(): Promise<{
+const HOTSPOT_HISTORY_BY_ID: Record<string, { eraOrFounded: string; historicalDescription: string }> = {
+  chandipur_beach: {
+    eraOrFounded: 'Ancient Kalinga Maritime Coast',
+    historicalDescription:
+      'Historically a coastal anchorage near the Budhabalanga river mouth documented by 17th-century Dutch, French, and British mariners navigating towards Pipli and Balasore port. Its shallow continental shelf exposes up to 5 km of seabed twice daily.',
+  },
+  talasari_beach: {
+    eraOrFounded: 'Historic Subarnarekha Delta',
+    historicalDescription:
+      'Anchored near the Subarnarekha estuary, Talasari lies beside Bichitrapur’s ancient mangrove belt and trade routes linking northern Kalinga settlements to Bengal’s Tamralipti coast.',
+  },
+  khirachora_gopinath: {
+    eraOrFounded: '13th Century (King Narasimha Deva I)',
+    historicalDescription:
+      'Constructed in the 13th century by Eastern Ganga King Langula Narasimha Deva I, the shrine gained timeless fame in 15th-century Gaudiya Vaishnava chronicles when Lord Gopinath famously hid a pot of khira (sweet condensed milk) for saint Madhavendra Puri.',
+  },
+  emami_jagannath: {
+    eraOrFounded: '2015 Kalinga Revival Architecture',
+    historicalDescription:
+      'Built using carved pink sandstone by traditional Odia temple sculptors, the complex pays homage to the 12th-century Puri Jagannath Temple and 13th-century Konark Sun Chariot wheel stonework.',
+  },
+  panchalingeswar: {
+    eraOrFounded: 'Ancient Shaivite Hill Peetha',
+    historicalDescription:
+      'Legend credits King Banasura and the Pandavas during their exile with worshipping five self-manifested (Swayambhu) Shiva Lingas beneath the perennial Devagiri mountain spring overlooking the Nilagiri valley.',
+  },
+  panchalingeswar_temple: {
+    eraOrFounded: 'Ancient Shaivite Hill Peetha',
+    historicalDescription:
+      'Legend credits King Banasura and the Pandavas during their exile with worshipping five self-manifested (Swayambhu) Shiva Lingas beneath the perennial Devagiri mountain spring overlooking the Nilagiri valley.',
+  },
+  bhusandeshwar_temple: {
+    eraOrFounded: 'Ancient Subarnarekha Megalithic Shrine',
+    historicalDescription:
+      'Revered in local folklore as established by Demon King Ravana while carrying a Shiva Linga from Kailash, Bhusandeshwar preserves a colossal 12-foot black-granite monolithic Linga near the Subarnarekha delta.',
+  },
+  bhusandeswar_temple: {
+    eraOrFounded: 'Ancient Subarnarekha Megalithic Shrine',
+    historicalDescription:
+      'Revered in local folklore as established by Demon King Ravana while carrying a Shiva Linga from Kailash, Bhusandeshwar preserves a colossal 12-foot black-granite monolithic Linga near the Subarnarekha delta.',
+  },
+  raibania_historic_fort: {
+    eraOrFounded: '13th Century Eastern Ganga Dynasty',
+    historicalDescription:
+      'Built by King Langula Narasimha Deva I as the largest medieval fort complex in eastern India, Raibania’s four interconnected laterite citadels (Jayachandi, Phulachandi, and Hathigada) defended Odisha’s northern frontier for centuries.',
+  },
+  fakir_mohan_smruti: {
+    eraOrFounded: '1843–1918 • Odia Literary Renaissance',
+    historicalDescription:
+      'Shanti Kanan was the residence of Vyasa Kabi Fakir Mohan Senapati (1843–1918), father of modern Odia prose and author of "Chha Mana Atha Guntha", who championed the Odia language movement from Balasore.',
+  },
+  nilagiri_palace: {
+    eraOrFounded: '16th–19th Century Princely Estate',
+    historicalDescription:
+      'Seat of the historic Nilagiri princely state (founded circa 1521), renowned for its Ratha Yatra patronage and one of India’s earliest princely mergers into the Republic of India in 1947–48.',
+  },
+  nilagiri_jagannath_palace: {
+    eraOrFounded: '16th–19th Century Princely Estate',
+    historicalDescription:
+      'Seat of the historic Nilagiri princely state (founded circa 1521), renowned for its Ratha Yatra patronage and one of India’s earliest princely mergers into the Republic of India in 1947–48.',
+  },
+  kuldiha_sanctuary: {
+    eraOrFounded: 'Est. 1984 (272.75 sq km Eastern Ghats)',
+    historicalDescription:
+      'Historically royal hunting and timber reserves of Nilagiri and Mayurbhanj kings, declared a protected wildlife sanctuary in 1984 to safeguard the elephant corridor linking Similipal Biosphere Reserve.',
+  },
+  kuldiha_wildlife_sanctuary: {
+    eraOrFounded: 'Est. 1984 (272.75 sq km Eastern Ghats)',
+    historicalDescription:
+      'Historically royal hunting and timber reserves of Nilagiri and Mayurbhanj kings, declared a protected wildlife sanctuary in 1984 to safeguard the elephant corridor linking Similipal Biosphere Reserve.',
+  },
+  baneswar_temple: {
+    eraOrFounded: 'Ancient Origin of Baleshwar',
+    historicalDescription:
+      'Linked directly to King Banasura of Purana legends; etymologists trace the modern city name "Baleshwar" (Banasura -> Baleswara) to this ancient town-center Shaivite shrine.',
+  },
+  marichi_temple_ayodhya: {
+    eraOrFounded: '10th–11th Century Bhaumakara–Somavamsi Era',
+    historicalDescription:
+      'An archaeological jewel preserving 10th-century Vajrayana Buddhist and Shakti stone carvings of Goddess Marichi and Avalokitesvara from Ayodhya’s medieval monastic complex.',
+  },
+};
+
+export function enrichHotspotWithHistory(spot: TouristHotspot): TouristHotspot {
+  const history = HOTSPOT_HISTORY_BY_ID[spot.id];
+  if (spot.historicalDescription && spot.eraOrFounded) return spot;
+  return {
+    ...spot,
+    eraOrFounded: spot.eraOrFounded || history?.eraOrFounded || `Baleshwar ${spot.category} Heritage`,
+    historicalDescription:
+      spot.historicalDescription ||
+      history?.historicalDescription ||
+      spot.fullDescription,
+  };
+}
+
+export async function fetchBalasoreHotspots(
+  userCoord?: GpsCoordinate | null
+): Promise<{
   hotspots: TouristHotspot[];
   isLive: boolean;
 }> {
+  const queryParams = userCoord
+    ? `?lat=${encodeURIComponent(userCoord.latitude.toFixed(6))}&lon=${encodeURIComponent(userCoord.longitude.toFixed(6))}`
+    : '';
   const payload = await fetchJsonWithTimeout<{ locations?: Array<Record<string, any>> }>(
-    `${API_BASE_URL}/api/tourism/locations`
+    `${API_BASE_URL}/api/tourism/locations${queryParams}`
   );
   if (!payload?.locations?.length) {
-    return { hotspots: FALLBACK_HOTSPOTS, isLive: false };
+    const fallbackList = FALLBACK_HOTSPOTS.map((spot) => {
+      const enriched = enrichHotspotWithHistory(spot);
+      if (!userCoord) return enriched;
+      return {
+        ...enriched,
+        distanceKm: computeHaversineDistanceKm(
+          userCoord.latitude,
+          userCoord.longitude,
+          enriched.latitude,
+          enriched.longitude
+        ),
+      };
+    });
+    return {
+      hotspots: userCoord ? [...fallbackList].sort((a, b) => a.distanceKm - b.distanceKm) : fallbackList,
+      isLive: false,
+    };
   }
   const categoryMap: Record<string, TouristHotspot['category']> = {
     BEACH: 'Beach',
@@ -1138,29 +1258,77 @@ export async function fetchBalasoreHotspots(): Promise<{
   const mapped: TouristHotspot[] = payload.locations.map((loc, idx) => {
     const cat = categoryMap[String(loc.category || '').toUpperCase()] || 'Heritage';
     const fallbackImg = FALLBACK_HOTSPOTS[idx % FALLBACK_HOTSPOTS.length].imageUrl;
-    return {
+    const latitude = Number(loc.latitude ?? 21.4934);
+    const longitude = Number(loc.longitude ?? 86.9135);
+    const computedDistance = userCoord
+      ? computeHaversineDistanceKm(userCoord.latitude, userCoord.longitude, latitude, longitude)
+      : Number(loc.distanceKmFromBls ?? loc.distanceFromTownKm ?? 15);
+    return enrichHotspotWithHistory({
       id: String(loc.id || `spot-${idx}`),
       name: String(loc.name || 'Baleshwar Landmark'),
       odiaName: String(loc.odiaName || loc.name || ''),
       category: cat,
       shortDescription: String(loc.shortDescription || 'Scenic Baleshwar landmark.'),
       fullDescription: String(loc.fullDescription || loc.shortDescription || ''),
-      distanceKm: Number(loc.distanceKmFromBls ?? 15),
+      historicalDescription: loc.historicalDescription ? String(loc.historicalDescription) : undefined,
+      eraOrFounded: loc.eraOrFounded ? String(loc.eraOrFounded) : undefined,
+      distanceKm: computedDistance,
       rating: Number(loc.rating ?? 4.7),
       entryFee: String(loc.entryFee || 'Free'),
       timings: String(loc.timings || '6:00 AM – 6:00 PM'),
-      latitude: Number(loc.latitude ?? 21.4934),
-      longitude: Number(loc.longitude ?? 86.9135),
+      latitude,
+      longitude,
       imageUrl:
         typeof loc.imageUrl === 'string' && loc.imageUrl.startsWith('http')
           ? loc.imageUrl
           : fallbackImg,
       accentColor: accents[cat],
-    };
+    });
   });
   const seenIds = new Set(mapped.map((item) => item.id));
-  const merged = [...mapped, ...FALLBACK_HOTSPOTS.filter((item) => !seenIds.has(item.id))];
+  const fallbackExtras = FALLBACK_HOTSPOTS.filter((item) => !seenIds.has(item.id)).map((spot) => {
+    const enriched = enrichHotspotWithHistory(spot);
+    if (!userCoord) return enriched;
+    return {
+      ...enriched,
+      distanceKm: computeHaversineDistanceKm(
+        userCoord.latitude,
+        userCoord.longitude,
+        enriched.latitude,
+        enriched.longitude
+      ),
+    };
+  });
+  const merged = [...mapped, ...fallbackExtras];
+  if (userCoord) {
+    merged.sort((a, b) => a.distanceKm - b.distanceKm);
+  }
   return { hotspots: merged, isLive: true };
+}
+
+export async function fetchBalasoreDashboardBundle(
+  userCoord?: GpsCoordinate | null
+): Promise<BalasoreDashboardBundle> {
+  const [weatherRes, hotspotsRes, newsRes, fbStatus] = await Promise.all([
+    fetchBalasoreWeatherSnapshot(),
+    fetchBalasoreHotspots(userCoord),
+    fetchBalasoreNews(),
+    fetchJsonWithTimeout<Record<string, any>>(`${API_BASE_URL}/api/firebase/sync/status`),
+  ]);
+
+  const topHotspots = [...hotspotsRes.hotspots]
+    .sort((a, b) => (userCoord ? a.distanceKm - b.distanceKm : b.rating - a.rating))
+    .slice(0, 8);
+
+  return {
+    weather: weatherRes.weather,
+    topHotspots,
+    headlines: newsRes.articles.slice(0, 4),
+    isWeatherLive: weatherRes.isLive,
+    isHotspotsLive: hotspotsRes.isLive,
+    firebaseSyncActive: Boolean(fbStatus?.firebaseProjectId),
+    lastSyncedAt: new Date().toISOString(),
+  };
 }
 
 export async function registerPushSubscriptionOnBackend(params: {

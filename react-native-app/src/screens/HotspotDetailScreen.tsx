@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Image,
   Pressable,
@@ -9,15 +9,51 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import MapView, { Marker, PROVIDER_GOOGLE } from 'react-native-maps';
-import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { openGoogleMapsDirections } from '../components/BalasoreTourismHotspotsMapList';
-import { HotspotsStackParamList } from '../navigation/RootNavigator';
+import { enrichHotspotWithHistory } from '../services/balasoreApi';
+import {
+  computeHaversineDistanceKm,
+  requestAndGetCurrentGpsLocation,
+} from '../services/gpsLocationService';
 import { CoastalColors, platformCardShadow, Radii, Spacing } from '../theme/theme';
+import { GpsCoordinate, TouristHotspot } from '../types/balasore';
 
-type Props = NativeStackScreenProps<HotspotsStackParamList, 'HotspotDetail'>;
+export interface HotspotDetailScreenProps {
+  route: {
+    params: {
+      hotspot: TouristHotspot;
+      userCoordinate?: GpsCoordinate | null;
+    };
+  };
+}
 
-export function HotspotDetailScreen({ route }: Props) {
-  const { hotspot } = route.params;
+export function HotspotDetailScreen({ route }: HotspotDetailScreenProps) {
+  const hotspot = enrichHotspotWithHistory(route.params.hotspot);
+  const [userCoord, setUserCoord] = useState<GpsCoordinate | null>(
+    route.params.userCoordinate ?? null
+  );
+
+  useEffect(() => {
+    if (userCoord) return;
+    let active = true;
+    requestAndGetCurrentGpsLocation().then((res) => {
+      if (active && res.coordinate) {
+        setUserCoord(res.coordinate);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [userCoord]);
+
+  const liveDistanceKm = userCoord
+    ? computeHaversineDistanceKm(
+        userCoord.latitude,
+        userCoord.longitude,
+        hotspot.latitude,
+        hotspot.longitude
+      )
+    : hotspot.distanceKm;
 
   return (
     <ScrollView
@@ -39,8 +75,8 @@ export function HotspotDetailScreen({ route }: Props) {
         <View style={styles.infoGrid}>
           <View style={styles.infoTile}>
             <Ionicons name="navigate-outline" size={16} color={CoastalColors.primary} />
-            <Text style={styles.infoLabel}>Distance</Text>
-            <Text style={styles.infoValue}>{hotspot.distanceKm} km</Text>
+            <Text style={styles.infoLabel}>{userCoord ? 'From GPS' : 'Distance'}</Text>
+            <Text style={styles.infoValue}>{liveDistanceKm} km</Text>
           </View>
           <View style={styles.infoTile}>
             <Ionicons name="ticket-outline" size={16} color={CoastalColors.emerald} />
@@ -61,6 +97,19 @@ export function HotspotDetailScreen({ route }: Props) {
 
         <Text style={styles.description}>{hotspot.fullDescription}</Text>
 
+        {Boolean(hotspot.historicalDescription) && (
+          <View style={styles.historyCard}>
+            <View style={styles.historyHeader}>
+              <Ionicons name="book-outline" size={16} color={CoastalColors.amber} />
+              <Text style={styles.historyTitle}>Historical Background</Text>
+              {Boolean(hotspot.eraOrFounded) && (
+                <Text style={styles.eraTag}>{hotspot.eraOrFounded}</Text>
+              )}
+            </View>
+            <Text style={styles.historyText}>{hotspot.historicalDescription}</Text>
+          </View>
+        )}
+
         <View style={styles.miniMapWrap}>
           <MapView
             provider={PROVIDER_GOOGLE}
@@ -71,6 +120,7 @@ export function HotspotDetailScreen({ route }: Props) {
               latitudeDelta: 0.04,
               longitudeDelta: 0.04,
             }}
+            showsUserLocation
             scrollEnabled={false}
             zoomEnabled={false}
             pitchEnabled={false}
@@ -79,7 +129,7 @@ export function HotspotDetailScreen({ route }: Props) {
             <Marker
               coordinate={{ latitude: hotspot.latitude, longitude: hotspot.longitude }}
               title={hotspot.name}
-              description={`${hotspot.category} • ${hotspot.distanceKm} km from Balasore`}
+              description={`${hotspot.category} • ${liveDistanceKm} km ${userCoord ? 'from you' : 'from Balasore'}`}
               pinColor={hotspot.accentColor}
             />
           </MapView>
@@ -92,15 +142,17 @@ export function HotspotDetailScreen({ route }: Props) {
         </View>
 
         <Pressable
-          onPress={() => openGoogleMapsDirections(hotspot)}
+          onPress={() => openGoogleMapsDirections(hotspot, userCoord)}
           android_ripple={{ color: 'rgba(255,255,255,0.25)' }}
           style={({ pressed }) => [styles.navBtn, pressed && { opacity: 0.88 }]}
           accessibilityRole="button"
-          accessibilityLabel={`Get directions to ${hotspot.name}`}
+          accessibilityLabel={`Start GPS navigation to ${hotspot.name}`}
           testID={`detail_get_directions_${hotspot.id}`}
         >
           <Ionicons name="navigate" size={18} color={CoastalColors.white} />
-          <Text style={styles.navBtnText}>Get Directions</Text>
+          <Text style={styles.navBtnText}>
+            {userCoord ? 'Start Turn-by-Turn GPS Navigation' : 'Get Directions'}
+          </Text>
         </Pressable>
       </View>
     </ScrollView>
@@ -227,6 +279,36 @@ const styles = StyleSheet.create({
   description: {
     fontSize: 15,
     lineHeight: 23,
+    color: CoastalColors.textSecondary,
+  },
+  historyCard: {
+    backgroundColor: CoastalColors.amberSoft,
+    borderRadius: Radii.md,
+    borderWidth: 1,
+    borderColor: '#FDE68A',
+    padding: Spacing.md,
+    gap: 6,
+  },
+  historyHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 6,
+  },
+  historyTitle: {
+    fontSize: 13.5,
+    fontWeight: '800',
+    color: CoastalColors.textPrimary,
+  },
+  eraTag: {
+    marginLeft: 'auto',
+    fontSize: 11,
+    fontWeight: '700',
+    color: CoastalColors.amber,
+  },
+  historyText: {
+    fontSize: 13.5,
+    lineHeight: 20,
     color: CoastalColors.textSecondary,
   },
   navBtn: {

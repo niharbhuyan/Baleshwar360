@@ -9,12 +9,15 @@
       "supportsTablet": true,
       "bundleIdentifier": "com.baleshwar360.app",
       "infoPlist": {
-        "UIBackgroundModes": ["remote-notification"]
+        "UIBackgroundModes": ["remote-notification"],
+        "NSLocationWhenInUseUsageDescription": "Baleshwar 360 uses your GPS location to calculate distances to Balasore tourism hotspots and launch turn-by-turn navigation."
       }
     },
     "android": {
       "package": "com.baleshwar360.app",
       "permissions": [
+        "android.permission.ACCESS_FINE_LOCATION",
+        "android.permission.ACCESS_COARSE_LOCATION",
         "android.permission.POST_NOTIFICATIONS",
         "android.permission.VIBRATE"
       ],

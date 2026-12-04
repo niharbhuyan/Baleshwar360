@@ -63,12 +63,30 @@ This document details the Node.js backend architecture powering **Baleshwar 360*
   - Lists active registered devices with masked/redacted tokens.
 - `POST /api/alerts/weather/evaluate-push`
   - Evaluates current OpenWeatherMap conditions (or a supplied test payload) and triggers deduplicated push notifications across Expo Push, FCM, and HTTPS webhooks.
+- `GET /api/news/stored` & `GET /api/pipeline/hourly` / `POST /api/pipeline/hourly/run`
+  - Retrieves stored `NewsArticles` from MongoDB (`mongo_store.js`) and manages automated hourly background syncing of NewsAPI/RSS + OpenWeatherMap alerts.
+- `GET /api/firebase/sync/status`, `POST /api/firebase/sync/run`, `GET /api/firebase/synced-data`
+  - Runs and inspects automated Node.js -> Firebase Firestore (`news`, `weather_snapshots`, `weather_alerts`) and FCM (`balasore_severe_weather` topic) sync using NewsAPI, Balasore scrapers, and OpenWeatherMap APIs (`firebase_news_weather_sync.js`).
+
+## React Native Frontend Architecture (`react-native-app/`)
+
+| Module | Responsibility |
+| --- | --- |
+| `src/screens/BalasoreDashboardScreen.tsx` | Unified dashboard showing live OpenWeatherMap weather & severe weather alerts, GPS-ranked top tourism spots in Balasore, and district headlines. |
+| `src/components/BalasoreTourismHotspotsMapList.tsx` | Interactive Google Maps view + searchable/filterable hotspot cards with live GPS tracking (`onUserLocationChange`), custom markers/callouts, and origin-to-destination Google Maps navigation. |
+| `src/screens/HotspotDetailScreen.tsx` | Full landmark showcase with images, historical background (`historicalDescription` & era), live GPS distance, mini-map, and turn-by-turn GPS navigation button. |
+| `src/services/gpsLocationService.ts` | Android/iOS GPS permission request, device coordinate acquisition, and Haversine distance calculation. |
+| `src/navigation/RootNavigator.tsx` | Bottom tab navigation hosting Dashboard, Local News, Weather & Tide Alerts, and Interactive Tourism Map stacks. |
 
 ## Environment & Secret Configuration
 
 Configure all secrets via the **Secrets panel** (or server-side environment variables) — never hardcode keys in source files:
 
 - `OPENWEATHERMAP_API_KEY`: Required for live OpenWeatherMap Current, Forecast, and One Call 3.0 alert polling.
+- `NEWS_API_KEY`: Optional NewsAPI key powering Balasore district news aggregation alongside allowlisted RSS & Cheerio HTML scrapers.
+- `MONGODB_URI`: Optional MongoDB Atlas connection string (`mongo_store.js` falls back cleanly to SQLite document storage if unset).
+- `FIREBASE_SERVICE_ACCOUNT_PATH` / `GOOGLE_APPLICATION_CREDENTIALS`: Server-side Firebase Admin SDK credentials for Firestore & FCM (`firebase-admin-init.js`).
 - `FCM_SERVER_KEY`: Required for direct Firebase Cloud Messaging push fan-out.
 - `EXPO_ACCESS_TOKEN`: Optional Bearer token for authenticated Expo Push API delivery.
 - `GOOGLE_MAPS_API_KEY` / `MAPS_API_KEY`: Injected into React Native (`react-native-app/app.config.js`) for Google Maps markers and navigation.
+

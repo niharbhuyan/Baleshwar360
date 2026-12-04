@@ -77,6 +77,8 @@ export interface TouristHotspot {
   category: Exclude<HotspotCategory, 'All'>;
   shortDescription: string;
   fullDescription: string;
+  historicalDescription?: string;
+  eraOrFounded?: string;
   distanceKm: number;
   rating: number;
   entryFee: string;
@@ -85,4 +87,21 @@ export interface TouristHotspot {
   longitude: number;
   imageUrl: string;
   accentColor: string;
+}
+
+export interface GpsCoordinate {
+  latitude: number;
+  longitude: number;
+  accuracyMeters?: number;
+  updatedAt?: number;
+}
+
+export interface BalasoreDashboardBundle {
+  weather: BalasoreWeatherSnapshot;
+  topHotspots: TouristHotspot[];
+  headlines: NewsArticle[];
+  isWeatherLive: boolean;
+  isHotspotsLive: boolean;
+  firebaseSyncActive: boolean;
+  lastSyncedAt: string;
 }
