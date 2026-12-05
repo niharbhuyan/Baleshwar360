@@ -102,6 +102,7 @@ fun BalasoreDailyNewsWeatherDashboardCard(
         .collectAsStateWithLifecycle(initialValue = emptyList())
 
     var selectedDateKey by remember { mutableStateOf<String?>(null) }
+    var selectedCategory by remember { mutableStateOf("All") }
     var isSyncing by remember { mutableStateOf(false) }
     var syncStatusNote by remember { mutableStateOf<String?>(null) }
 
@@ -387,6 +388,15 @@ fun BalasoreDailyNewsWeatherDashboardCard(
 
                 // Daily Balasore Public News Headlines
                 AnimatedVisibility(visible = activeFeed.newsItems.isNotEmpty(), enter = fadeIn()) {
+                    val availableCategories = remember(activeFeed.newsItems) {
+                        listOf("All") + activeFeed.newsItems.map { it.category }.distinct()
+                    }
+                    val activeCategory = if (selectedCategory in availableCategories) selectedCategory else "All"
+                    val displayedNews = remember(activeFeed.newsItems, activeCategory) {
+                        if (activeCategory == "All") activeFeed.newsItems
+                        else activeFeed.newsItems.filter { it.category == activeCategory }
+                    }
+
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -404,7 +414,7 @@ fun BalasoreDailyNewsWeatherDashboardCard(
                                     modifier = Modifier.size(16.dp)
                                 )
                                 Text(
-                                    text = if (isOdia) "ଆଜିର ବାଲେଶ୍ୱର ମୁଖ୍ୟ ଖବର (${activeFeed.newsItems.size})" else "Daily Balasore Headlines (${activeFeed.newsItems.size})",
+                                    text = if (isOdia) "ଆଜିର ବାଲେଶ୍ୱର ମୁଖ୍ୟ ଖବର (${displayedNews.size})" else "Daily Balasore Headlines (${displayedNews.size})",
                                     style = MaterialTheme.typography.labelLarge,
                                     fontWeight = FontWeight.Bold
                                 )
@@ -421,7 +431,34 @@ fun BalasoreDailyNewsWeatherDashboardCard(
                             }
                         }
 
-                        activeFeed.newsItems.take(3).forEachIndexed { idx, newsItem ->
+                        if (availableCategories.size > 2) {
+                            LazyRow(
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                contentPadding = PaddingValues(vertical = 2.dp)
+                            ) {
+                                items(availableCategories, key = { it }) { cat ->
+                                    val isCatSelected = cat == activeCategory
+                                    FilterChip(
+                                        selected = isCatSelected,
+                                        onClick = { selectedCategory = cat },
+                                        label = {
+                                            Text(
+                                                text = cat,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                fontWeight = if (isCatSelected) FontWeight.Bold else FontWeight.Medium
+                                            )
+                                        },
+                                        colors = FilterChipDefaults.filterChipColors(
+                                            selectedContainerColor = OceanBlue,
+                                            selectedLabelColor = Color.White
+                                        ),
+                                        modifier = Modifier.testTag("daily_news_category_chip_${cat.lowercase(Locale.US)}")
+                                    )
+                                }
+                            }
+                        }
+
+                        displayedNews.take(3).forEachIndexed { idx, newsItem ->
                             DailyPublicHeadlineRow(
                                 item = newsItem,
                                 index = idx,
@@ -439,7 +476,7 @@ fun BalasoreDailyNewsWeatherDashboardCard(
                                     }
                                 }
                             )
-                            if (idx < minOf(2, activeFeed.newsItems.lastIndex)) {
+                            if (idx < minOf(2, displayedNews.lastIndex)) {
                                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
                             }
                         }

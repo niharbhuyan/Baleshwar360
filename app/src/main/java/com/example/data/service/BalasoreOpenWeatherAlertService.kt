@@ -58,43 +58,61 @@ object BalasoreOpenWeatherAlertService {
             return@withContext cachedAlerts
         }
 
-        val repo = OpenWeatherRepository()
+        val repo = OpenWeatherRepository(context)
         val resolvedKey = repo.getResolvedApiKey(apiKey)
         val apiService = OpenWeatherMapApiService.create()
 
         val generatedAlerts = mutableListOf<BalasoreWeatherAlert>()
 
+        var townWeather: OpenWeatherCurrentResponse? = null
+        var coastWeather: OpenWeatherCurrentResponse? = null
+
         if (resolvedKey.isNotBlank()) {
             try {
-                // Fetch live telemetry for Balasore Town and Chandipur Coast
-                val townWeather = runCatching {
+                // Fetch live telemetry for Balasore Town and Chandipur Coast via OpenWeatherMap
+                townWeather = runCatching {
                     apiService.getCurrentWeather(lat = 21.4934, lon = 86.9135, units = "metric", apiKey = resolvedKey)
                 }.getOrNull()
 
-                val coastWeather = runCatching {
+                coastWeather = runCatching {
                     apiService.getCurrentWeather(lat = 21.4682, lon = 87.0100, units = "metric", apiKey = resolvedKey)
                 }.getOrNull()
-
-                if (townWeather != null) {
-                    evaluateTelemetryAlerts(townWeather, BalasoreZone.BALASORE_TOWN, generatedAlerts)
-                }
-                if (coastWeather != null) {
-                    evaluateTelemetryAlerts(coastWeather, BalasoreZone.COASTAL_CHANDIPUR, generatedAlerts)
-                }
             } catch (e: Exception) {
                 Log.w(TAG, "Error querying live OpenWeatherMap API for alerts: ${e.message}")
             }
         }
 
-        // If no severe alerts were detected from live telemetry (or API key is absent),
-        // provide the authoritative Balasore meteorological baseline alerts
-        if (generatedAlerts.isEmpty()) {
-            generatedAlerts.addAll(createBaselineRegionalAlerts())
+        // Seamless keyless Open-Meteo real-time telemetry fallback if OpenWeatherMap key is unset/unavailable
+        if (townWeather == null) {
+            townWeather = repo.fetchCurrentWeatherForNode(21.4934, 86.9135, apiKey.orEmpty(), "Balasore Town").getOrNull()
+        }
+        if (coastWeather == null) {
+            coastWeather = repo.fetchCurrentWeatherForNode(21.4682, 87.0100, apiKey.orEmpty(), "Chandipur Coast").getOrNull()
         }
 
-        cachedAlerts = generatedAlerts
+        if (townWeather != null) {
+            evaluateTelemetryAlerts(townWeather, BalasoreZone.BALASORE_TOWN, generatedAlerts)
+        }
+        if (coastWeather != null) {
+            evaluateTelemetryAlerts(coastWeather, BalasoreZone.COASTAL_CHANDIPUR, generatedAlerts)
+        }
+
+        // Always append coastal tide/marine baseline advisories if live telemetry reported calm skies,
+        // or surface a clear "All-Clear" coastal monitor alert alongside marine advisories.
+        val baselineAlerts = createBaselineRegionalAlerts()
+        if (generatedAlerts.isEmpty()) {
+            generatedAlerts.addAll(baselineAlerts)
+        } else {
+            val marineWatch = baselineAlerts.firstOrNull { it.category == WeatherAlertCategory.TIDAL_SURGE }
+            if (marineWatch != null && generatedAlerts.none { it.category == WeatherAlertCategory.TIDAL_SURGE }) {
+                generatedAlerts.add(marineWatch)
+            }
+        }
+
+        val dedupedAlerts = generatedAlerts.distinctBy { it.id }
+        cachedAlerts = dedupedAlerts
         lastFetchTimestamp = now
-        generatedAlerts
+        dedupedAlerts
     }
 
     /**

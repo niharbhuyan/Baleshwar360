@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Image,
   Pressable,
@@ -27,6 +27,7 @@ import {
   AlertSeverity,
   BalasoreDashboardBundle,
   GpsCoordinate,
+  HotspotCategory,
   TouristHotspot,
 } from '../types/balasore';
 
@@ -68,6 +69,7 @@ function getAlertTheme(severity: AlertSeverity) {
 export function BalasoreDashboardScreen({ navigation }: Props) {
   const [userCoord, setUserCoord] = useState<GpsCoordinate | null>(null);
   const [gpsLabel, setGpsLabel] = useState('Tap for GPS');
+  const [selectedCategory, setSelectedCategory] = useState<HotspotCategory>('All');
   const [refreshing, setRefreshing] = useState(false);
   const [bundle, setBundle] = useState<BalasoreDashboardBundle>(() => ({
     weather: FALLBACK_WEATHER,
@@ -121,6 +123,35 @@ export function BalasoreDashboardScreen({ navigation }: Props) {
 
   const { weather, topHotspots, headlines } = bundle;
 
+  const hotspotCategories = useMemo<HotspotCategory[]>(() => {
+    const present = new Set<HotspotCategory>(['All']);
+    topHotspots.forEach((spot) => present.add(spot.category));
+    const ordered: HotspotCategory[] = ['All', 'Beach', 'Temple', 'Picnic', 'Wildlife', 'Heritage', 'Festival'];
+    return ordered.filter((cat) => cat === 'All' || present.has(cat));
+  }, [topHotspots]);
+
+  const filteredHotspots = useMemo(() => {
+    if (selectedCategory === 'All') {
+      return topHotspots;
+    }
+    return topHotspots.filter((spot) => spot.category === selectedCategory);
+  }, [selectedCategory, topHotspots]);
+
+  const tideWindowSummary = useMemo(() => {
+    const nextEvent = weather.upcomingTides?.[0];
+    const isLow = nextEvent ? nextEvent.type === 'LOW' : true;
+    const progressPct = nextEvent
+      ? Math.min(92, Math.max(20, Math.round((nextEvent.recessionKm / 5.0) * 100)))
+      : 64;
+    return {
+      isLow,
+      progressPct,
+      statusText: isLow
+        ? `Low Tide Window • ${nextEvent ? `${nextEvent.recessionKm.toFixed(1)} km seabed walk` : 'Safe Coastal Walk'}`
+        : `High Tide Approaching • Next Low ${weather.nextLowTideTime}`,
+    };
+  }, [weather]);
+
   return (
     <ScrollView
       style={styles.container}
@@ -146,7 +177,8 @@ export function BalasoreDashboardScreen({ navigation }: Props) {
           />
           <Text style={styles.liveStatusText}>
             {bundle.isWeatherLive ? 'OPENWEATHERMAP LIVE' : 'BALASORE TELEMETRY'}
-            {bundle.firebaseSyncActive ? ' • FIREBASE SYNC' : ''}
+            {bundle.dailySync?.isSynced ? ` • ${bundle.dailySync.scheduleLabel.toUpperCase()}` : ''}
+            {bundle.firebaseSyncActive ? ' • FIREBASE' : ''}
           </Text>
         </View>
 
@@ -209,6 +241,32 @@ export function BalasoreDashboardScreen({ navigation }: Props) {
             <Text style={styles.statVal}>{weather.nextLowTideTime}</Text>
           </View>
         </View>
+
+        {/* Coastal Tide Window Progress Strip */}
+        <View style={styles.tideWindowStrip}>
+          <View style={styles.tideWindowHeader}>
+            <View style={styles.tideWindowTitleRow}>
+              <Ionicons
+                name={tideWindowSummary.isLow ? 'walk-outline' : 'water-outline'}
+                size={13}
+                color="#7DD3FC"
+              />
+              <Text style={styles.tideWindowLabel}>{tideWindowSummary.statusText}</Text>
+            </View>
+            <Text style={styles.tideWindowNext}>High {weather.nextHighTideTime}</Text>
+          </View>
+          <View style={styles.tideProgressTrack}>
+            <View
+              style={[
+                styles.tideProgressFill,
+                {
+                  width: `${tideWindowSummary.progressPct}%`,
+                  backgroundColor: tideWindowSummary.isLow ? '#34D399' : '#FBBF24',
+                },
+              ]}
+            />
+          </View>
+        </View>
       </View>
 
       {/* Active OpenWeatherMap Weather Alerts */}
@@ -265,12 +323,56 @@ export function BalasoreDashboardScreen({ navigation }: Props) {
           </Pressable>
         </View>
 
-        {topHotspots.map((spot) => (
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.filterChipsRow}
+        >
+          {hotspotCategories.map((category) => {
+            const active = selectedCategory === category;
+            return (
+              <Pressable
+                key={category}
+                onPress={() => setSelectedCategory(category)}
+                style={({ pressed }) => [
+                  styles.filterChip,
+                  active && styles.filterChipActive,
+                  pressed && styles.pressedFade,
+                ]}
+                accessibilityRole="button"
+                accessibilityState={{ selected: active }}
+                testID={`dashboard_filter_${category.toLowerCase()}`}
+              >
+                <Text style={[styles.filterChipText, active && styles.filterChipTextActive]}>
+                  {category}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </ScrollView>
+
+        {filteredHotspots.length === 0 ? (
+          <View style={[styles.emptyFilterCard, platformCardShadow(1)]}>
+            <Ionicons name="compass-outline" size={28} color={CoastalColors.primary} />
+            <Text style={styles.emptyFilterTitle}>No spots in {selectedCategory}</Text>
+            <Text style={styles.emptyFilterBody}>
+              Explore all Balasore coastal beaches, ancient temples, and forest reserves.
+            </Text>
+            <Pressable
+              onPress={() => setSelectedCategory('All')}
+              style={({ pressed }) => [styles.emptyResetBtn, pressed && styles.pressedFade]}
+              accessibilityRole="button"
+            >
+              <Text style={styles.emptyResetBtnText}>Show All Spots</Text>
+            </Pressable>
+          </View>
+        ) : (
+          filteredHotspots.map((spot) => (
           <Pressable
             key={spot.id}
             onPress={() => openHotspotDetail(spot)}
             android_ripple={{ color: CoastalColors.primarySoft }}
-            style={[styles.spotCard, platformCardShadow(3)]}
+            style={({ pressed }) => [styles.spotCard, platformCardShadow(3), pressed && styles.pressedFade]}
             accessibilityRole="button"
             accessibilityLabel={`${spot.name}, ${spot.distanceKm} km away`}
             testID={`dashboard_hotspot_${spot.id}`}
@@ -326,7 +428,8 @@ export function BalasoreDashboardScreen({ navigation }: Props) {
               </View>
             </View>
           </Pressable>
-        ))}
+          ))
+        )}
       </View>
 
       {/* Latest Balasore District Headlines Strip */}
@@ -700,5 +803,111 @@ const styles = StyleSheet.create({
   newsSourceTag: {
     fontSize: 11.5,
     color: CoastalColors.textSecondary,
+  },
+  tideWindowStrip: {
+    backgroundColor: 'rgba(255,255,255,0.10)',
+    borderRadius: Radii.sm,
+    paddingHorizontal: Spacing.sm + 2,
+    paddingVertical: Spacing.sm,
+    gap: 6,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.14)',
+  },
+  tideWindowHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: 8,
+  },
+  tideWindowTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    flex: 1,
+  },
+  tideWindowLabel: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: CoastalColors.white,
+    flexShrink: 1,
+  },
+  tideWindowNext: {
+    fontSize: 10.5,
+    fontWeight: '700',
+    color: '#BAE6FD',
+  },
+  tideProgressTrack: {
+    height: 5,
+    borderRadius: Radii.pill,
+    backgroundColor: 'rgba(255,255,255,0.18)',
+    overflow: 'hidden',
+  },
+  tideProgressFill: {
+    height: '100%',
+    borderRadius: Radii.pill,
+  },
+  filterChipsRow: {
+    gap: Spacing.sm,
+    paddingVertical: 2,
+  },
+  filterChip: {
+    minHeight: 36,
+    paddingHorizontal: 14,
+    borderRadius: Radii.pill,
+    backgroundColor: CoastalColors.surface,
+    borderWidth: 1,
+    borderColor: CoastalColors.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  filterChipActive: {
+    backgroundColor: CoastalColors.primary,
+    borderColor: CoastalColors.primary,
+  },
+  filterChipText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: CoastalColors.textSecondary,
+  },
+  filterChipTextActive: {
+    color: CoastalColors.white,
+  },
+  emptyFilterCard: {
+    backgroundColor: CoastalColors.surface,
+    borderRadius: Radii.lg,
+    borderWidth: 1,
+    borderColor: CoastalColors.border,
+    padding: Spacing.xl,
+    alignItems: 'center',
+    gap: 6,
+  },
+  emptyFilterTitle: {
+    fontSize: 15,
+    fontWeight: '800',
+    color: CoastalColors.textPrimary,
+    marginTop: 4,
+  },
+  emptyFilterBody: {
+    fontSize: 12.5,
+    color: CoastalColors.textSecondary,
+    textAlign: 'center',
+    lineHeight: 18,
+  },
+  emptyResetBtn: {
+    marginTop: 6,
+    paddingHorizontal: 16,
+    minHeight: 40,
+    borderRadius: Radii.pill,
+    backgroundColor: CoastalColors.primarySoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  emptyResetBtnText: {
+    fontSize: 12.5,
+    fontWeight: '800',
+    color: CoastalColors.primaryDeep,
+  },
+  pressedFade: {
+    opacity: 0.86,
   },
 });

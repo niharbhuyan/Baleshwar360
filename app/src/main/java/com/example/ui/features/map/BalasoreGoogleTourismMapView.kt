@@ -27,6 +27,8 @@ import com.example.data.local.CivicReportEntity
 import com.example.data.local.HotspotEntity
 import com.example.data.maps.BalasoreMapsApiKeyManager
 import com.example.data.maps.BalasoreWeatherAlertZone
+import com.example.data.maps.TourismHotspotSchema
+import com.example.data.maps.toTourismHotspotSchema
 import com.example.data.model.AppLanguage
 import com.google.android.gms.maps.CameraUpdateFactory
 import com.google.android.gms.maps.GoogleMap
@@ -322,40 +324,14 @@ fun BalasoreGoogleTourismMapView(
             }
 
             // 3. Interactive Tourist Location Markers (description, entry fee, timings in InfoWindow)
-            var markerToShowWindow: Marker? = null
-            hotspots.forEach { spot ->
-                val isSelected = selectedCivicReportId == null && spot.id == selectedHotspotId
-                val iconDescriptor = createTourismBitmapDescriptor(
-                    context = context,
-                    category = spot.category,
-                    spotName = spot.name,
-                    isSelected = isSelected,
-                    isFavorite = spot.isFavorite
-                )
-                val displayTitle = if (language == AppLanguage.ODIA && spot.odiaName.isNotBlank()) {
-                    spot.odiaName
-                } else {
-                    spot.name
-                }
-                val entryText = spot.entryFee.ifBlank { "Free Entry" }
-                val timingText = spot.timings.ifBlank { "6:00 AM - 6:00 PM" }
-                val marker = gMap.addMarker(
-                    MarkerOptions()
-                        .position(LatLng(spot.latitude, spot.longitude))
-                        .title(displayTitle)
-                        .snippet("$timingText • $entryText")
-                        .icon(iconDescriptor)
-                        .anchor(0.5f, 1.0f)
-                        .zIndex(if (isSelected) 20f else 10f)
-                )
-                if (marker != null) {
-                    marker.tag = GoogleTourismMarkerTag.HotspotPin(spot)
-                    controller.hotspotMarkers[spot.id] = marker
-                    if (isSelected) {
-                        markerToShowWindow = marker
-                    }
-                }
-            }
+            var markerToShowWindow: Marker? = displayTourismHotspotsOnInteractiveMap(
+                googleMap = gMap,
+                context = context,
+                hotspots = hotspots.map { it.toTourismHotspotSchema() },
+                selectedHotspotId = if (selectedCivicReportId == null) selectedHotspotId else null,
+                language = language,
+                controller = controller
+            )
 
             // 4. Civic Eye Reported Issues Layer (distinct Pending / In-Progress / Resolved pins)
             civicReports.forEach { report ->
@@ -414,6 +390,78 @@ fun BalasoreGoogleTourismMapView(
             }
         }
     )
+}
+
+/**
+ * Displays normalized [TourismHotspotSchema] entries on an interactive [GoogleMap] with
+ * category-coded icons, coordinate pins, rich description snippets, optional controller tracking,
+ * and camera bounds fitting. Returns the [Marker] matching [selectedHotspotId], if any.
+ */
+fun displayTourismHotspotsOnInteractiveMap(
+    googleMap: GoogleMap,
+    context: Context,
+    hotspots: List<TourismHotspotSchema>,
+    selectedHotspotId: String? = null,
+    language: AppLanguage = AppLanguage.ENGLISH,
+    controller: BalasoreGoogleMapController? = null,
+    markerRegistry: MutableMap<String, Marker>? = null,
+    fitCameraToBounds: Boolean = false
+): Marker? {
+    var selectedMarker: Marker? = null
+    val validPoints = mutableListOf<LatLng>()
+
+    hotspots.filter { it.coordinates.isValid() }.forEach { schema ->
+        val isSelected = selectedHotspotId != null && schema.id == selectedHotspotId
+        val iconDescriptor = createTourismBitmapDescriptor(
+            context = context,
+            category = schema.category,
+            spotName = schema.name,
+            isSelected = isSelected,
+            isFavorite = schema.isFavorite
+        )
+        val displayTitle = if (language == AppLanguage.ODIA && schema.odiaName.isNotBlank()) {
+            schema.odiaName
+        } else {
+            schema.name
+        }
+        val entryText = schema.entryFee.ifBlank { "Free Entry" }
+        val timingText = schema.timings.ifBlank { "6:00 AM - 6:00 PM" }
+        val descSnippet = schema.effectiveDescription.take(72)
+        val position = LatLng(schema.latitude, schema.longitude)
+        validPoints.add(position)
+
+        val marker = googleMap.addMarker(
+            MarkerOptions()
+                .position(position)
+                .title(displayTitle)
+                .snippet("$descSnippet • $timingText • $entryText")
+                .icon(iconDescriptor)
+                .anchor(0.5f, 1.0f)
+                .zIndex(if (isSelected) 20f else 10f)
+        )
+        if (marker != null) {
+            marker.tag = GoogleTourismMarkerTag.HotspotPin(schema.toHotspotEntity())
+            controller?.hotspotMarkers?.set(schema.id, marker)
+            markerRegistry?.set(schema.id, marker)
+            if (isSelected) {
+                selectedMarker = marker
+            }
+        }
+    }
+
+    if (fitCameraToBounds && validPoints.isNotEmpty()) {
+        runCatching {
+            if (validPoints.size >= 2) {
+                val builder = LatLngBounds.Builder()
+                validPoints.forEach { builder.include(it) }
+                googleMap.animateCamera(CameraUpdateFactory.newLatLngBounds(builder.build(), 100))
+            } else {
+                googleMap.animateCamera(CameraUpdateFactory.newLatLngZoom(validPoints.first(), 13.5f))
+            }
+        }
+    }
+
+    return selectedMarker
 }
 
 private fun createTourismBitmapDescriptor(

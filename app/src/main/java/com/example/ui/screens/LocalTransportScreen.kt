@@ -907,9 +907,14 @@ fun LiveCityBusCard(
                         val mapIntent = Intent(Intent.ACTION_VIEW, geoUri).apply {
                             setPackage("com.google.android.apps.maps")
                         }
-                        if (mapIntent.resolveActivity(context.packageManager) != null) {
-                            context.startActivity(mapIntent)
-                        } else {
+                        runCatching {
+                            if (mapIntent.resolveActivity(context.packageManager) != null) {
+                                context.startActivity(mapIntent)
+                            } else {
+                                val webMap = Intent(Intent.ACTION_VIEW, Uri.parse("https://maps.google.com/?q=${bus.latitude},${bus.longitude}"))
+                                context.startActivity(webMap)
+                            }
+                        }.recoverCatching {
                             val webMap = Intent(Intent.ACTION_VIEW, Uri.parse("https://maps.google.com/?q=${bus.latitude},${bus.longitude}"))
                             context.startActivity(webMap)
                         }
@@ -936,7 +941,7 @@ fun LiveCityBusCard(
                 OutlinedButton(
                     onClick = {
                         val dialIntent = Intent(Intent.ACTION_DIAL, Uri.parse("tel:${bus.driverContact}"))
-                        context.startActivity(dialIntent)
+                        runCatching { context.startActivity(dialIntent) }
                     },
                     modifier = Modifier
                         .height(38.dp)

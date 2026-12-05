@@ -2,7 +2,12 @@
 
 const crypto = require('node:crypto');
 const { URL } = require('node:url');
-const cheerio = require('cheerio');
+let cheerio = null;
+try {
+  cheerio = require('cheerio');
+} catch (_) {
+  cheerio = null;
+}
 const {
   BALASORE_DISTRICT_PATTERN,
   NEWS_SECTIONS,
@@ -135,8 +140,120 @@ function buildScrapedArticleId(title, sourceId) {
   return `scraped_${hash}`;
 }
 
+function decodeHtmlEntities(text) {
+  return String(text || '')
+    .replace(/&amp;/gi, '&')
+    .replace(/&lt;/gi, '<')
+    .replace(/&gt;/gi, '>')
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;|&apos;/gi, "'")
+    .replace(/&nbsp;/gi, ' ');
+}
+
+function stripHtmlTags(fragment) {
+  return normalizeText(decodeHtmlEntities(String(fragment || '').replace(/<[^>]*>/g, ' ')));
+}
+
+function extractAttr(attrsString, attrName) {
+  const re = new RegExp(`(?:^|\\s)${attrName}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s>]+))`, 'i');
+  const m = String(attrsString || '').match(re);
+  return m ? (m[1] ?? m[2] ?? m[3] ?? '') : '';
+}
+
+function extractTagContent(blockHtml, tagPattern) {
+  const re = new RegExp(`<(${tagPattern})\\b([^>]*)>([\\s\\S]*?)<\\/\\1>`, 'i');
+  const m = blockHtml.match(re);
+  return m ? { tag: m[1], attrs: m[2] || '', inner: m[3] || '' } : null;
+}
+
+function scrapePortalHtmlWithoutCheerio(html, { baseOrigin, limit, pushArticle }) {
+  const blocks = [];
+  const articleRe = /<article\b[^>]*>([\s\S]*?)<\/article>/gi;
+  let match;
+  while ((match = articleRe.exec(html)) !== null) {
+    blocks.push(match[1]);
+  }
+
+  if (blocks.length === 0) {
+    const cardDivRe = /<div\b[^>]*class\s*=\s*["'][^"']*(?:story-card|news-card|td_module_wrap|listing-item|category-post|post)[^"']*["'][^>]*>([\s\S]*?)<\/div>/gi;
+    while ((match = cardDivRe.exec(html)) !== null) {
+      blocks.push(match[1]);
+    }
+  }
+
+  for (const block of blocks) {
+    if (blocks.length > 0 && pushArticle.count() >= limit) break;
+    let rawTitle = '';
+    let rawHref = '';
+
+    const headingMatch = block.match(/<(h[1-4])\b[^>]*>([\s\S]*?)<\/\1>/i);
+    if (headingMatch) {
+      const headingInner = headingMatch[2];
+      const anchorInHeading = extractTagContent(headingInner, 'a');
+      if (anchorInHeading) {
+        rawHref = extractAttr(anchorInHeading.attrs, 'href');
+        rawTitle = stripHtmlTags(anchorInHeading.inner);
+      } else {
+        rawTitle = stripHtmlTags(headingInner);
+      }
+    }
+
+    if (!rawHref) {
+      const anyAnchor = extractTagContent(block, 'a');
+      if (anyAnchor) {
+        rawHref = extractAttr(anyAnchor.attrs, 'href');
+        if (!rawTitle) rawTitle = stripHtmlTags(anyAnchor.inner);
+      }
+    }
+
+    const pExcerptMatch = block.match(/<p\b[^>]*class\s*=\s*["'][^"']*(?:summary|excerpt|story-summary|entry-summary)[^"']*["'][^>]*>([\s\S]*?)<\/p>/i);
+    const pAnyMatch = pExcerptMatch || block.match(/<p\b[^>]*>([\s\S]*?)<\/p>/i);
+    const rawSummary = pAnyMatch ? stripHtmlTags(pAnyMatch[1]) : rawTitle;
+
+    const imgMatch = block.match(/<img\b([^>]*)>/i);
+    const imgAttrs = imgMatch ? imgMatch[1] : '';
+    const rawImgSrc = extractAttr(imgAttrs, 'data-src') || extractAttr(imgAttrs, 'data-lazy-src') || extractAttr(imgAttrs, 'src');
+
+    const timeTag = extractTagContent(block, 'time');
+    let rawTime = '';
+    if (timeTag) {
+      rawTime = extractAttr(timeTag.attrs, 'datetime') || extractAttr(timeTag.attrs, 'data-time') || stripHtmlTags(timeTag.inner);
+    }
+
+    const catMatch = block.match(/<[^>]+class\s*=\s*["'][^"']*(?:category|cat-links|badge|tag|post-category)[^"']*["'][^>]*>([\s\S]*?)<\/[^>]+>/i);
+    const categoryHint = catMatch ? stripHtmlTags(catMatch[1]) : '';
+
+    pushArticle({
+      title: rawTitle,
+      summary: rawSummary,
+      url: sanitizeHttpUrl(rawHref, baseOrigin),
+      imageUrl: sanitizeHttpUrl(rawImgSrc, baseOrigin) || null,
+      rawTime,
+      categoryHint,
+    });
+  }
+
+  if (pushArticle.count() < limit) {
+    const headingAnchorRe = /<(h[23])\b[^>]*>[\s\S]*?<a\b([^>]*)>([\s\S]*?)<\/a>[\s\S]*?<\/\1>/gi;
+    while ((match = headingAnchorRe.exec(html)) !== null) {
+      if (pushArticle.count() >= limit) break;
+      const href = extractAttr(match[2], 'href');
+      const title = stripHtmlTags(match[3]);
+      pushArticle({
+        title,
+        summary: title,
+        url: sanitizeHttpUrl(href, baseOrigin),
+        imageUrl: null,
+        rawTime: '',
+        categoryHint: '',
+      });
+    }
+  }
+}
+
 /**
  * Parses HTML from a local Balasore news portal using Cheerio DOM traversal
+ * (or built-in zero-dependency HTML fallback when cheerio is not installed)
  * and emits normalized articles conforming to SCRAPED_NEWS_SCHEMA.
  */
 function scrapePortalHtmlWithCheerio(htmlText, {
@@ -151,7 +268,6 @@ function scrapePortalHtmlWithCheerio(htmlText, {
   const html = String(htmlText || '');
   if (!html.trim()) return [];
 
-  const $ = cheerio.load(html);
   const results = [];
   const seenTitles = new Set();
 
@@ -242,6 +358,14 @@ function scrapePortalHtmlWithCheerio(htmlText, {
       ingestionMethod: 'CHEERIO_HTML_SCRAPER',
     });
   };
+  pushArticle.count = () => results.length;
+
+  if (!cheerio) {
+    scrapePortalHtmlWithoutCheerio(html, { baseOrigin, limit, pushArticle });
+    return results;
+  }
+
+  const $ = cheerio.load(html);
 
   // Pass 1: Structured article / card containers
   $(cardSelectors.join(', ')).each((_, el) => {

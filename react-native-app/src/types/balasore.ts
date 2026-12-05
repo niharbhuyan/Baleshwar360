@@ -3,6 +3,7 @@ export type NewsCategory =
   | 'Local News'
   | 'Weather'
   | 'Politics'
+  | 'Sports'
   | 'Tourism'
   | 'Community Updates';
 
@@ -81,6 +82,8 @@ export interface TouristHotspot {
   eraOrFounded?: string;
   distanceKm: number;
   rating: number;
+  reviewCount?: number;
+  tags?: string[];
   entryFee: string;
   timings: string;
   latitude: number;
@@ -103,5 +106,10 @@ export interface BalasoreDashboardBundle {
   isWeatherLive: boolean;
   isHotspotsLive: boolean;
   firebaseSyncActive: boolean;
+  dailySync?: {
+    dateKey: string;
+    scheduleLabel: string;
+    isSynced: boolean;
+  };
   lastSyncedAt: string;
 }

@@ -652,9 +652,9 @@ fun BalasoreTourismGallerySheet(
                                     val intent = Intent(Intent.ACTION_VIEW, geoUri).apply {
                                         flags = Intent.FLAG_ACTIVITY_NEW_TASK
                                     }
-                                    try {
+                                    runCatching {
                                         context.startActivity(intent)
-                                    } catch (_: Exception) {
+                                    }.recoverCatching {
                                         val webIntent = Intent(
                                             Intent.ACTION_VIEW,
                                             Uri.parse("https://maps.google.com/?q=${currentPhoto.item.latitude},${currentPhoto.item.longitude}")

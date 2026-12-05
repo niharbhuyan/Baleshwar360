@@ -175,12 +175,12 @@ fun EssentialsScreen(
                     text = if (language == AppLanguage.ODIA) "ଜରୁରୀକାଳୀନ ଓ ସହାୟତା ଡିରେକ୍ଟୋରୀ" else "Emergency & City Essentials",
                     style = MaterialTheme.typography.titleLarge.copy(
                         fontWeight = FontWeight.ExtraBold,
-                        color = BentoSlate900
+                        color = MaterialTheme.colorScheme.onSurface
                     )
                 )
                 Text(
                     text = if (language == AppLanguage.ODIA) "ବାଲେଶ୍ୱର ଡାକ୍ତରଖାନା, ପୋଲିସ, ବାହାବଳପୁର ମାଛ ବଜାର ଓ ପରିବହନ" else "Hospitals, police, fresh harbor seafood index & transit schedules",
-                    style = MaterialTheme.typography.bodyMedium.copy(color = BentoSlate500)
+                    style = MaterialTheme.typography.bodyMedium.copy(color = MaterialTheme.colorScheme.onSurfaceVariant)
                 )
 
                 Spacer(modifier = Modifier.height(10.dp))
@@ -192,11 +192,11 @@ fun EssentialsScreen(
                         .testTag("essentials_battery_saving_mode_card"),
                     shape = RoundedCornerShape(16.dp),
                     colors = CardDefaults.cardColors(
-                        containerColor = if (isBatterySavingModeEnabled) Color(0xFFECFDF5) else Color(0xFFF8FAFC)
+                        containerColor = if (isBatterySavingModeEnabled) EmeraldGreen.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceContainerLow
                     ),
                     border = BorderStroke(
                         1.dp,
-                        if (isBatterySavingModeEnabled) Color(0xFF10B981) else Color(0xFFCBD5E1)
+                        if (isBatterySavingModeEnabled) EmeraldGreen.copy(alpha = 0.55f) else MaterialTheme.colorScheme.outlineVariant
                     )
                 ) {
                     Row(
@@ -216,7 +216,7 @@ fun EssentialsScreen(
                                     },
                                     fontWeight = FontWeight.ExtraBold,
                                     fontSize = 13.5.sp,
-                                    color = if (isBatterySavingModeEnabled) Color(0xFF065F46) else BentoSlate900
+                                    color = if (isBatterySavingModeEnabled) EmeraldGreen else MaterialTheme.colorScheme.onSurface
                                 )
                             }
                             Spacer(modifier = Modifier.height(3.dp))
@@ -235,7 +235,7 @@ fun EssentialsScreen(
                                     }
                                 },
                                 fontSize = 11.sp,
-                                color = if (isBatterySavingModeEnabled) Color(0xFF047857) else BentoSlate600
+                                color = if (isBatterySavingModeEnabled) EmeraldGreen.copy(alpha = 0.9f) else MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                         Switch(
@@ -1688,7 +1688,7 @@ fun EssentialsScreen(
                 onToggleFavorite = { onToggleFavoriteContact(contact) },
                 onCall = {
                     val dialIntent = Intent(Intent.ACTION_DIAL, Uri.parse("tel:${contact.number}"))
-                    context.startActivity(dialIntent)
+                    runCatching { context.startActivity(dialIntent) }
                 }
             )
         }

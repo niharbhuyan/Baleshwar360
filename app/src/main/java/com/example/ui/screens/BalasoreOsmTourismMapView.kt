@@ -1330,9 +1330,9 @@ fun BalasoreOsmTourismMapView(
                             val mapIntent = Intent(Intent.ACTION_VIEW, geoUri).apply {
                                 setPackage("com.google.android.apps.maps")
                             }
-                            try {
+                            runCatching {
                                 context.startActivity(mapIntent)
-                            } catch (_: Exception) {
+                            }.recoverCatching {
                                 val browserIntent = Intent(Intent.ACTION_VIEW, Uri.parse("https://maps.google.com/?q=$lat,$lng"))
                                 context.startActivity(browserIntent)
                             }

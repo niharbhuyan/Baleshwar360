@@ -9,6 +9,8 @@ import android.os.Bundle
 import android.widget.Toast
 import com.example.data.maps.BalasoreMapsApiKeyManager
 import com.example.data.maps.MapsApiKeyAutoInputBar
+import com.example.data.maps.toTourismHotspotSchema
+import com.example.ui.features.map.displayTourismHotspotsOnInteractiveMap
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -510,26 +512,15 @@ fun BalasoreExploreMapSection(
 
         // 3. Draw Tourism Hotspots, Temples & Landmarks (if Hotspot or All mode)
         if (showHotspots) {
-            filteredHotspots.forEach { spot ->
-                val markerHue = when (spot.categoryGroup) {
-                    "TEMPLE" -> BitmapDescriptorFactory.HUE_ORANGE
-                    "BEACH" -> BitmapDescriptorFactory.HUE_AZURE
-                    "LANDMARK" -> BitmapDescriptorFactory.HUE_VIOLET
-                    "NATURE" -> BitmapDescriptorFactory.HUE_GREEN
-                    else -> BitmapDescriptorFactory.HUE_YELLOW
-                }
-
-                val marker = map.addMarker(
-                    MarkerOptions()
-                        .position(LatLng(spot.latitude, spot.longitude))
-                        .title(if (language == AppLanguage.ODIA) spot.nameOr else spot.nameEn)
-                        .snippet("${spot.categoryEn} • ${spot.nearestTransitStop}")
-                        .icon(BitmapDescriptorFactory.defaultMarker(markerHue))
-                )
-                if (marker != null) {
-                    hotspotMarkersMap[spot.id] = marker
-                }
-            }
+            displayTourismHotspotsOnInteractiveMap(
+                googleMap = map,
+                context = context,
+                hotspots = filteredHotspots.map { it.toTourismHotspotSchema() },
+                selectedHotspotId = selectedHotspot?.id,
+                language = language,
+                markerRegistry = hotspotMarkersMap,
+                fitCameraToBounds = false
+            )
         }
 
         // 4. Draw Geospatial Weather Alert Areas (CircleOptions + Center Marker)

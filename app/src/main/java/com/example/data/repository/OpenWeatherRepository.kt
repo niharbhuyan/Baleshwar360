@@ -83,10 +83,18 @@ class OpenWeatherRepository(
                 )
                 return Result.success(live)
             } catch (e: Exception) {
-                android.util.Log.w("OpenWeatherRepository", "OpenWeatherMap live query notice: ${e.message}, using resilient local cache")
+                android.util.Log.w("OpenWeatherRepository", "OpenWeatherMap live query notice: ${e.message}, checking Open-Meteo live stream")
                 if (apiService != null) {
                     return Result.failure(e)
                 }
+            }
+        }
+        if (apiService == null) {
+            val openMeteoCurrent = runCatching {
+                fetchOpenMeteoCurrentAsOwm(BALASORE_LAT, BALASORE_LON, "Balasore")
+            }.getOrNull()
+            if (openMeteoCurrent != null) {
+                return Result.success(openMeteoCurrent)
             }
         }
         return getBalasoreLiveWeather()
@@ -124,7 +132,12 @@ class OpenWeatherRepository(
         return Result.success(emptyList())
     }
 
-    suspend fun fetchCurrentWeatherForNode(lat: Double, lon: Double, apiKey: String = ""): Result<OpenWeatherCurrentResponse> {
+    suspend fun fetchCurrentWeatherForNode(
+        lat: Double,
+        lon: Double,
+        apiKey: String = "",
+        nodeName: String = "Balasore"
+    ): Result<OpenWeatherCurrentResponse> {
         val resolved = getResolvedApiKey(apiKey)
         if (apiService != null || isApiKeyConfigured(resolved)) {
             try {
@@ -143,13 +156,22 @@ class OpenWeatherRepository(
                 }
             }
         }
+        if (apiService == null) {
+            val openMeteoNode = runCatching {
+                fetchOpenMeteoCurrentAsOwm(lat, lon, nodeName)
+            }.getOrNull()
+            if (openMeteoNode != null) {
+                return Result.success(openMeteoNode)
+            }
+        }
         val fallback = getCuratedBalasoreWeatherFallback()
         return Result.success(fallback.copy(coord = OpenWeatherCoord(lon = lon, lat = lat)))
     }
 
     /**
      * Fetches the live 5-day / 3-hour weather forecast for the Balasore region
-     * from OpenWeatherMap (`/data/2.5/forecast`), grouped into 5 daily forecast summaries.
+     * from OpenWeatherMap (`/data/2.5/forecast`), grouped into 5 daily forecast summaries,
+     * with automatic live Open-Meteo fallback when an OpenWeatherMap key is not yet configured.
      */
     suspend fun fetchFiveDayForecast(
         lat: Double = BALASORE_LAT,
@@ -204,6 +226,14 @@ class OpenWeatherRepository(
                 if (apiService != null) {
                     return Result.failure(e)
                 }
+            }
+        }
+        if (apiService == null) {
+            val liveOpenMeteoDays = runCatching {
+                fetchOpenMeteoDailyAsOwm(lat = lat, lon = lon, days = 5)
+            }.getOrNull()
+            if (!liveOpenMeteoDays.isNullOrEmpty()) {
+                return Result.success(liveOpenMeteoDays)
             }
         }
         return Result.success(getCuratedBalasoreFiveDayForecastFallback())
@@ -451,8 +481,247 @@ class OpenWeatherRepository(
         return getBalasoreThreeDayForecast()
     }
 
-    suspend fun fetchSevenDayForecast(apiKey: String = ""): Result<List<OpenWeatherDailyForecast>> =
-        getBalasoreSevenDayForecast()
+    suspend fun fetchSevenDayForecast(apiKey: String = ""): Result<List<OpenWeatherDailyForecast>> {
+        val fiveDayRes = fetchFiveDayForecast(BALASORE_LAT, BALASORE_LON, apiKey)
+        if (apiService == null) {
+            val sevenDayOpenMeteo = runCatching {
+                fetchOpenMeteoDailyAsOwm(BALASORE_LAT, BALASORE_LON, days = 7)
+            }.getOrNull()
+            if (!sevenDayOpenMeteo.isNullOrEmpty()) {
+                return Result.success(sevenDayOpenMeteo)
+            }
+        }
+        val fiveDay = fiveDayRes.getOrNull().orEmpty()
+        if (fiveDay.size >= 5) {
+            val tail = getCuratedBalasoreSevenDayForecastFallback().drop(fiveDay.size)
+            return Result.success((fiveDay + tail).take(7))
+        }
+        return getBalasoreSevenDayForecast()
+    }
+
+    private suspend fun fetchOpenMeteoCurrentAsOwm(
+        lat: Double,
+        lon: Double,
+        cityName: String = "Balasore"
+    ): OpenWeatherCurrentResponse? {
+        val response = WeatherApiService.create().getBalasoreForecast(
+            latitude = lat,
+            longitude = lon,
+            forecastDays = 2
+        )
+        val cur = response.current ?: return null
+        val daily = response.daily
+        val isDay = (cur.isDay ?: 1) == 1
+        val wmoCode = cur.weatherCode ?: 2
+        val (owmId, mainLabel, descLabel, iconCode) = wmoCodeToOpenWeatherMeta(wmoCode, isDay)
+        val tempC = cur.temperature ?: 29.5
+        val windKmh = cur.windSpeed ?: 14.0
+        val gustsKmh = cur.windGusts ?: (windKmh + 6.0)
+        val nowSec = System.currentTimeMillis() / 1000L
+        return OpenWeatherCurrentResponse(
+            coord = OpenWeatherCoord(lon = lon, lat = lat),
+            weather = listOf(
+                OpenWeatherCondition(
+                    id = owmId,
+                    main = mainLabel,
+                    description = descLabel,
+                    icon = iconCode
+                )
+            ),
+            base = "open-meteo",
+            main = OpenWeatherMain(
+                temp = tempC,
+                feelsLike = cur.apparentTemperature ?: (tempC + 1.5),
+                tempMin = daily?.temperatureMin?.firstOrNull() ?: (tempC - 4.0),
+                tempMax = daily?.temperatureMax?.firstOrNull() ?: (tempC + 3.0),
+                pressure = 1008,
+                humidity = cur.relativeHumidity ?: 74
+            ),
+            visibility = if (wmoCode in listOf(45, 48)) 2500 else 10000,
+            wind = OpenWeatherWind(
+                speed = windKmh / 3.6,
+                deg = cur.windDirection ?: 145,
+                gust = gustsKmh / 3.6
+            ),
+            rain = cur.precipitation?.takeIf { it > 0.0 }?.let { OpenWeatherRain(oneHour = it) },
+            clouds = OpenWeatherClouds(all = if (wmoCode == 0) 5 else if (wmoCode in 1..2) 35 else 75),
+            dt = nowSec,
+            sys = OpenWeatherSys(
+                country = "IN",
+                sunrise = nowSec - 18000L,
+                sunset = nowSec + 25200L
+            ),
+            timezone = 19800,
+            name = "$cityName (Live)"
+        )
+    }
+
+    private suspend fun fetchOpenMeteoDailyAsOwm(
+        lat: Double,
+        lon: Double,
+        days: Int = 7
+    ): List<OpenWeatherDailyForecast> {
+        val response = WeatherApiService.create().getBalasoreForecast(
+            latitude = lat,
+            longitude = lon,
+            forecastDays = days.coerceIn(1, 7)
+        )
+        val daily = response.daily ?: return emptyList()
+        val times = daily.time.orEmpty()
+        val maxTemps = daily.temperatureMax.orEmpty()
+        val minTemps = daily.temperatureMin.orEmpty()
+        val codes = daily.weatherCode.orEmpty()
+        val rainProbs = daily.precipitationProbabilityMax.orEmpty()
+        val windMaxList = daily.windSpeedMax.orEmpty()
+        val uvList = daily.uvIndexMax.orEmpty()
+
+        val hourly = response.hourly
+        val hourlyTimes = hourly?.time.orEmpty()
+        val hourlyTemps = hourly?.temperature.orEmpty()
+        val hourlyHumidities = hourly?.relativeHumidity.orEmpty()
+        val hourlyPops = hourly?.precipitationProbability.orEmpty()
+        val hourlyCodes = hourly?.weatherCode.orEmpty()
+        val hourlyWinds = hourly?.windSpeed.orEmpty()
+        val hourlyParseFmt = java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm", java.util.Locale.US).apply {
+            timeZone = java.util.TimeZone.getTimeZone("Asia/Kolkata")
+        }
+
+        val odiaDays = listOf("ଆଜି", "ଆସନ୍ତାକାଲି", "୩ୟ ଦିନ", "୪ର୍ଥ ଦିନ", "୫ମ ଦିନ", "୬ଷ୍ଠ ଦିନ", "୭ମ ଦିନ")
+        val enFallbackDays = listOf("Today", "Tomorrow", "Day 3", "Day 4", "Day 5", "Day 6", "Day 7")
+        val inDateFmt = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US)
+        val outDayFmt = java.text.SimpleDateFormat("EEE", java.util.Locale.US)
+
+        return times.take(days).mapIndexed { idx, dateStr ->
+            val maxT = maxTemps.getOrNull(idx) ?: 31.0
+            val minT = minTemps.getOrNull(idx) ?: 24.0
+            val wmo = codes.getOrNull(idx) ?: 2
+            val (owmId, mainLabel, descLabel, iconCode) = wmoCodeToOpenWeatherMeta(wmo, isDay = true)
+            val windKmh = windMaxList.getOrNull(idx) ?: 15.0
+            val pop = (rainProbs.getOrNull(idx) ?: 15).coerceIn(0, 100)
+            val uv = (uvList.getOrNull(idx) ?: 6.0).toInt().coerceIn(1, 12)
+            val dayName = when (idx) {
+                0 -> "Today"
+                1 -> "Tomorrow"
+                else -> runCatching {
+                    val d = inDateFmt.parse(dateStr)
+                    if (d != null) outDayFmt.format(d) else enFallbackDays.getOrElse(idx) { "Day ${idx + 1}" }
+                }.getOrDefault(enFallbackDays.getOrElse(idx) { "Day ${idx + 1}" })
+            }
+
+            val dayHourlyIndices = hourlyTimes.indices.filter { hIdx ->
+                val ts = hourlyTimes[hIdx]
+                ts.startsWith(dateStr) && (ts.substringAfter("T", "").take(2).toIntOrNull()?.rem(3) == 0)
+            }.take(8)
+
+            val parsedHourlySlots = dayHourlyIndices.mapNotNull { hIdx ->
+                val ts = hourlyTimes[hIdx]
+                val tempH = hourlyTemps.getOrNull(hIdx) ?: return@mapNotNull null
+                val humH = hourlyHumidities.getOrNull(hIdx) ?: if (pop >= 50) 80 else 72
+                val popH = (hourlyPops.getOrNull(hIdx) ?: pop).coerceIn(0, 100)
+                val wmoH = hourlyCodes.getOrNull(hIdx) ?: wmo
+                val hrNum = ts.substringAfter("T", "12").take(2).toIntOrNull() ?: 12
+                val (hId, hMain, hDesc, hIcon) = wmoCodeToOpenWeatherMeta(wmoH, isDay = hrNum in 6..17)
+                val windH = hourlyWinds.getOrNull(hIdx) ?: windKmh
+                val epochSec = (runCatching { hourlyParseFmt.parse(ts)?.time }.getOrNull()
+                    ?: (System.currentTimeMillis() + idx * 86400_000L + hrNum * 3600_000L)) / 1000L
+                OpenWeatherForecastItem(
+                    dt = epochSec,
+                    main = OpenWeatherMain(
+                        temp = tempH,
+                        feelsLike = tempH + if (humH > 70) 1.5 else 0.5,
+                        tempMin = minT,
+                        tempMax = maxT,
+                        pressure = 1008,
+                        humidity = humH
+                    ),
+                    weather = listOf(
+                        OpenWeatherCondition(
+                            id = hId,
+                            main = hMain,
+                            description = hDesc,
+                            icon = hIcon
+                        )
+                    ),
+                    clouds = OpenWeatherClouds(all = popH),
+                    wind = OpenWeatherWind(speed = windH / 3.6, deg = 140),
+                    visibility = 10000,
+                    pop = popH / 100.0,
+                    dtTxt = ts.replace("T", " ") + ":00"
+                )
+            }
+
+            val finalHourlySlots = parsedHourlySlots.ifEmpty {
+                val baseSec = (runCatching { inDateFmt.parse(dateStr)?.time }.getOrNull()
+                    ?: (System.currentTimeMillis() + idx * 86400_000L)) / 1000L
+                listOf(9, 12, 15, 18, 21).map { hr ->
+                    val slotTemp = minT + ((maxT - minT) * (if (hr in 12..15) 1.0 else 0.5))
+                    OpenWeatherForecastItem(
+                        dt = baseSec + hr * 3600L,
+                        main = OpenWeatherMain(
+                            temp = slotTemp,
+                            feelsLike = slotTemp + 1.2,
+                            tempMin = minT,
+                            tempMax = maxT,
+                            pressure = 1008,
+                            humidity = if (pop >= 50) 80 else 72
+                        ),
+                        weather = listOf(
+                            OpenWeatherCondition(
+                                id = owmId,
+                                main = mainLabel,
+                                description = descLabel,
+                                icon = iconCode
+                            )
+                        ),
+                        clouds = OpenWeatherClouds(all = pop),
+                        wind = OpenWeatherWind(speed = windKmh / 3.6, deg = 140),
+                        visibility = 10000,
+                        pop = pop / 100.0,
+                        dtTxt = "$dateStr ${hr.toString().padStart(2, '0')}:00:00"
+                    )
+                }
+            }
+
+            OpenWeatherDailyForecast(
+                dayIndex = idx + 1,
+                dateLabel = dateStr,
+                dayName = dayName,
+                odiaDayName = odiaDays.getOrElse(idx) { "${idx + 1}ୟ ଦିନ" },
+                tempMax = maxT,
+                tempMin = minT,
+                avgHumidity = if (pop >= 50) 80 else 72,
+                windSpeedKmh = windKmh,
+                conditionMain = mainLabel,
+                conditionDesc = descLabel,
+                iconCode = iconCode,
+                popPercent = pop,
+                uvIndexEstimate = uv,
+                hourlySlots = finalHourlySlots
+            )
+        }
+    }
+
+    private data class OwmConditionMeta(
+        val id: Int,
+        val main: String,
+        val description: String,
+        val iconCode: String
+    )
+
+    private fun wmoCodeToOpenWeatherMeta(code: Int, isDay: Boolean): OwmConditionMeta {
+        val d = if (isDay) "d" else "n"
+        return when (code) {
+            0 -> OwmConditionMeta(800, "Clear", "clear sky", "01$d")
+            1, 2 -> OwmConditionMeta(801, "Clouds", "partly cloudy", "02$d")
+            3 -> OwmConditionMeta(804, "Clouds", "overcast clouds", "04$d")
+            45, 48 -> OwmConditionMeta(741, "Mist", "coastal fog", "50$d")
+            51, 53, 55 -> OwmConditionMeta(300, "Drizzle", "coastal drizzle", "09$d")
+            61, 63, 80, 81 -> OwmConditionMeta(501, "Rain", "coastal showers", "10$d")
+            65, 82 -> OwmConditionMeta(502, "Rain", "heavy intensity rain", "10$d")
+            in 95..99 -> OwmConditionMeta(202, "Thunderstorm", "thunderstorm with coastal gust", "11$d")
+            else -> OwmConditionMeta(802, "Clouds", "scattered coastal clouds", "03$d")
+        }
+    }
 
     suspend fun fetchAirPollution(apiKey: String = ""): Result<OpenWeatherAirPollutionResponse> {
         val resolved = getResolvedApiKey(apiKey)

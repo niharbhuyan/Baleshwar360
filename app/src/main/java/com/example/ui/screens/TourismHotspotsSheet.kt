@@ -908,9 +908,9 @@ fun TourismHotspotsSheet(
                                             setPackage("com.google.android.apps.maps")
                                             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                                         }
-                                        try {
+                                        runCatching {
                                             context.startActivity(navIntent)
-                                        } catch (_: Exception) {
+                                        }.recoverCatching {
                                             val fallbackUri = Uri.parse("https://maps.google.com/?q=$lat,$lng")
                                             context.startActivity(Intent(Intent.ACTION_VIEW, fallbackUri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                                         }
@@ -1115,9 +1115,9 @@ fun TourismHotspotsSheet(
                                             setPackage("com.google.android.apps.maps")
                                             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                                         }
-                                        try {
+                                        runCatching {
                                             context.startActivity(navIntent)
-                                        } catch (_: Exception) {
+                                        }.recoverCatching {
                                             val fallbackUri = Uri.parse("https://maps.google.com/?q=${spot.latitude},${spot.longitude}")
                                             context.startActivity(Intent(Intent.ACTION_VIEW, fallbackUri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                                         }

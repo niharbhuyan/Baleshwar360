@@ -987,9 +987,9 @@ fun OsmCivicEyeOverlayComponent(
                             setPackage("com.google.android.apps.maps")
                             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                         }
-                        try {
+                        runCatching {
                             context.startActivity(mapIntent)
-                        } catch (_: Exception) {
+                        }.recoverCatching {
                             context.startActivity(
                                 Intent(Intent.ACTION_VIEW, Uri.parse("https://maps.google.com/?q=$lat,$lng"))
                                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)

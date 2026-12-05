@@ -1172,12 +1172,21 @@ fun BalasoreTourismInteractiveMapSheet(
                             )
                             Button(
                                 onClick = {
-                                    sheetContext.startActivity(
-                                        Intent(
-                                            Intent.ACTION_VIEW,
-                                            Uri.parse("geo:${activeWx.nearestShelterLat},${activeWx.nearestShelterLng}?q=${Uri.encode(activeWx.nearestShelterName)}")
+                                    runCatching {
+                                        sheetContext.startActivity(
+                                            Intent(
+                                                Intent.ACTION_VIEW,
+                                                Uri.parse("geo:${activeWx.nearestShelterLat},${activeWx.nearestShelterLng}?q=${Uri.encode(activeWx.nearestShelterName)}")
+                                            )
                                         )
-                                    )
+                                    }.recoverCatching {
+                                        sheetContext.startActivity(
+                                            Intent(
+                                                Intent.ACTION_VIEW,
+                                                Uri.parse("https://www.google.com/maps/dir/?api=1&destination=${activeWx.nearestShelterLat},${activeWx.nearestShelterLng}")
+                                            )
+                                        )
+                                    }
                                 },
                                 shape = RoundedCornerShape(10.dp),
                                 colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFDC2626)),

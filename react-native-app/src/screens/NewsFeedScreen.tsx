@@ -22,8 +22,9 @@ const NEWS_CATEGORIES: NewsCategory[] = [
   'All',
   'Local News',
   'Weather',
-  'Tourism',
   'Politics',
+  'Sports',
+  'Tourism',
   'Community Updates',
 ];
 

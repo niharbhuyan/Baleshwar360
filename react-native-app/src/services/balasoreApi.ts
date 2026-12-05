@@ -976,11 +976,17 @@ export async function fetchBalasoreNews(): Promise<{ articles: NewsArticle[]; is
   const rssPayload = await fetchJsonWithTimeout<{ articles?: Array<Record<string, unknown>> }>(
     `${API_BASE_URL}/api/rss/balasore?limit=20`
   );
-  const payload =
+  const newsPayload =
     rssPayload?.articles?.length
       ? rssPayload
       : await fetchJsonWithTimeout<{ articles?: Array<Record<string, unknown>> }>(
           `${API_BASE_URL}/api/news/balasore?limit=20`
+        );
+  const payload =
+    newsPayload?.articles?.length
+      ? newsPayload
+      : await fetchJsonWithTimeout<{ articles?: Array<Record<string, unknown>> }>(
+          `${API_BASE_URL}/api/news/daily-feed?limit=25`
         );
   if (!payload?.articles?.length) {
     return { articles: FALLBACK_NEWS, isLive: false };
@@ -990,7 +996,7 @@ export async function fetchBalasoreNews(): Promise<{ articles: NewsArticle[]; is
     title: String(item.title || 'Baleshwar 360 Update'),
     summary: String(item.summary || item.description || 'Latest verified district news from Baleshwar.'),
     source: String(item.source || 'Baleshwar 360 Desk'),
-    category: (['Local News', 'Weather', 'Politics', 'Tourism', 'Community Updates'].includes(
+    category: (['Local News', 'Weather', 'Politics', 'Sports', 'Tourism', 'Community Updates'].includes(
       String(item.category || '')
     )
       ? String(item.category)
@@ -1190,11 +1196,30 @@ const HOTSPOT_HISTORY_BY_ID: Record<string, { eraOrFounded: string; historicalDe
   },
 };
 
+const CATEGORY_DEFAULT_TAGS: Record<TouristHotspot['category'], string[]> = {
+  Beach: ['coastal', 'bay-of-bengal', 'sunrise'],
+  Temple: ['shrine', 'kalinga-art', 'pilgrimage'],
+  Picnic: ['family-spot', 'scenic', 'day-trip'],
+  Festival: ['odia-culture', 'mela', 'heritage'],
+  Wildlife: ['eco-tourism', 'forest', 'nature-trail'],
+  Heritage: ['historic', 'architecture', 'odisha'],
+};
+
 export function enrichHotspotWithHistory(spot: TouristHotspot): TouristHotspot {
   const history = HOTSPOT_HISTORY_BY_ID[spot.id];
-  if (spot.historicalDescription && spot.eraOrFounded) return spot;
+  const defaultTags = [
+    spot.category.toLowerCase(),
+    ...(CATEGORY_DEFAULT_TAGS[spot.category] || ['balasore']),
+    spot.entryFee.toLowerCase().includes('free') ? 'free-entry' : 'ticketed',
+  ];
+  const tags =
+    Array.isArray(spot.tags) && spot.tags.length > 0
+      ? spot.tags.slice(0, 6)
+      : defaultTags;
   return {
     ...spot,
+    tags,
+    reviewCount: typeof spot.reviewCount === 'number' ? spot.reviewCount : Math.round(spot.rating * 180),
     eraOrFounded: spot.eraOrFounded || history?.eraOrFounded || `Baleshwar ${spot.category} Heritage`,
     historicalDescription:
       spot.historicalDescription ||
@@ -1263,6 +1288,11 @@ export async function fetchBalasoreHotspots(
     const computedDistance = userCoord
       ? computeHaversineDistanceKm(userCoord.latitude, userCoord.longitude, latitude, longitude)
       : Number(loc.distanceKmFromBls ?? loc.distanceFromTownKm ?? 15);
+    const parsedTags = Array.isArray(loc.tags)
+      ? loc.tags.map((t: unknown) => String(t).trim()).filter(Boolean)
+      : typeof loc.tags === 'string'
+        ? loc.tags.split(',').map((t) => t.trim()).filter(Boolean)
+        : undefined;
     return enrichHotspotWithHistory({
       id: String(loc.id || `spot-${idx}`),
       name: String(loc.name || 'Baleshwar Landmark'),
@@ -1274,6 +1304,8 @@ export async function fetchBalasoreHotspots(
       eraOrFounded: loc.eraOrFounded ? String(loc.eraOrFounded) : undefined,
       distanceKm: computedDistance,
       rating: Number(loc.rating ?? 4.7),
+      reviewCount: typeof loc.reviewCount === 'number' ? loc.reviewCount : undefined,
+      tags: parsedTags,
       entryFee: String(loc.entryFee || 'Free'),
       timings: String(loc.timings || '6:00 AM – 6:00 PM'),
       latitude,
@@ -1306,14 +1338,61 @@ export async function fetchBalasoreHotspots(
   return { hotspots: merged, isLive: true };
 }
 
+export async function submitHotspotRating(params: {
+  hotspotId: string;
+  rating: number;
+  currentRating: number;
+  currentReviewCount: number;
+}): Promise<{ rating: number; reviewCount: number; syncedToServer: boolean }> {
+  const clamped = Math.max(1, Math.min(5, Math.round(params.rating)));
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 4500);
+  try {
+    const res = await fetch(
+      `${API_BASE_URL}/api/tourism/hotspots/${encodeURIComponent(params.hotspotId)}/rate`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        signal: controller.signal,
+        body: JSON.stringify({ rating: clamped }),
+      }
+    );
+    if (res.ok) {
+      const json = (await res.json()) as { hotspot?: { rating?: number; reviewCount?: number } };
+      if (json?.hotspot && typeof json.hotspot.rating === 'number') {
+        return {
+          rating: json.hotspot.rating,
+          reviewCount: Number(json.hotspot.reviewCount ?? params.currentReviewCount + 1),
+          syncedToServer: true,
+        };
+      }
+    }
+  } catch {
+    // Fall back to optimistic local calculation when backend is unreachable
+  } finally {
+    clearTimeout(timer);
+  }
+  const baseWeight = Math.max(1, params.currentReviewCount);
+  const nextCount = params.currentReviewCount + 1;
+  const nextRating = Number(
+    ((params.currentRating * baseWeight + clamped) / (baseWeight + 1)).toFixed(1)
+  );
+  return {
+    rating: Math.max(1, Math.min(5, nextRating)),
+    reviewCount: nextCount,
+    syncedToServer: false,
+  };
+}
+
 export async function fetchBalasoreDashboardBundle(
   userCoord?: GpsCoordinate | null
 ): Promise<BalasoreDashboardBundle> {
-  const [weatherRes, hotspotsRes, newsRes, fbStatus] = await Promise.all([
+  const [weatherRes, hotspotsRes, newsRes, fbStatus, dailyUpdate] = await Promise.all([
     fetchBalasoreWeatherSnapshot(),
     fetchBalasoreHotspots(userCoord),
     fetchBalasoreNews(),
     fetchJsonWithTimeout<Record<string, any>>(`${API_BASE_URL}/api/firebase/sync/status`),
+    fetchJsonWithTimeout<Record<string, any>>(`${API_BASE_URL}/api/daily-updates`),
   ]);
 
   const topHotspots = [...hotspotsRes.hotspots]
@@ -1327,6 +1406,17 @@ export async function fetchBalasoreDashboardBundle(
     isWeatherLive: weatherRes.isLive,
     isHotspotsLive: hotspotsRes.isLive,
     firebaseSyncActive: Boolean(fbStatus?.firebaseProjectId),
+    dailySync: dailyUpdate?.dateKey
+      ? {
+          dateKey: String(dailyUpdate.dateKey),
+          scheduleLabel: String(dailyUpdate.scheduler?.scheduleLabel || 'Daily 06:00 IST'),
+          isSynced: true,
+        }
+      : {
+          dateKey: new Date().toISOString().slice(0, 10),
+          scheduleLabel: 'Daily 06:00 IST',
+          isSynced: false,
+        },
     lastSyncedAt: new Date().toISOString(),
   };
 }

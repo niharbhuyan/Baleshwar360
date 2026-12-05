@@ -52,6 +52,7 @@ import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.GridView
 import com.example.ui.components.BalasoreQuickHubSheet
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -59,6 +60,7 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.NavigationBarItemDefaults
@@ -686,7 +688,7 @@ fun BalasoreApp(
                     title = {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             // Real Bundled Brand Emblem with Sea-Glass Ring
                             Surface(
@@ -694,7 +696,7 @@ fun BalasoreApp(
                                 color = MaterialTheme.colorScheme.surface,
                                 shadowElevation = 2.dp,
                                 border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.3f)),
-                                modifier = Modifier.size(38.dp)
+                                modifier = Modifier.size(34.dp)
                             ) {
                                 Image(
                                     painter = painterResource(id = R.drawable.ic_app_icon_circle),
@@ -706,20 +708,23 @@ fun BalasoreApp(
                                 )
                             }
 
-                            Column {
+                            Column(modifier = Modifier.weight(1f, fill = false)) {
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    horizontalArrangement = Arrangement.spacedBy(5.dp)
                                 ) {
                                     Text(
                                         text = AppStrings.appName(activeLang),
                                         style = MaterialTheme.typography.titleMedium.copy(
                                             fontWeight = FontWeight.Bold,
-                                            fontSize = 18.sp
+                                            fontSize = 16.5.sp
                                         ),
                                         color = MaterialTheme.colorScheme.onSurface,
                                         maxLines = 1,
-                                        modifier = Modifier.testTag("top_bar_app_title")
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier
+                                            .weight(1f, fill = false)
+                                            .testTag("top_bar_app_title")
                                     )
 
                                     // Refined Live Pulse Pill
@@ -733,34 +738,36 @@ fun BalasoreApp(
                                             .testTag("top_bar_live_pill")
                                     ) {
                                         Row(
-                                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
+                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
                                             verticalAlignment = Alignment.CenterVertically
                                         ) {
                                             Box(
                                                 modifier = Modifier
-                                                    .size(6.dp)
+                                                    .size(5.dp)
                                                     .clip(CircleShape)
                                                     .background(if (uiState.isHourlyAutoRefreshEnabled) EmeraldGreen else Color(0xFFEF4444))
                                             )
-                                            Spacer(modifier = Modifier.width(4.dp))
+                                            Spacer(modifier = Modifier.width(3.dp))
                                             Text(
                                                 text = if (languageProvider.isOdia) "ଲାଇଭ୍" else "LIVE",
                                                 style = MaterialTheme.typography.labelSmall.copy(
-                                                    fontSize = 9.5.sp,
+                                                    fontSize = 9.sp,
                                                     fontWeight = FontWeight.Bold,
-                                                    letterSpacing = 0.6.sp
+                                                    letterSpacing = 0.5.sp
                                                 ),
-                                                color = if (uiState.isHourlyAutoRefreshEnabled) EmeraldGreen else Color(0xFFEF4444)
+                                                color = if (uiState.isHourlyAutoRefreshEnabled) EmeraldGreen else Color(0xFFEF4444),
+                                                maxLines = 1
                                             )
                                         }
                                     }
                                 }
 
                                 Text(
-                                    text = if (activeLang == AppLanguage.ODIA) "ବାଲେଶ୍ୱର • ସ୍ମାର୍ଟ ଉପକୂଳ ସୂଚନା" else "Baleshwar, Odisha • ${activeLang.nativeLabel}",
+                                    text = if (activeLang == AppLanguage.ODIA) "ବାଲେଶ୍ୱର • ସ୍ମାର୍ଟ ଉପକୂଳ" else "Baleshwar, Odisha",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier.testTag("top_bar_app_subtitle")
                                 )
                             }
@@ -769,7 +776,7 @@ fun BalasoreApp(
                     actions = {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(3.dp),
                             modifier = Modifier.padding(end = 6.dp)
                         ) {
                             LanguageSwitcher(
@@ -783,6 +790,7 @@ fun BalasoreApp(
 
                             ThemeTogglePill(
                                 currentMode = uiState.themeMode,
+                                compactIconOnly = true,
                                 onCycleTheme = {
                                     BalasoreHapticHelper.vibrateToggle(context)
                                     viewModel.cycleThemeMode()
@@ -795,7 +803,7 @@ fun BalasoreApp(
                                     viewModel.openFeatureSheet(UniqueFeatureSheetType.PUSH_NOTIFICATION_CENTER)
                                 },
                                 modifier = Modifier
-                                    .size(40.dp)
+                                    .size(36.dp)
                                     .clip(CircleShape)
                                     .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f))
                                     .testTag("top_bar_push_center_btn")
@@ -804,7 +812,7 @@ fun BalasoreApp(
                                     imageVector = Icons.Default.Notifications,
                                     contentDescription = "Push Notification Alerts",
                                     tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(20.dp)
+                                    modifier = Modifier.size(18.dp)
                                 )
                             }
 
@@ -814,7 +822,7 @@ fun BalasoreApp(
                                     showQuickHubSheet = true
                                 },
                                 modifier = Modifier
-                                    .size(40.dp)
+                                    .size(36.dp)
                                     .clip(CircleShape)
                                     .background(MaterialTheme.colorScheme.surfaceContainerHigh)
                                     .testTag("top_bar_quick_hub_btn")
@@ -823,7 +831,7 @@ fun BalasoreApp(
                                     imageVector = Icons.Default.GridView,
                                     contentDescription = "Quick Hub Utilities",
                                     tint = MaterialTheme.colorScheme.onSurface,
-                                    modifier = Modifier.size(20.dp)
+                                    modifier = Modifier.size(18.dp)
                                 )
                             }
 
@@ -833,7 +841,7 @@ fun BalasoreApp(
                                     showSettingsSheet = true
                                 },
                                 modifier = Modifier
-                                    .size(40.dp)
+                                    .size(36.dp)
                                     .clip(CircleShape)
                                     .background(
                                         if (uiState.isBatterySavingModeEnabled) EmeraldGreen.copy(alpha = 0.16f)
@@ -845,7 +853,7 @@ fun BalasoreApp(
                                     imageVector = Icons.Default.Settings,
                                     contentDescription = "Application Settings & Battery-Saving Mode",
                                     tint = if (uiState.isBatterySavingModeEnabled) EmeraldGreen else MaterialTheme.colorScheme.onSurface,
-                                    modifier = Modifier.size(20.dp)
+                                    modifier = Modifier.size(18.dp)
                                 )
                             }
                         }
@@ -1004,20 +1012,54 @@ fun BalasoreApp(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             contextualSubMenus.forEach { (subTag, subLabel, subAction) ->
+                                val isActivePill = when (uiState.selectedTab) {
+                                    0 -> when (subTag) {
+                                        "submenu_tourism_all" -> uiState.selectedHotspotCategory.equals("All", ignoreCase = true) || uiState.selectedHotspotCategory.isBlank()
+                                        "submenu_tourism_beach" -> uiState.selectedHotspotCategory.contains("Beach", ignoreCase = true)
+                                        "submenu_tourism_temple" -> uiState.selectedHotspotCategory.contains("Temple", ignoreCase = true)
+                                        "submenu_tourism_wildlife" -> uiState.selectedHotspotCategory.contains("Wildlife", ignoreCase = true) || uiState.selectedHotspotCategory.equals("Eco-Tourism", ignoreCase = true)
+                                        "submenu_tourism_heritage" -> uiState.selectedHotspotCategory.contains("Heritage", ignoreCase = true)
+                                        else -> false
+                                    }
+                                    2 -> when (subTag) {
+                                        "submenu_news_all" -> uiState.selectedNewsCategory.equals("All", ignoreCase = true) || uiState.selectedNewsCategory.isBlank()
+                                        "submenu_news_gov_notices" -> uiState.selectedNewsCategory.equals("Government Notices", ignoreCase = true)
+                                        "submenu_news_local_events" -> uiState.selectedNewsCategory.equals("Local Events", ignoreCase = true)
+                                        "submenu_news_community_highlights" -> uiState.selectedNewsCategory.equals("Community Highlights", ignoreCase = true)
+                                        "submenu_news_local" -> uiState.selectedNewsCategory.equals("Local", ignoreCase = true)
+                                        "submenu_news_defense" -> uiState.selectedNewsCategory.equals("Defense", ignoreCase = true)
+                                        "submenu_news_tourism" -> uiState.selectedNewsCategory.equals("Tourism", ignoreCase = true)
+                                        "submenu_news_saved" -> uiState.selectedNewsCategory.equals("Saved Bookmarks", ignoreCase = true)
+                                        else -> false
+                                    }
+                                    else -> false
+                                }
+                                val pillBg by animateColorAsState(
+                                    targetValue = if (isActivePill) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerLow,
+                                    animationSpec = tween(180),
+                                    label = "submenu_pill_bg"
+                                )
+                                val pillBorder by animateColorAsState(
+                                    targetValue = if (isActivePill) MaterialTheme.colorScheme.primary.copy(alpha = 0.6f) else MaterialTheme.colorScheme.outlineVariant,
+                                    animationSpec = tween(180),
+                                    label = "submenu_pill_border"
+                                )
                                 Surface(
                                     onClick = {
                                         BalasoreHapticHelper.vibrateButtonClick(context)
                                         subAction()
                                     },
                                     shape = RoundedCornerShape(999.dp),
-                                    color = MaterialTheme.colorScheme.surfaceContainerLow,
-                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                                    color = pillBg,
+                                    border = BorderStroke(1.dp, pillBorder),
                                     modifier = Modifier.testTag(subTag)
                                 ) {
                                     Text(
                                         text = subLabel,
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = MaterialTheme.colorScheme.onSurface,
+                                        style = MaterialTheme.typography.labelMedium.copy(
+                                            fontWeight = if (isActivePill) FontWeight.Bold else FontWeight.Medium
+                                        ),
+                                        color = if (isActivePill) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
                                         maxLines = 1,
                                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
                                     )
@@ -1326,7 +1368,7 @@ fun BalasoreApp(
                             onRemoveSavedBookmark = { viewModel.removeSavedBookmark(it) },
                             onCallEmergency = { number ->
                                 val dialIntent = Intent(Intent.ACTION_DIAL, Uri.parse("tel:$number"))
-                                context.startActivity(dialIntent)
+                                runCatching { context.startActivity(dialIntent) }
                             },
                             recentSearchQueries = uiState.recentNewsSearchQueries,
                             onSaveSearchQuery = { viewModel.saveNewsSearchQuery(it) },
@@ -1398,6 +1440,7 @@ fun BalasoreApp(
                             openWeatherSevenDayForecast = uiState.openWeatherSevenDayForecast,
                             openWeatherCurrent = uiState.openWeatherCurrent,
                             isOpenWeatherLoading = uiState.isOpenWeatherLoading,
+                            weatherAlerts = uiState.weatherAlerts,
                             onRefreshOpenWeather = { viewModel.fetchOpenWeatherData(true) },
                             onOpenFeatureSheet = { viewModel.openFeatureSheet(it) }
                         )
@@ -3469,7 +3512,8 @@ fun LanguagePill(
 fun ThemeTogglePill(
     currentMode: ThemeMode,
     onCycleTheme: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    compactIconOnly: Boolean = false
 ) {
     val isDarkActive = com.example.ui.theme.LocalAppTheme.current.isDark
     val (icon, tint, label) = when (currentMode) {
@@ -3497,36 +3541,38 @@ fun ThemeTogglePill(
 
     Surface(
         onClick = onCycleTheme,
-        shape = RoundedCornerShape(20.dp),
-        color = if (isDarkActive) Color(0xFF0F172A) else MaterialTheme.colorScheme.surfaceVariant,
+        shape = if (compactIconOnly) CircleShape else RoundedCornerShape(20.dp),
+        color = if (isDarkActive) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surfaceVariant,
         border = BorderStroke(
             1.dp,
-            if (isDarkActive) Color(0xFF38BDF8).copy(alpha = 0.65f) else MaterialTheme.colorScheme.outlineVariant
+            if (isDarkActive) Color(0xFF38BDF8).copy(alpha = 0.55f) else MaterialTheme.colorScheme.outlineVariant
         ),
         tonalElevation = 1.dp,
         modifier = modifier
             .testTag("theme_toggle_button")
-            .height(28.dp)
+            .then(if (compactIconOnly) Modifier.size(36.dp) else Modifier.height(28.dp))
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+            modifier = if (compactIconOnly) Modifier.fillMaxSize() else Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp)
+            horizontalArrangement = if (compactIconOnly) Arrangement.Center else Arrangement.spacedBy(4.dp)
         ) {
             Icon(
                 imageVector = icon,
                 contentDescription = "Theme mode: $label (Tap to switch)",
                 tint = tint,
-                modifier = Modifier.size(14.dp)
+                modifier = Modifier.size(if (compactIconOnly) 18.dp else 14.dp)
             )
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelSmall.copy(
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = if (isDarkActive) Color(0xFFE0F2FE) else MaterialTheme.colorScheme.onSurfaceVariant
+            if (!compactIconOnly) {
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = if (isDarkActive) Color(0xFFE0F2FE) else MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 )
-            )
+            }
         }
     }
 }

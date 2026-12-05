@@ -97,6 +97,10 @@ class BalasorePublicNewsWeatherService(
         const val BALASORE_LON = 86.9335
         private const val GOOGLE_NEWS_BALASORE_RSS =
             "https://news.google.com/rss/search?q=Balasore+OR+Chandipur+OR+Baleshwar+Odisha&hl=en-IN&gl=IN&ceid=IN:en"
+        private const val SAMBAD_BALASORE_RSS =
+            "https://sambadenglish.com/tag/balasore/feed/"
+        private const val ODISHA_BYTES_BALASORE_RSS =
+            "https://odishabytes.com/tag/balasore/feed/"
         const val HOURLY_REFRESH_INTERVAL_MS = 1 * 60 * 60 * 1000L // Refresh live news & weather every 1 hour
         private const val STALE_THRESHOLD_MS = HOURLY_REFRESH_INTERVAL_MS
         private const val MAX_STORED_HEADLINES = 8
@@ -334,8 +338,23 @@ class BalasorePublicNewsWeatherService(
         } else {
             emptyList()
         }
-        val rssItems = runCatching { fetchPublicBalasoreNewsRss() }.getOrDefault(emptyList())
+        val googleRssItems = runCatching {
+            fetchRssFromUrl(GOOGLE_NEWS_BALASORE_RSS, "Balasore Regional Desk")
+        }.getOrDefault(emptyList())
 
+        val regionalRssItems = if (googleRssItems.size < 5) {
+            val sambad = runCatching {
+                fetchRssFromUrl(SAMBAD_BALASORE_RSS, "Sambad English")
+            }.getOrDefault(emptyList())
+            val odishaBytes = runCatching {
+                fetchRssFromUrl(ODISHA_BYTES_BALASORE_RSS, "Odisha Bytes")
+            }.getOrDefault(emptyList())
+            sambad + odishaBytes
+        } else {
+            emptyList()
+        }
+
+        val rssItems = googleRssItems + regionalRssItems
         val seenTitles = mutableSetOf<String>()
         val merged = (apiItems + rssItems).filter { item ->
             val key = item.title.lowercase(Locale.US).replace(Regex("[^a-z0-9]"), "")
@@ -343,17 +362,18 @@ class BalasorePublicNewsWeatherService(
         }.take(MAX_STORED_HEADLINES)
 
         val sourceLabel = when {
-            apiItems.isNotEmpty() && rssItems.isNotEmpty() -> "NewsAPI + Google News RSS"
+            apiItems.isNotEmpty() && rssItems.isNotEmpty() -> "NewsAPI + Odisha Regional RSS"
             apiItems.isNotEmpty() -> "NewsAPI (Auto-Configured)"
-            rssItems.isNotEmpty() -> "Google News Public RSS"
+            regionalRssItems.isNotEmpty() -> "Google News + Odisha Regional RSS"
+            googleRssItems.isNotEmpty() -> "Google News Public RSS"
             else -> "Local Room News Cache"
         }
         return merged to sourceLabel
     }
 
-    private fun fetchPublicBalasoreNewsRss(): List<DailyPublicNewsItem> {
+    private fun fetchRssFromUrl(rssUrl: String, defaultSourceName: String): List<DailyPublicNewsItem> {
         val request = Request.Builder()
-            .url(GOOGLE_NEWS_BALASORE_RSS)
+            .url(rssUrl)
             .header("User-Agent", "Baleshwar360-Android/1.0")
             .header("Accept", "application/rss+xml, application/xml, text/xml")
             .get()
@@ -361,15 +381,15 @@ class BalasorePublicNewsWeatherService(
 
         httpClient.newCall(request).execute().use { response ->
             if (!response.isSuccessful) {
-                throw IllegalStateException("News RSS returned HTTP ${response.code}")
+                throw IllegalStateException("News RSS ($defaultSourceName) returned HTTP ${response.code}")
             }
             val xml = response.body?.string().orEmpty()
             if (xml.isBlank()) return emptyList()
-            return parseRssItemsSafely(xml)
+            return parseRssItemsSafely(xml, defaultSourceName)
         }
     }
 
-    private fun parseRssItemsSafely(xml: String): List<DailyPublicNewsItem> {
+    private fun parseRssItemsSafely(xml: String, defaultSourceName: String = "Balasore Regional Desk"): List<DailyPublicNewsItem> {
         val items = mutableListOf<DailyPublicNewsItem>()
         val factory = XmlPullParserFactory.newInstance().apply {
             isNamespaceAware = false
@@ -411,7 +431,7 @@ class BalasorePublicNewsWeatherService(
                             it.startsWith("https://", ignoreCase = true) || it.startsWith("http://", ignoreCase = true)
                         }
                         if (sanitizedTitle.isNotBlank() && safeUrl != null) {
-                            val resolvedSource = sanitizePlainText(currentSource).ifBlank { "Balasore Regional Desk" }
+                            val resolvedSource = sanitizePlainText(currentSource).ifBlank { defaultSourceName }
                             items.add(
                                 DailyPublicNewsItem(
                                     id = "pub_${abs(sanitizedTitle.hashCode())}",
@@ -463,8 +483,10 @@ class BalasorePublicNewsWeatherService(
         return when {
             listOf("cyclone", "rain", "imd", "flood", "weather", "tide", "subarnarekha", "heat").any { lower.contains(it) } -> "Weather"
             listOf("drdo", "missile", "itr", "defense", "defence").any { lower.contains(it) } -> "Defense"
-            listOf("beach", "chandipur", "talasari", "kuldiha", "tourism", "temple", "remuna").any { lower.contains(it) } -> "Tourism"
-            listOf("train", "railway", "bus", "nh-16", "hospital", "school", "police", "civic").any { lower.contains(it) } -> "Civic"
+            listOf("beach", "chandipur", "talasari", "kuldiha", "tourism", "temple", "remuna", "panchalingeswar").any { lower.contains(it) } -> "Tourism"
+            listOf("mla", "mp", "election", "assembly", "minister", "parliament", "collector", "panchayat").any { lower.contains(it) } -> "Politics"
+            listOf("cricket", "football", "hockey", "tournament", "stadium", "barabati", "match", "athletic").any { lower.contains(it) } -> "Sports"
+            listOf("train", "railway", "bus", "nh-16", "hospital", "school", "police", "civic", "municipality", "drain").any { lower.contains(it) } -> "Civic"
             else -> "Local"
         }
     }

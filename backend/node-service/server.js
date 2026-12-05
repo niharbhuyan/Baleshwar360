@@ -1080,6 +1080,28 @@ function createServer({
         }
       }
 
+      const locationRateMatch = reqUrl.pathname.match(/^\/api\/tourism\/locations\/([^/]+)\/rate$/);
+      if (locationRateMatch && req.method === 'POST') {
+        let rateId = '';
+        try {
+          rateId = decodeURIComponent(locationRateMatch[1]);
+        } catch (_) {
+          return sendJson(res, 400, { error: 'Invalid location id' });
+        }
+        const body = await readJsonBody(req);
+        const updated = store.rateLocation(rateId, body.rating);
+        if (!updated) {
+          return sendJson(res, 404, { error: 'Tourist location not found', id: rateId });
+        }
+        const hotspot = formatAsTourismHotspotDocument(updated);
+        return sendJson(res, 200, {
+          rated: true,
+          submittedRating: Number(body.rating),
+          location: updated,
+          hotspot,
+        });
+      }
+
       // MongoDB Architecture, Hourly Data Pipeline & Cron Job Specification Endpoint
       if (req.method === 'GET' && reqUrl.pathname === '/api/architecture/mongodb') {
         return sendJson(res, 200, {
@@ -1239,6 +1261,28 @@ function createServer({
           }
           return sendJson(res, 200, { deleted: true, id: hotspotId, collection: 'TourismHotspots' });
         }
+      }
+
+      const hotspotRateMatch = reqUrl.pathname.match(/^\/api\/tourism\/hotspots\/([^/]+)\/rate$/);
+      if (hotspotRateMatch && req.method === 'POST') {
+        let rateId = '';
+        try {
+          rateId = decodeURIComponent(hotspotRateMatch[1]);
+        } catch (_) {
+          return sendJson(res, 400, { error: 'Invalid hotspot id' });
+        }
+        const body = await readJsonBody(req);
+        const updated = store.rateLocation(rateId, body.rating);
+        if (!updated) {
+          return sendJson(res, 404, { error: 'Tourism hotspot not found', id: rateId });
+        }
+        const hotspot = formatAsTourismHotspotDocument(updated);
+        return sendJson(res, 200, {
+          rated: true,
+          submittedRating: Number(body.rating),
+          hotspot,
+          location: updated,
+        });
       }
 
       // Civic Eye Community Photo Reports & Resolution Tracker
@@ -1617,6 +1661,74 @@ function createServer({
           collection: 'NewsArticles',
           totalStored: storedResult.totalStored,
           databaseEngine: mongo.getEngineInfo().databaseEngine,
+        });
+      }
+
+      // Unified Categorized Daily News Feed Endpoint (Regional Sources -> Categorized -> Stored in DB -> App Feed)
+      if (req.method === 'GET' && reqUrl.pathname === '/api/news/daily-feed') {
+        const categoryParam = reqUrl.searchParams.get('category') ?? reqUrl.searchParams.get('section') ?? 'ALL';
+        const qParam = reqUrl.searchParams.get('q') ?? '';
+        const rawLimit = reqUrl.searchParams.get('limit');
+        const limit = rawLimit !== null ? Number(rawLimit) : 30;
+        if (!Number.isFinite(limit) || limit < 1 || limit > 100) {
+          return sendJson(res, 400, { error: 'limit must be a number between 1 and 100' });
+        }
+        const forceRefresh = reqUrl.searchParams.get('refresh') === 'true';
+        const requestedDate = (reqUrl.searchParams.get('date') || '').trim();
+        const existingCheck = mongo.queryStoredNews({ category: 'ALL', limit: 1 });
+        let sourcesUsed = BALASORE_NEWS_SOURCES.map((s) => s.name);
+        let fetchedAt = new Date().toISOString();
+
+        if (forceRefresh || existingCheck.totalCount === 0) {
+          const liveNews = await newsFetcher(fetch, { bypassCache: forceRefresh });
+          const rawArticles = Array.isArray(liveNews?.articles) ? liveNews.articles : [];
+          const categorized = rawArticles.map((art) => ({
+            ...art,
+            category: art.category && NEWS_SECTIONS.includes(art.category)
+              ? art.category
+              : classifyBalasoreNewsSection(art.title || '', art.summary || ''),
+          }));
+          await mongo.upsertNewsArticles(categorized, {
+            fetchedAt: liveNews?.fetchedAt || fetchedAt,
+          });
+          if (Array.isArray(liveNews?.sourcesUsed) && liveNews.sourcesUsed.length > 0) {
+            sourcesUsed = liveNews.sourcesUsed;
+          }
+          if (liveNews?.fetchedAt) {
+            fetchedAt = liveNews.fetchedAt;
+          }
+        }
+
+        const storedFiltered = mongo.queryStoredNews({ category: categoryParam, q: qParam, limit });
+        const storedAll = mongo.queryStoredNews({ category: 'ALL', limit: 100 });
+        const categorizedFeed = {};
+        for (const section of NEWS_SECTIONS) {
+          categorizedFeed[section] = [];
+        }
+        for (const art of storedFiltered.articles) {
+          const sec = Object.prototype.hasOwnProperty.call(categorizedFeed, art.category)
+            ? art.category
+            : classifyBalasoreNewsSection(art.title || '', art.summary || '');
+          categorizedFeed[sec].push(art);
+        }
+
+        return sendJson(res, 200, {
+          schemaVersion: '1.0.0',
+          dateKey: requestedDate || getIstDateKey(),
+          region: 'Balasore, Odisha',
+          collection: 'NewsArticles',
+          databaseEngine: storedFiltered.databaseEngine,
+          refreshed: forceRefresh || existingCheck.totalCount === 0,
+          category: normalizeNewsSectionKey(categoryParam),
+          query: qParam.trim(),
+          categories: NEWS_SECTIONS,
+          categoryCounts: storedAll.sectionCounts,
+          categorizedFeed,
+          totalCount: storedAll.totalCount,
+          count: storedFiltered.count,
+          articles: storedFiltered.articles,
+          sourcesUsed,
+          fetchedAt,
         });
       }
 

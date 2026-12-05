@@ -1822,6 +1822,132 @@ test('Cheerio news scraper parses local Balasore portal HTML into normalized {ti
   }
 });
 
+test('GET /api/news/daily-feed fetches Balasore regional articles, categorizes, stores in DB, and filters cleanly', async () => {
+  const sampleFeedItems = [
+    {
+      id: 'df_wx_1',
+      title: 'IMD Issues Heavy Rainfall Warning for Balasore and Chandipur Coast',
+      summary: 'Strong coastal gusts and monsoon rain forecast across Remuna and Bhograi.',
+      source: 'OdishaTV Balasore',
+      url: 'https://odishatv.in/news/balasore-rain',
+      publishedAt: '2026-12-03T06:00:00.000Z',
+    },
+    {
+      id: 'df_tour_2',
+      title: 'Chandipur Beach & Panchalingeswar Heritage Temple Draw Record Visitors',
+      summary: 'Weekend tourists and pilgrims flocked to Chandipur Beach, Kuldiha sanctuary, and Panchalingeswar.',
+      source: 'Sambad English',
+      url: 'https://sambadenglish.com/news/chandipur-tourism',
+      publishedAt: '2026-12-03T05:30:00.000Z',
+    },
+    {
+      id: 'df_civic_3',
+      title: 'Balasore Municipality Expands Drainage & Streetlight Drive in Town Wards',
+      summary: 'Civic teams inspected Barabati and Station Square drainage lines.',
+      source: 'Pragativadi',
+      url: 'https://pragativadi.com/news/balasore-civic',
+      publishedAt: '2026-12-03T05:00:00.000Z',
+    },
+  ];
+
+  let fetchCalls = 0;
+  const server = createServer({
+    newsFetcher: async () => {
+      fetchCalls += 1;
+      return {
+        provider: 'Test Regional Aggregator',
+        sourcesUsed: ['OdishaTV Balasore', 'Sambad English', 'Pragativadi'],
+        fetchedAt: '2026-12-03T06:30:00.000Z',
+        articles: sampleFeedItems,
+      };
+    },
+  });
+
+  await new Promise((resolve) => server.listen(0, resolve));
+  const { port } = server.address();
+  const baseUrl = `http://127.0.0.1:${port}`;
+
+  try {
+    // 1. Initial call fetches, categorizes, stores in DB, and returns grouped daily feed
+    const res1 = await fetch(`${baseUrl}/api/news/daily-feed`);
+    assert.equal(res1.status, 200);
+    const body1 = await res1.json();
+    assert.equal(body1.collection, 'NewsArticles');
+    assert.equal(body1.refreshed, true);
+    assert.equal(body1.totalCount, 3);
+    assert.equal(body1.count, 3);
+    assert.equal(fetchCalls, 1);
+    assert.ok(Array.isArray(body1.categorizedFeed.Weather) && body1.categorizedFeed.Weather.length === 1);
+    assert.ok(Array.isArray(body1.categorizedFeed.Tourism) && body1.categorizedFeed.Tourism.length === 1);
+
+    // 2. Subsequent filtered call reads from DB without re-fetching upstream
+    const res2 = await fetch(`${baseUrl}/api/news/daily-feed?category=Tourism&q=Chandipur`);
+    assert.equal(res2.status, 200);
+    const body2 = await res2.json();
+    assert.equal(body2.refreshed, false);
+    assert.equal(fetchCalls, 1);
+    assert.equal(body2.count, 1);
+    assert.equal(body2.articles[0].category, 'Tourism');
+
+    // 3. Explicit refresh=true triggers upstream fetch again
+    const res3 = await fetch(`${baseUrl}/api/news/daily-feed?refresh=true`);
+    assert.equal(res3.status, 200);
+    const body3 = await res3.json();
+    assert.equal(body3.refreshed, true);
+    assert.equal(fetchCalls, 2);
+
+    // 4. Invalid limit returns 400
+    const badRes = await fetch(`${baseUrl}/api/news/daily-feed?limit=999`);
+    assert.equal(badRes.status, 400);
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+  }
+});
+
+test('POST /api/tourism/hotspots/:id/rate persists star rating and increments reviewCount', async () => {
+  const server = createServer();
+  await new Promise((resolve) => server.listen(0, resolve));
+  const { port } = server.address();
+  const baseUrl = `http://127.0.0.1:${port}`;
+
+  try {
+    const beforeRes = await fetch(`${baseUrl}/api/tourism/hotspots/chandipur_beach`);
+    assert.equal(beforeRes.status, 200);
+    const beforeJson = await beforeRes.json();
+    const initialCount = Number(beforeJson.hotspot.reviewCount || 0);
+
+    const rateRes = await fetch(`${baseUrl}/api/tourism/hotspots/chandipur_beach/rate`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ rating: 5 }),
+    });
+    assert.equal(rateRes.status, 200);
+    const rateJson = await rateRes.json();
+    assert.equal(rateJson.rated, true);
+    assert.equal(rateJson.submittedRating, 5);
+    assert.equal(rateJson.hotspot.reviewCount, initialCount + 1);
+    assert.ok(rateJson.hotspot.rating >= 1 && rateJson.hotspot.rating <= 5);
+
+    const badRatingRes = await fetch(`${baseUrl}/api/tourism/locations/chandipur_beach/rate`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ rating: 8 }),
+    });
+    assert.equal(badRatingRes.status, 400);
+
+    const missingRes = await fetch(`${baseUrl}/api/tourism/hotspots/nonexistent_spot/rate`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ rating: 4 }),
+    });
+    assert.equal(missingRes.status, 404);
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+  }
+});
+
+
+
 
 
 

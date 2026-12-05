@@ -10,7 +10,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import MapView, { Marker, PROVIDER_GOOGLE } from 'react-native-maps';
 import { openGoogleMapsDirections } from '../components/BalasoreTourismHotspotsMapList';
-import { enrichHotspotWithHistory } from '../services/balasoreApi';
+import { enrichHotspotWithHistory, submitHotspotRating } from '../services/balasoreApi';
 import {
   computeHaversineDistanceKm,
   requestAndGetCurrentGpsLocation,
@@ -32,6 +32,34 @@ export function HotspotDetailScreen({ route }: HotspotDetailScreenProps) {
   const [userCoord, setUserCoord] = useState<GpsCoordinate | null>(
     route.params.userCoordinate ?? null
   );
+  const [liveRating, setLiveRating] = useState<number>(hotspot.rating);
+  const [liveReviewCount, setLiveReviewCount] = useState<number>(hotspot.reviewCount ?? 120);
+  const [selectedUserStars, setSelectedUserStars] = useState<number>(0);
+  const [ratingStatus, setRatingStatus] = useState<string>('');
+  const [submittingRating, setSubmittingRating] = useState<boolean>(false);
+
+  const handleSubmitRating = async (stars: number) => {
+    if (submittingRating) return;
+    setSelectedUserStars(stars);
+    setSubmittingRating(true);
+    try {
+      const res = await submitHotspotRating({
+        hotspotId: hotspot.id,
+        rating: stars,
+        currentRating: liveRating,
+        currentReviewCount: liveReviewCount,
+      });
+      setLiveRating(res.rating);
+      setLiveReviewCount(res.reviewCount);
+      setRatingStatus(
+        res.syncedToServer
+          ? `Rated ${stars}/5 • Saved (${res.reviewCount} reviews)`
+          : `Rated ${stars}/5 • Recorded locally`
+      );
+    } finally {
+      setSubmittingRating(false);
+    }
+  };
 
   useEffect(() => {
     if (userCoord) return;
@@ -85,10 +113,20 @@ export function HotspotDetailScreen({ route }: HotspotDetailScreenProps) {
           </View>
           <View style={styles.infoTile}>
             <Ionicons name="star" size={16} color={CoastalColors.amber} />
-            <Text style={styles.infoLabel}>Rating</Text>
-            <Text style={styles.infoValue}>{hotspot.rating.toFixed(1)} / 5</Text>
+            <Text style={styles.infoLabel}>Rating ({liveReviewCount})</Text>
+            <Text style={styles.infoValue}>{liveRating.toFixed(1)} / 5</Text>
           </View>
         </View>
+
+        {Boolean(hotspot.tags && hotspot.tags.length > 0) && (
+          <View style={styles.tagsWrap}>
+            {(hotspot.tags || []).map((tag) => (
+              <View key={tag} style={styles.tagPill}>
+                <Text style={styles.tagPillText}>#{tag}</Text>
+              </View>
+            ))}
+          </View>
+        )}
 
         <View style={styles.timingBanner}>
           <Ionicons name="time-outline" size={18} color={CoastalColors.primaryDeep} />
@@ -109,6 +147,36 @@ export function HotspotDetailScreen({ route }: HotspotDetailScreenProps) {
             <Text style={styles.historyText}>{hotspot.historicalDescription}</Text>
           </View>
         )}
+
+        <View style={styles.rateCard}>
+          <View style={styles.rateHeaderRow}>
+            <Text style={styles.rateTitle}>Rate this Balasore Spot</Text>
+            <Text style={styles.rateMeta}>{liveRating.toFixed(1)} ★ avg</Text>
+          </View>
+          <View style={styles.starsRow}>
+            {[1, 2, 3, 4, 5].map((star) => {
+              const filled = star <= selectedUserStars;
+              return (
+                <Pressable
+                  key={star}
+                  onPress={() => handleSubmitRating(star)}
+                  disabled={submittingRating}
+                  style={styles.starBtn}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Rate ${star} out of 5 stars`}
+                  testID={`rate_star_${star}`}
+                >
+                  <Ionicons
+                    name={filled ? 'star' : 'star-outline'}
+                    size={26}
+                    color={filled ? CoastalColors.amber : CoastalColors.textMuted}
+                  />
+                </Pressable>
+              );
+            })}
+          </View>
+          {Boolean(ratingStatus) && <Text style={styles.rateStatusText}>{ratingStatus}</Text>}
+        </View>
 
         <View style={styles.miniMapWrap}>
           <MapView
@@ -310,6 +378,63 @@ const styles = StyleSheet.create({
     fontSize: 13.5,
     lineHeight: 20,
     color: CoastalColors.textSecondary,
+  },
+  tagsWrap: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+  },
+  tagPill: {
+    backgroundColor: CoastalColors.surfaceSubtle,
+    borderWidth: 1,
+    borderColor: CoastalColors.border,
+    borderRadius: Radii.pill,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+  },
+  tagPillText: {
+    fontSize: 11.5,
+    fontWeight: '600',
+    color: CoastalColors.textSecondary,
+  },
+  rateCard: {
+    backgroundColor: CoastalColors.surfaceSubtle,
+    borderRadius: Radii.md,
+    borderWidth: 1,
+    borderColor: CoastalColors.border,
+    padding: Spacing.md,
+    gap: 8,
+  },
+  rateHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  rateTitle: {
+    fontSize: 13.5,
+    fontWeight: '800',
+    color: CoastalColors.textPrimary,
+  },
+  rateMeta: {
+    fontSize: 12.5,
+    fontWeight: '700',
+    color: CoastalColors.amber,
+  },
+  starsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  starBtn: {
+    minWidth: 42,
+    minHeight: 42,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  rateStatusText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: CoastalColors.emerald,
   },
   navBtn: {
     marginTop: Spacing.xs,

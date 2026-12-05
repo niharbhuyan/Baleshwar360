@@ -713,6 +713,32 @@ function createTourismStore({ dbPath = ':memory:', schemaPath = SCHEMA_FILE_PATH
     return Number(info.changes || 0) > 0;
   }
 
+  function rateLocation(id, ratingValue) {
+    const cleanId = String(id || '').trim().toLowerCase();
+    if (!cleanId) return null;
+    const numericRating = Number(ratingValue);
+    if (!Number.isFinite(numericRating) || numericRating < 1 || numericRating > 5) {
+      const err = new Error('rating must be a number between 1 and 5');
+      err.statusCode = 400;
+      throw err;
+    }
+    const existingRow = getByIdStmt.get(cleanId);
+    if (!existingRow) return null;
+
+    const currentCount = Math.max(0, Number(existingRow.review_count || 0));
+    const currentRating = Number(existingRow.rating || 4.5);
+    const effectiveWeight = currentCount > 0 ? currentCount : 1;
+    const nextCount = currentCount + 1;
+    const weightedAvg = (currentRating * effectiveWeight + numericRating) / (effectiveWeight + 1);
+    const clampedAvg = Math.max(1.0, Math.min(5.0, Number(weightedAvg.toFixed(1))));
+
+    db.prepare(
+      'UPDATE balasore_tourist_locations SET rating = ?, review_count = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?'
+    ).run(clampedAvg, nextCount, existingRow.id);
+
+    return getLocationById(existingRow.id);
+  }
+
   function close() {
     db.close();
   }
@@ -722,6 +748,7 @@ function createTourismStore({ dbPath = ':memory:', schemaPath = SCHEMA_FILE_PATH
     getLocationById,
     createLocation,
     updateLocation,
+    rateLocation,
     deleteLocation,
     getCategoryCounts,
     close,

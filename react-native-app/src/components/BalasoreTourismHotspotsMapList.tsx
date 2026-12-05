@@ -185,6 +185,7 @@ export function BalasoreTourismHotspotsMapList({
           spot.odiaName.toLowerCase().includes(q) ||
           spot.shortDescription.toLowerCase().includes(q) ||
           (spot.historicalDescription || '').toLowerCase().includes(q) ||
+          (spot.tags || []).some((t) => t.toLowerCase().includes(q)) ||
           spot.category.toLowerCase().includes(q);
         return catMatch && queryMatch;
       })
@@ -593,6 +594,16 @@ export function BalasoreTourismHotspotsMapList({
           <Text style={styles.cardDesc} numberOfLines={2}>
             {item.historicalDescription || item.shortDescription}
           </Text>
+
+          {Boolean(item.tags && item.tags.length > 0) && (
+            <View style={styles.tagRow}>
+              {(item.tags || []).slice(0, 3).map((tag) => (
+                <View key={tag} style={styles.tagChip}>
+                  <Text style={styles.tagChipText}>#{tag}</Text>
+                </View>
+              ))}
+            </View>
+          )}
 
           <View style={styles.cardActionsRow}>
             {displayMode !== 'list' && (
@@ -1021,6 +1032,25 @@ const styles = StyleSheet.create({
     fontSize: 12.5,
     lineHeight: 18,
     color: CoastalColors.textSecondary,
+  },
+  tagRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+    marginTop: 2,
+  },
+  tagChip: {
+    backgroundColor: CoastalColors.surfaceSubtle,
+    borderWidth: 1,
+    borderColor: CoastalColors.border,
+    borderRadius: Radii.pill,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+  },
+  tagChipText: {
+    fontSize: 10.5,
+    fontWeight: '600',
+    color: CoastalColors.textMuted,
   },
   cardActionsRow: {
     flexDirection: 'row',

@@ -515,7 +515,8 @@ fun TourismEditorialHeroCard(
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     modifier = Modifier
-                        .width(68.dp)
+                        .width(70.dp)
+                        .minimumInteractiveComponentSize()
                         .clip(RoundedCornerShape(16.dp))
                         .clickable { action.onClick() }
                         .padding(vertical = 4.dp)
@@ -523,9 +524,9 @@ fun TourismEditorialHeroCard(
                 ) {
                     Surface(
                         shape = RoundedCornerShape(18.dp),
-                        color = action.tint.copy(alpha = 0.12f),
-                        border = BorderStroke(1.dp, action.tint.copy(alpha = 0.22f)),
-                        modifier = Modifier.size(50.dp)
+                        color = action.tint.copy(alpha = 0.14f),
+                        border = BorderStroke(1.dp, action.tint.copy(alpha = 0.28f)),
+                        modifier = Modifier.size(48.dp)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
@@ -546,6 +547,241 @@ fun TourismEditorialHeroCard(
                         textAlign = TextAlign.Center
                     )
                 }
+            }
+        }
+    }
+}
+
+enum class TourismSectionMode(
+    val labelEn: String,
+    val labelOd: String
+) {
+    DISCOVER("Discover", "ଆବିଷ୍କାର"),
+    LIVE_PULSE("Live Weather & Tide", "ପାଣିପାଗ ଓ ଜୁଆର"),
+    TRANSIT_MAP("Transit & Map", "ଯାତାୟାତ ଓ ମ୍ୟାପ୍"),
+    COMMUNITY("Community & AI", "ଗୋଷ୍ଠୀ ଓ AI")
+}
+
+/**
+ * Segmented Pill Bar allowing instant switching between core Tourism Discovery
+ * and deeper District Pulse, Transit/Itinerary, and Community sections without endless scrolling.
+ */
+@Composable
+fun TourismSectionSwitcher(
+    selectedMode: TourismSectionMode,
+    isOdia: Boolean,
+    onSelectMode: (TourismSectionMode) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        shape = RoundedCornerShape(18.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)),
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp)
+            .testTag("tourism_section_switcher")
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+                .padding(5.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            TourismSectionMode.entries.forEach { mode ->
+                val active = mode == selectedMode
+                Surface(
+                    onClick = { onSelectMode(mode) },
+                    shape = RoundedCornerShape(14.dp),
+                    color = if (active) MaterialTheme.colorScheme.primary else Color.Transparent,
+                    tonalElevation = if (active) 2.dp else 0.dp,
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .testTag("tourism_mode_tab_${mode.name.lowercase()}")
+                ) {
+                    Text(
+                        text = if (isOdia) mode.labelOd else mode.labelEn,
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            fontWeight = if (active) FontWeight.Bold else FontWeight.SemiBold
+                        ),
+                        color = if (active) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp)
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Glanceable one-line Coastal Pulse Bar summarizing Weather, Tide Safe-Walk, and Live Bus ETA
+ * so users immediately see real-time context without cluttering the Discovery feed.
+ */
+@Composable
+fun LiveCoastalPulseStrip(
+    isOdia: Boolean,
+    weather: WeatherInfo,
+    onOpenWeather: () -> Unit,
+    onOpenBusTracker: () -> Unit,
+    onOpenSos: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp)
+            .horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Surface(
+            onClick = onOpenWeather,
+            shape = RoundedCornerShape(14.dp),
+            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)),
+            modifier = Modifier.minimumInteractiveComponentSize()
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Default.WbSunny,
+                    contentDescription = "Live Temperature",
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(16.dp)
+                )
+                Text(
+                    text = "${weather.tempCelsius}°C • ${weather.condition}",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                    maxLines = 1
+                )
+            }
+        }
+
+        Surface(
+            onClick = onOpenWeather,
+            shape = RoundedCornerShape(14.dp),
+            color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.65f),
+            border = BorderStroke(1.dp, EmeraldGreen.copy(alpha = 0.3f)),
+            modifier = Modifier.minimumInteractiveComponentSize()
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Water,
+                    contentDescription = "Chandipur Tide Status",
+                    tint = EmeraldGreen,
+                    modifier = Modifier.size(16.dp)
+                )
+                Text(
+                    text = weather.tideStatus,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onTertiaryContainer,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+
+        Surface(
+            onClick = onOpenBusTracker,
+            shape = RoundedCornerShape(14.dp),
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+            modifier = Modifier.minimumInteractiveComponentSize()
+        ) {
+            Text(
+                text = if (isOdia) "🚌 ବସ୍ ETA ଦେଖନ୍ତୁ" else "🚌 Live Bus ETA",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp)
+            )
+        }
+
+        Surface(
+            onClick = onOpenSos,
+            shape = RoundedCornerShape(14.dp),
+            color = MaterialTheme.colorScheme.errorContainer,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.35f)),
+            modifier = Modifier.minimumInteractiveComponentSize()
+        ) {
+            Text(
+                text = if (isOdia) "🆘 112 ଜରୁରୀ SOS" else "🆘 112 Coastal SOS",
+                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                color = MaterialTheme.colorScheme.onErrorContainer,
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp)
+            )
+        }
+    }
+}
+
+/**
+ * Illustrated Empty State for Tourism Hotspot filtering/search.
+ */
+@Composable
+fun HotspotsEmptyStateCard(
+    isOdia: Boolean,
+    searchQuery: String,
+    selectedCategory: String,
+    onResetFilters: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Card(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp)
+            .testTag("tourism_empty_state_card"),
+        shape = RoundedCornerShape(22.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Image(
+                painter = painterResource(id = R.drawable.img_empty_search),
+                contentDescription = "No matching Balasore hotspots found",
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .size(104.dp)
+                    .clip(RoundedCornerShape(20.dp))
+            )
+            Text(
+                text = if (isOdia) "କୌଣସି ପର୍ଯ୍ୟଟନ ସ୍ଥଳୀ ମିଳିଲା ନାହିଁ" else "No matching Balasore spots found",
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+                textAlign = TextAlign.Center
+            )
+            Text(
+                text = if (isOdia) {
+                    "\"$searchQuery\" ($selectedCategory) ପାଇଁ କୌଣସି ଫଳାଫଳ ନାହିଁ। ଫିଲ୍ଟର୍ ପୁନଃସେଟ୍ କରନ୍ତୁ।"
+                } else {
+                    "Nothing matched \"${searchQuery.ifBlank { selectedCategory }}\". Reset filters to explore all coastal & heritage spots."
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center
+            )
+            Button(
+                onClick = onResetFilters,
+                shape = RoundedCornerShape(14.dp),
+                modifier = Modifier
+                    .minimumInteractiveComponentSize()
+                    .testTag("tourism_reset_filters_btn")
+            ) {
+                Text(if (isOdia) "ସମସ୍ତ ସ୍ଥଳୀ ଦେଖନ୍ତୁ" else "Show All Hotspots")
             }
         }
     }
