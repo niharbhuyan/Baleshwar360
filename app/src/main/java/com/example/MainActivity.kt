@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -204,6 +205,8 @@ import com.example.ui.features.civic.TpnodlWatcoUtilityHotlineSheet
 import com.example.ui.components.LanguageSwitcher
 import com.example.ui.components.LocalAppLanguage
 import com.example.ui.components.ProvideAppLanguage
+import com.example.ui.components.TopAppBarSyncStatusBar
+import com.example.ui.theme.CoralOrange
 import com.example.ui.util.AppStrings
 import com.example.ui.features.agro.DhanMandiMspProcurementSheet
 import com.example.ui.features.artisans.NilagiriGraniteStonewareGuildSheet
@@ -211,6 +214,7 @@ import com.example.ui.features.emergency.BahanagaNhaiRapidTraumaNetworkSheet
 import com.example.ui.features.heritage.BhusandeswarChandaneswarPilgrimageSheet
 import com.example.ui.features.civic.SeniorCitizenSevaSetuSheet
 import com.example.ui.features.civic.BalasoreHigherEducationHubSheet
+import com.example.ui.features.civic.BalasoreDistrictDirectorySheet
 import com.example.ui.features.transit.BalasoreMoBusCrutNavigatorSheet
 import com.example.ui.features.coastal.AquaShrimpHatcheryRadarSheet
 import com.example.ui.features.resilience.CoastalCycloneShelterNetworkSheet
@@ -684,19 +688,42 @@ fun BalasoreApp(
             val languageProvider = LocalAppLanguage.current
             val activeLang = languageProvider.currentLanguage
             Column(modifier = Modifier.fillMaxWidth()) {
-                TopAppBar(
-                    title = {
+                Surface(
+                    color = MaterialTheme.colorScheme.surface,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("top_bar_brand_container")
+                ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .statusBarsPadding(),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    // Centered App Logo & App Name at Top Center
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 4.dp)
+                            .testTag("top_bar_centered_brand"),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             // Real Bundled Brand Emblem with Sea-Glass Ring
                             Surface(
                                 shape = CircleShape,
                                 color = MaterialTheme.colorScheme.surface,
                                 shadowElevation = 2.dp,
-                                border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.3f)),
-                                modifier = Modifier.size(34.dp)
+                                border = BorderStroke(
+                                    1.5.dp,
+                                    MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)
+                                ),
+                                modifier = Modifier
+                                    .size(38.dp)
+                                    .testTag("top_bar_app_logo")
                             ) {
                                 Image(
                                     painter = painterResource(id = R.drawable.ic_app_icon_circle),
@@ -708,76 +735,91 @@ fun BalasoreApp(
                                 )
                             }
 
-                            Column(modifier = Modifier.weight(1f, fill = false)) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(5.dp)
-                                ) {
-                                    Text(
-                                        text = AppStrings.appName(activeLang),
-                                        style = MaterialTheme.typography.titleMedium.copy(
-                                            fontWeight = FontWeight.Bold,
-                                            fontSize = 16.5.sp
-                                        ),
-                                        color = MaterialTheme.colorScheme.onSurface,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                        modifier = Modifier
-                                            .weight(1f, fill = false)
-                                            .testTag("top_bar_app_title")
+                            Text(
+                                text = AppStrings.appName(activeLang),
+                                style = MaterialTheme.typography.titleLarge.copy(
+                                    fontWeight = FontWeight.ExtraBold,
+                                    fontSize = 20.sp,
+                                    letterSpacing = (-0.3).sp
+                                ),
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.testTag("top_bar_app_title")
+                            )
+                        }
+
+                        Spacer(modifier = Modifier.height(2.dp))
+
+                        Text(
+                            text = if (activeLang == AppLanguage.ODIA) "ବାଲେଶ୍ୱର • ସ୍ମାର୍ଟ ଉପକୂଳ" else "Baleshwar, Odisha",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.testTag("top_bar_app_subtitle")
+                        )
+                    }
+
+                    // Compact Utility Row (Live Status Pill + Quick Actions)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 4.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        val livePillColor = when {
+                            uiState.isRefreshing -> MaterialTheme.colorScheme.primary
+                            !uiState.isDeviceOnline -> CoralOrange
+                            uiState.isHourlyAutoRefreshEnabled -> EmeraldGreen
+                            else -> Color(0xFFEF4444)
+                        }
+                        Surface(
+                            shape = RoundedCornerShape(999.dp),
+                            color = if (uiState.isRefreshing) MaterialTheme.colorScheme.primaryContainer else livePillColor.copy(alpha = 0.14f),
+                            border = BorderStroke(1.dp, livePillColor.copy(alpha = 0.35f)),
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(999.dp))
+                                .clickable {
+                                    viewModel.openFeatureSheet(
+                                        if (uiState.isDeviceOnline) UniqueFeatureSheetType.BALASORE_AUTO_UPDATE_CENTER
+                                        else UniqueFeatureSheetType.OFFLINE_MODE_MANAGER
                                     )
-
-                                    // Refined Live Pulse Pill
-                                    Surface(
-                                        shape = RoundedCornerShape(999.dp),
-                                        color = if (uiState.isRefreshing) MaterialTheme.colorScheme.primaryContainer else EmeraldGreen.copy(alpha = 0.14f),
-                                        border = BorderStroke(1.dp, if (uiState.isRefreshing) MaterialTheme.colorScheme.primary.copy(alpha = 0.4f) else EmeraldGreen.copy(alpha = 0.35f)),
-                                        modifier = Modifier
-                                            .clip(RoundedCornerShape(999.dp))
-                                            .clickable { viewModel.openFeatureSheet(UniqueFeatureSheetType.BALASORE_AUTO_UPDATE_CENTER) }
-                                            .testTag("top_bar_live_pill")
-                                    ) {
-                                        Row(
-                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                                            verticalAlignment = Alignment.CenterVertically
-                                        ) {
-                                            Box(
-                                                modifier = Modifier
-                                                    .size(5.dp)
-                                                    .clip(CircleShape)
-                                                    .background(if (uiState.isHourlyAutoRefreshEnabled) EmeraldGreen else Color(0xFFEF4444))
-                                            )
-                                            Spacer(modifier = Modifier.width(3.dp))
-                                            Text(
-                                                text = if (languageProvider.isOdia) "ଲାଇଭ୍" else "LIVE",
-                                                style = MaterialTheme.typography.labelSmall.copy(
-                                                    fontSize = 9.sp,
-                                                    fontWeight = FontWeight.Bold,
-                                                    letterSpacing = 0.5.sp
-                                                ),
-                                                color = if (uiState.isHourlyAutoRefreshEnabled) EmeraldGreen else Color(0xFFEF4444),
-                                                maxLines = 1
-                                            )
-                                        }
-                                    }
                                 }
-
+                                .testTag("top_bar_live_pill")
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(6.dp)
+                                        .clip(CircleShape)
+                                        .background(livePillColor)
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
                                 Text(
-                                    text = if (activeLang == AppLanguage.ODIA) "ବାଲେଶ୍ୱର • ସ୍ମାର୍ଟ ଉପକୂଳ" else "Baleshwar, Odisha",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.testTag("top_bar_app_subtitle")
+                                    text = when {
+                                        uiState.isRefreshing -> if (languageProvider.isOdia) "ସିଙ୍କ୍" else "SYNC"
+                                        !uiState.isDeviceOnline -> if (languageProvider.isOdia) "ଅଫଲାଇନ୍" else "OFFLINE"
+                                        else -> if (languageProvider.isOdia) "ଲାଇଭ୍" else "LIVE"
+                                    },
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        letterSpacing = 0.5.sp
+                                    ),
+                                    color = livePillColor,
+                                    maxLines = 1
                                 )
                             }
                         }
-                    },
-                    actions = {
+
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(3.dp),
-                            modifier = Modifier.padding(end = 6.dp)
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
                             LanguageSwitcher(
                                 currentLanguage = activeLang,
@@ -857,11 +899,27 @@ fun BalasoreApp(
                                 )
                             }
                         }
-                    },
-                    colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = MaterialTheme.colorScheme.surface
+                    }
+
+                    TopAppBarSyncStatusBar(
+                        isOnline = uiState.isDeviceOnline,
+                        isSyncing = uiState.isRefreshing,
+                        lastSuccessfulSyncTimestamp = uiState.lastSuccessfulSyncTimestamp,
+                        language = activeLang,
+                        onOpenSyncCenter = {
+                            BalasoreHapticHelper.vibrateButtonClick(context)
+                            viewModel.openFeatureSheet(
+                                if (uiState.isDeviceOnline) UniqueFeatureSheetType.BALASORE_AUTO_UPDATE_CENTER
+                                else UniqueFeatureSheetType.OFFLINE_MODE_MANAGER
+                            )
+                        },
+                        onTriggerSyncNow = {
+                            BalasoreHapticHelper.vibrateButtonClick(context)
+                            viewModel.forceSyncAllData()
+                        }
                     )
-                )
+                }
+            }
 
                 // Streamlined Single-Row Context Rail (frees ~30% vertical viewport over old 3-tier header stack)
                 Surface(
@@ -888,7 +946,10 @@ fun BalasoreApp(
                                 Triple("submenu_tourism_heritage", if (activeLang == AppLanguage.ODIA) "🏰 ଐତିହ୍ୟ" else "🏰 Heritage") {
                                     viewModel.setHotspotCategory("Heritage")
                                 },
-                                Triple("submenu_tourism_map", if (activeLang == AppLanguage.ODIA) "🗺️ ପର୍ଯ୍ୟଟନ ମାନଚିତ୍ର" else "🗺️ Hotspot Map") {
+                                Triple("submenu_baleshwar_map", if (activeLang == AppLanguage.ODIA) "🗺️ ବାଲେଶ୍ୱର ମ୍ୟାପ୍" else "🗺️ Baleshwar Map") {
+                                    viewModel.openBaleshwarMap()
+                                },
+                                Triple("submenu_tourism_map", if (activeLang == AppLanguage.ODIA) "🏖️ ପର୍ଯ୍ୟଟନ ମାନଚିତ୍ର" else "🏖️ Hotspot Map") {
                                     viewModel.openFeatureSheet(UniqueFeatureSheetType.TOURISM_INTERACTIVE_MAP)
                                 },
                                 Triple("submenu_tourism_ar", if (activeLang == AppLanguage.ODIA) "🥽 AR କ୍ୟାମେରା" else "🥽 AR Wayfinder") {
@@ -896,6 +957,9 @@ fun BalasoreApp(
                                 }
                             )
                             1 -> listOf(
+                                Triple("submenu_hub_baleshwar_map", if (activeLang == AppLanguage.ODIA) "🗺️ ବାଲେଶ୍ୱର ମ୍ୟାପ୍" else "🗺️ Baleshwar Map") {
+                                    viewModel.openBaleshwarMap()
+                                },
                                 Triple("submenu_hub_tide", if (activeLang == AppLanguage.ODIA) "🌊 ଚାନ୍ଦିପୁର ଜୁଆର" else "🌊 Chandipur Tide") {
                                     viewModel.openFeatureSheet(UniqueFeatureSheetType.CHANDIPUR_TIDE_TIMER)
                                 },
@@ -967,6 +1031,9 @@ fun BalasoreApp(
                                 }
                             )
                             4 -> listOf(
+                                Triple("submenu_sos_baleshwar_map", if (activeLang == AppLanguage.ODIA) "🗺️ ବାଲେଶ୍ୱର ମ୍ୟାପ୍" else "🗺️ Baleshwar Map") {
+                                    viewModel.openBaleshwarMap()
+                                },
                                 Triple("submenu_sos_map", if (activeLang == AppLanguage.ODIA) "🏥 ଜରୁରୀ ମାନଚିତ୍ର" else "🏥 Emergency Map") {
                                     viewModel.openFeatureSheet(UniqueFeatureSheetType.NEAREST_EMERGENCY_SERVICES_MAP)
                                 },
@@ -981,6 +1048,9 @@ fun BalasoreApp(
                                 },
                                 Triple("submenu_sos_offline", if (activeLang == AppLanguage.ODIA) "📥 ଅଫଲାଇନ୍ ହବ୍" else "📥 Offline Cache") {
                                     viewModel.openFeatureSheet(UniqueFeatureSheetType.OFFLINE_MODE_MANAGER)
+                                },
+                                Triple("submenu_sos_directory", if (activeLang == AppLanguage.ODIA) "🏛️ ଜିଲ୍ଲା ଡାଇରେକ୍ଟୋରି" else "🏛️ Full Directory") {
+                                    viewModel.openDistrictDirectory(null)
                                 }
                             )
                             else -> listOf(
@@ -1474,6 +1544,7 @@ fun BalasoreApp(
                             onLanguageChange = { viewModel.setLanguage(it) },
                             onToggleLanguage = { viewModel.toggleLanguage() },
                             onOpenFeatureSheet = { viewModel.openFeatureSheet(it) },
+                            onOpenDirectoryCategory = { viewModel.openDistrictDirectory(it) },
                             savedEmergencyContactIds = uiState.savedEmergencyContactIds,
                             onToggleFavoriteContact = { viewModel.toggleBookmarkEmergencyContact(it) },
                             isBatterySavingModeEnabled = uiState.isBatterySavingModeEnabled,
@@ -1913,8 +1984,10 @@ fun BalasoreApp(
                         onDismissRequest = { viewModel.closeFeatureSheet() },
                         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
                     ) {
-                        HotspotsMapView(
+                        com.example.ui.screens.BaleshwarDistrictMapScreen(
                             language = uiState.language,
+                            initialLayer = uiState.initialBaleshwarMapLayer,
+                            initialPinId = uiState.initialBaleshwarMapPinId,
                             onClose = { viewModel.closeFeatureSheet() }
                         )
                     }
@@ -2461,6 +2534,19 @@ fun BalasoreApp(
                 UniqueFeatureSheetType.BALASORE_HIGHER_EDUCATION_HUB -> {
                     BalasoreHigherEducationHubSheet(
                         language = uiState.language,
+                        onClose = { viewModel.closeFeatureSheet() }
+                    )
+                }
+                UniqueFeatureSheetType.BALASORE_INSTITUTION_DIRECTORY -> {
+                    BalasoreDistrictDirectorySheet(
+                        language = uiState.language,
+                        initialCategory = uiState.initialDirectoryCategory,
+                        onViewOnBaleshwarMap = { cat, pinId ->
+                            viewModel.openBaleshwarMap(
+                                layer = com.example.data.maps.BaleshwarMapLayerFilter.fromDirectoryCategory(cat),
+                                pinId = pinId
+                            )
+                        },
                         onClose = { viewModel.closeFeatureSheet() }
                     )
                 }

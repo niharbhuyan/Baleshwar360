@@ -373,6 +373,9 @@ data class BalasoreUiState(
     val isFahrenheit: Boolean = false,
     val selectedForecastDayIndex: Int = 0,
     val activeFeatureSheet: UniqueFeatureSheetType? = null,
+    val initialDirectoryCategory: com.example.data.repository.DirectoryEntityCategory? = null,
+    val initialBaleshwarMapLayer: com.example.data.maps.BaleshwarMapLayerFilter = com.example.data.maps.BaleshwarMapLayerFilter.ALL,
+    val initialBaleshwarMapPinId: String? = null,
     val isRefreshing: Boolean = false,
     val bookmarkedIds: Set<String> = emptySet(),
     val favoriteHotspotIds: Set<String> = emptySet(),
@@ -397,6 +400,8 @@ data class BalasoreUiState(
     val watermarkStyle: WatermarkStyle = WatermarkStyle.CENTER_EMBLEM,
     val watermarkOpacity: WatermarkOpacity = WatermarkOpacity.MEDIUM,
     // Hourly Auto-Refresh & Synchronization
+    val isDeviceOnline: Boolean = true,
+    val lastSuccessfulSyncTimestamp: Long? = System.currentTimeMillis(),
     val isHourlyAutoRefreshEnabled: Boolean = true,
     val lastHourlyRefreshTimestamp: Long = System.currentTimeMillis(),
     val nextHourlyRefreshMinutesRemaining: Int = 60,
@@ -710,7 +715,9 @@ enum class UniqueFeatureSheetType {
     CLOUD_HERITAGE_PASSPORT_SYNC,
     OFFLINE_CYCLONE_SOS_BEACON,
     // Balasore District Gas Agencies (Indane, Bharatgas, HP Gas), Petrol Pumps, CNG & EV Charging Hubs
-    BALASORE_FUEL_GAS_UTILITIES
+    BALASORE_FUEL_GAS_UTILITIES,
+    // Complete District Directory (Schools, Colleges, Universities, Engineering, Medical, Anganwadi, Temples, Hospitals, Clinics, Pathology)
+    BALASORE_INSTITUTION_DIRECTORY
 }
 
 data class GroundingState(
@@ -764,6 +771,7 @@ class BalasoreViewModel(
     private var firestoreUserReportsJob: kotlinx.coroutines.Job? = null
     private val lastKnownFirestoreReportStatuses = mutableMapOf<String, String>()
     private var appContext: Context? = null
+    private var networkMonitor: com.example.data.sync.NetworkMonitor? = null
     private val apiService: BalasoreApiService by lazy { BalasoreApiService.create() }
     private val weatherApiService: WeatherApiService by lazy { WeatherApiService.create() }
     private val openWeatherRepo: OpenWeatherRepository by lazy { OpenWeatherRepository() }
@@ -1023,15 +1031,29 @@ class BalasoreViewModel(
                 val parsedMode = savedTheme?.let {
                     runCatching { ThemeMode.valueOf(it) }.getOrNull()
                 }
+                val savedSyncTs = prefs.getLong("last_successful_sync_ms", -1L).takeIf { it > 0L }
+                val monitor = networkMonitor ?: com.example.data.sync.NetworkMonitor(appCtx).also {
+                    networkMonitor = it
+                }
+                val initialOnline = runCatching { monitor.isCurrentlyOnline() }.getOrDefault(true)
                 _uiState.value = _uiState.value.copy(
                     language = savedLang,
                     themeMode = parsedMode ?: _uiState.value.themeMode,
+                    isDeviceOnline = initialOnline,
+                    lastSuccessfulSyncTimestamp = savedSyncTs ?: _uiState.value.lastSuccessfulSyncTimestamp,
                     isBatterySavingModeEnabled = batterySaverEnabled,
                     isChandipurHighTideAlertsEnabled = highTideAlertsEnabled,
                     isCivicProximityAlertsEnabled = civicProximityEnabled,
                     civicProximityRadiusMeters = civicProximityRadius,
                     newsAutoUpdateIntervalSeconds = if (batterySaverEnabled) 1800 else _uiState.value.newsAutoUpdateIntervalSeconds
                 )
+                launch {
+                    try {
+                        monitor.isOnline.collect { online ->
+                            updateConnectivityStatus(online)
+                        }
+                    } catch (_: Throwable) {}
+                }
             } catch (_: Exception) {}
 
             try {
@@ -2163,11 +2185,21 @@ class BalasoreViewModel(
             } catch (_: Throwable) {}
             delay(800)
             val now = System.currentTimeMillis()
+            val online = runCatching { networkMonitor?.isCurrentlyOnline() }.getOrNull() ?: _uiState.value.isDeviceOnline
+            if (online) {
+                persistLastSuccessfulSync(now)
+            }
             _uiState.value = _uiState.value.copy(
                 isRefreshing = false,
+                isDeviceOnline = online,
+                lastSuccessfulSyncTimestamp = if (online) now else _uiState.value.lastSuccessfulSyncTimestamp,
                 lastNewsAutoUpdateTimestamp = now,
                 newsAutoUpdateCycleCount = _uiState.value.newsAutoUpdateCycleCount + 1,
-                lastSyncStatusMessage = "Fetched latest local Balasore stories from server"
+                lastSyncStatusMessage = if (online) {
+                    "Fetched latest local Balasore stories from server"
+                } else {
+                    "Offline mode • Showing cached local Balasore data"
+                }
             )
         }
     }
@@ -2207,8 +2239,14 @@ class BalasoreViewModel(
             }
             delay(550)
             val now = System.currentTimeMillis()
+            val online = runCatching { networkMonitor?.isCurrentlyOnline() }.getOrNull() ?: _uiState.value.isDeviceOnline
+            if (online) {
+                persistLastSuccessfulSync(now)
+            }
             _uiState.value = _uiState.value.copy(
                 isRefreshing = false,
+                isDeviceOnline = online,
+                lastSuccessfulSyncTimestamp = if (online) now else _uiState.value.lastSuccessfulSyncTimestamp,
                 lastNewsAutoUpdateTimestamp = now,
                 newsAutoUpdateCycleCount = _uiState.value.newsAutoUpdateCycleCount + 1,
                 lastSyncStatusMessage = "Fetched latest local Balasore stories & multi-source feeds"
@@ -2660,11 +2698,40 @@ class BalasoreViewModel(
     }
 
     fun openFeatureSheet(type: UniqueFeatureSheetType) {
-        _uiState.value = _uiState.value.copy(activeFeatureSheet = type)
+        _uiState.value = _uiState.value.copy(
+            activeFeatureSheet = type,
+            initialDirectoryCategory = null,
+            initialBaleshwarMapLayer = com.example.data.maps.BaleshwarMapLayerFilter.ALL,
+            initialBaleshwarMapPinId = null
+        )
+    }
+
+    fun openDistrictDirectory(category: com.example.data.repository.DirectoryEntityCategory? = null) {
+        _uiState.value = _uiState.value.copy(
+            activeFeatureSheet = UniqueFeatureSheetType.BALASORE_INSTITUTION_DIRECTORY,
+            initialDirectoryCategory = category
+        )
+    }
+
+    fun openBaleshwarMap(
+        layer: com.example.data.maps.BaleshwarMapLayerFilter = com.example.data.maps.BaleshwarMapLayerFilter.ALL,
+        pinId: String? = null
+    ) {
+        _uiState.value = _uiState.value.copy(
+            activeFeatureSheet = UniqueFeatureSheetType.BALASORE_MAP_EXPLORER,
+            initialDirectoryCategory = null,
+            initialBaleshwarMapLayer = layer,
+            initialBaleshwarMapPinId = pinId
+        )
     }
 
     fun closeFeatureSheet() {
-        _uiState.value = _uiState.value.copy(activeFeatureSheet = null)
+        _uiState.value = _uiState.value.copy(
+            activeFeatureSheet = null,
+            initialDirectoryCategory = null,
+            initialBaleshwarMapLayer = com.example.data.maps.BaleshwarMapLayerFilter.ALL,
+            initialBaleshwarMapPinId = null
+        )
     }
 
     fun refreshDailyPulse() {
@@ -2842,11 +2909,37 @@ class BalasoreViewModel(
                     }
                 }
                 delay(800)
-                _uiState.value = _uiState.value.copy(isRefreshing = false)
+                val now = System.currentTimeMillis()
+                val online = runCatching { networkMonitor?.isCurrentlyOnline() }.getOrNull() ?: _uiState.value.isDeviceOnline
+                if (online) {
+                    persistLastSuccessfulSync(now)
+                }
+                _uiState.value = _uiState.value.copy(
+                    isRefreshing = false,
+                    isDeviceOnline = online,
+                    lastSuccessfulSyncTimestamp = if (online) now else _uiState.value.lastSuccessfulSyncTimestamp
+                )
             }
         } catch (_: Throwable) {
             // Safe fallback for JVM unit test environments without Dispatchers.Main
         }
+    }
+
+    fun updateConnectivityStatus(isOnline: Boolean) {
+        val wasOffline = !_uiState.value.isDeviceOnline
+        _uiState.value = _uiState.value.copy(isDeviceOnline = isOnline)
+        if (wasOffline && isOnline) {
+            autoRefreshOnForegroundResume(minIntervalMs = 30_000L)
+        }
+    }
+
+    private fun persistLastSuccessfulSync(timestampMs: Long) {
+        try {
+            appContext?.getSharedPreferences("balasore_app_preferences", Context.MODE_PRIVATE)
+                ?.edit()
+                ?.putLong("last_successful_sync_ms", timestampMs)
+                ?.apply()
+        } catch (_: Throwable) {}
     }
 
     fun setHourlyAutoRefreshEnabled(enabled: Boolean) {
@@ -2871,6 +2964,15 @@ class BalasoreViewModel(
     }
 
     fun forceSyncAllData() {
+        val currentlyOnline = runCatching { networkMonitor?.isCurrentlyOnline() }.getOrNull() ?: _uiState.value.isDeviceOnline
+        if (!currentlyOnline) {
+            _uiState.value = _uiState.value.copy(
+                isRefreshing = false,
+                isDeviceOnline = false,
+                lastSyncStatusMessage = "Offline • Unable to reach server; showing cached data"
+            )
+            return
+        }
         try {
             viewModelScope.launch {
                 _uiState.value = _uiState.value.copy(isRefreshing = true)
@@ -2888,10 +2990,14 @@ class BalasoreViewModel(
                     tourismRepo?.refreshHotspots()
                 } catch (_: Throwable) {}
                 kotlinx.coroutines.delay(700)
-                val timeStr = java.text.SimpleDateFormat("hh:mm a", java.util.Locale.getDefault()).format(java.util.Date())
+                val now = System.currentTimeMillis()
+                val timeStr = java.text.SimpleDateFormat("hh:mm a", java.util.Locale.getDefault()).format(java.util.Date(now))
+                persistLastSuccessfulSync(now)
                 _uiState.value = _uiState.value.copy(
                     isRefreshing = false,
-                    lastHourlyRefreshTimestamp = System.currentTimeMillis(),
+                    isDeviceOnline = true,
+                    lastSuccessfulSyncTimestamp = now,
+                    lastHourlyRefreshTimestamp = now,
                     nextHourlyRefreshMinutesRemaining = _uiState.value.autoUpdateFrequencyMinutes,
                     autoRefreshCycleCount = _uiState.value.autoRefreshCycleCount + 1,
                     lastSyncStatusMessage = "All feeds synced live at $timeStr"
@@ -2912,6 +3018,11 @@ class BalasoreViewModel(
         val now = System.currentTimeMillis()
         if (now - lastForegroundAutoRefreshMs < minIntervalMs) return
         lastForegroundAutoRefreshMs = now
+        val online = runCatching { networkMonitor?.isCurrentlyOnline() }.getOrNull() ?: _uiState.value.isDeviceOnline
+        if (!online) {
+            _uiState.value = _uiState.value.copy(isDeviceOnline = false)
+            return
+        }
         try {
             viewModelScope.launch {
                 fetchRealTimeWeather()
@@ -2932,9 +3043,13 @@ class BalasoreViewModel(
                         )
                     } catch (_: Throwable) {}
                 }
-                val timeStr = java.text.SimpleDateFormat("hh:mm a", java.util.Locale.getDefault()).format(java.util.Date())
+                val completedAt = System.currentTimeMillis()
+                val timeStr = java.text.SimpleDateFormat("hh:mm a", java.util.Locale.getDefault()).format(java.util.Date(completedAt))
+                persistLastSuccessfulSync(completedAt)
                 _uiState.value = _uiState.value.copy(
-                    lastHourlyRefreshTimestamp = System.currentTimeMillis(),
+                    isDeviceOnline = true,
+                    lastSuccessfulSyncTimestamp = completedAt,
+                    lastHourlyRefreshTimestamp = completedAt,
                     lastSyncStatusMessage = "Auto-updated live feeds at $timeStr"
                 )
             }
@@ -3132,6 +3247,15 @@ class BalasoreViewModel(
             try {
                 fetchLiveEmergencyAlerts()
             } catch (_: Throwable) {}
+            val online = runCatching { networkMonitor?.isCurrentlyOnline() }.getOrNull() ?: _uiState.value.isDeviceOnline
+            if (online) {
+                val syncedAt = System.currentTimeMillis()
+                persistLastSuccessfulSync(syncedAt)
+                _uiState.value = _uiState.value.copy(
+                    isDeviceOnline = true,
+                    lastSuccessfulSyncTimestamp = syncedAt
+                )
+            }
         }
     }
 

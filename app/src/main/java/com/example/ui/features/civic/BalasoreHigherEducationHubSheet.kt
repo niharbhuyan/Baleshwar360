@@ -41,36 +41,21 @@ data class ScholarshipAlert(
     val applicationStatus: String
 )
 
-val BALASORE_CAMPUSES = listOf(
-    CampusInstitute(
-        instituteName = "Fakir Mohan University (FMU)",
-        campusLocation = "New Campus Nuapadhi & Old Campus Mallikashpur",
-        topPrograms = "MCA, MBA, M.Sc (Biotechnology, Geology), LL.M, Ph.D",
-        admissionCutoffInfo = "Common PG Entrance Test (CPET) Merit List (Hostel seats available)",
-        admissionWebsite = "https://fmuniversity.ac.in"
-    ),
-    CampusInstitute(
-        instituteName = "Fakir Mohan Medical College & Hospital (FM MCH)",
-        campusLocation = "Remuna, Balasore (State Highway 19)",
-        topPrograms = "MBBS (100 Seats/year), MD/MS Clinical Specializations, Paramedical",
-        admissionCutoffInfo = "NEET UG / PG All India & State Quota Counseling",
-        admissionWebsite = "https://fmmchbalasore.nic.in"
-    ),
-    CampusInstitute(
-        instituteName = "Balasore College of Engineering & Technology (BCET)",
-        campusLocation = "Sergarh, Balasore (NH-16)",
-        topPrograms = "B.Tech (CSE, AI/ML, Electrical, Mechanical), M.Tech, MCA",
-        admissionCutoffInfo = "OJEE & JEE Main Counseling (Campus Placement Drives)",
-        admissionWebsite = "https://bcetbalasore.ac.in"
-    ),
-    CampusInstitute(
-        instituteName = "Government ITI Balasore (Centre of Excellence)",
-        campusLocation = "Station Road, Balasore",
-        topPrograms = "Electrician, Fitter, CNC Operator, Mechanic Motor Vehicle",
-        admissionCutoffInfo = "SAMS Odisha 10th Pass Merit Selection",
-        admissionWebsite = "https://itibalasore.org"
-    )
-)
+val BALASORE_CAMPUSES: List<CampusInstitute> by lazy {
+    val eduEntries = com.example.data.repository.BalasoreDistrictDirectoryRepository.collegesAndUniversitiesList +
+        com.example.data.repository.BalasoreDistrictDirectoryRepository.engineeringList +
+        com.example.data.repository.BalasoreDistrictDirectoryRepository.medicalCollegesList +
+        com.example.data.repository.BalasoreDistrictDirectoryRepository.schoolsList
+    eduEntries.map { entry ->
+        CampusInstitute(
+            instituteName = entry.name,
+            campusLocation = "${entry.address} (PIN ${entry.pinCode})",
+            topPrograms = entry.programsOrServices.joinToString(", "),
+            admissionCutoffInfo = "${entry.affiliationOrAuthority} • ${entry.timingsOrHours}",
+            admissionWebsite = entry.websiteUrl ?: "https://samsodisha.gov.in"
+        )
+    }
+}
 
 val SCHOLARSHIP_LIST = listOf(
     ScholarshipAlert(

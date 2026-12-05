@@ -177,6 +177,24 @@ fun BalasoreQuickHubSheet(
                 }
             ),
             QuickHubSubMenuItem(
+                id = "district_directory",
+                category = QuickHubMenuCategory.CIVIC_NEWS,
+                titleEn = "District Institutions Directory",
+                titleOd = "ଜିଲ୍ଲା ପ୍ରତିଷ୍ଠାନ ଓ ସେବା ଡାଇରେକ୍ଟୋରି",
+                subtitleEn = "Schools, Chemists, Markets, Govt, Hotels & Dining",
+                subtitleOd = "ସ୍କୁଲ, ଔଷଧ, ବଜାର, ଅଫିସ୍, ହୋଟେଲ୍ ଓ ଖାଦ୍ୟ",
+                badgeEn = "170+ VERIFIED",
+                icon = Icons.Default.AccountBalance,
+                iconTint = OceanBlue,
+                lightBg = Color(0xFFE0F2FE),
+                lightBorder = Color(0xFFBAE6FD),
+                testTag = "quick_hub_district_directory_btn",
+                onClickAction = {
+                    onDismiss()
+                    onOpenFeatureSheet(UniqueFeatureSheetType.BALASORE_INSTITUTION_DIRECTORY)
+                }
+            ),
+            QuickHubSubMenuItem(
                 id = "citizen_feedback",
                 category = QuickHubMenuCategory.CIVIC_NEWS,
                 titleEn = "Citizen Feedback",
@@ -238,6 +256,24 @@ fun BalasoreQuickHubSheet(
         } + listOf(
 
             // --- COASTAL & WEATHER SUB-MENUS ---
+            QuickHubSubMenuItem(
+                id = "baleshwar_district_map",
+                category = QuickHubMenuCategory.COASTAL_WEATHER,
+                titleEn = "Baleshwar District Map",
+                titleOd = "ବାଲେଶ୍ୱର ଜିଲ୍ଲା ମାନଚିତ୍ର",
+                subtitleEn = "12 Blocks, Institutions, Hotels, Markets & Food",
+                subtitleOd = "୧୨ ବ୍ଲକ, ପ୍ରତିଷ୍ଠାନ, ହୋଟେଲ୍, ବଜାର ଓ ଖାଦ୍ୟ",
+                badgeEn = "170+ PINS",
+                icon = Icons.Default.Map,
+                iconTint = OceanBlue,
+                lightBg = Color(0xFFE0F2FE),
+                lightBorder = Color(0xFF7DD3FC),
+                testTag = "quick_hub_baleshwar_map_btn",
+                onClickAction = {
+                    onDismiss()
+                    onOpenFeatureSheet(UniqueFeatureSheetType.BALASORE_MAP_EXPLORER)
+                }
+            ),
             QuickHubSubMenuItem(
                 id = "interactive_map",
                 category = QuickHubMenuCategory.COASTAL_WEATHER,

@@ -9,6 +9,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -113,6 +115,8 @@ import androidx.compose.material.icons.filled.BrightnessAuto
 import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.Share
+import com.example.data.repository.BalasoreDistrictDirectoryRepository
+import com.example.data.repository.DirectoryEntityCategory
 import com.example.ui.viewmodel.ThemeMode
 import com.example.ui.viewmodel.UniqueFeatureSheetType
 import com.example.util.PlayStoreUpdateManager
@@ -148,6 +152,9 @@ fun EssentialsScreen(
     onLanguageChange: (AppLanguage) -> Unit = {},
     onToggleLanguage: () -> Unit = {},
     onOpenFeatureSheet: (UniqueFeatureSheetType) -> Unit = {},
+    onOpenDirectoryCategory: (DirectoryEntityCategory?) -> Unit = {
+        onOpenFeatureSheet(UniqueFeatureSheetType.BALASORE_INSTITUTION_DIRECTORY)
+    },
     savedEmergencyContactIds: Set<String> = emptySet(),
     onToggleFavoriteContact: (EmergencyContact) -> Unit = {},
     isBatterySavingModeEnabled: Boolean = false,
@@ -1691,6 +1698,130 @@ fun EssentialsScreen(
                     runCatching { context.startActivity(dialIntent) }
                 }
             )
+        }
+
+        // Complete Baleshwar District Directory (Schools, Colleges, Universities, Engineering, Medical, Anganwadi, Temples, Hospitals, Clinics & Pathology)
+        item {
+            @OptIn(ExperimentalLayoutApi::class)
+            Card(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 6.dp)
+                    .testTag("essentials_district_directory_card"),
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.32f)),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f))
+            ) {
+                val categoryCounts = remember { BalasoreDistrictDirectoryRepository.getCategoryCounts() }
+                val totalCount = remember(categoryCounts) { categoryCounts.values.sum() }
+                val isOdia = language == AppLanguage.ODIA
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            modifier = Modifier.weight(1f),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text("🏛️", fontSize = 20.sp)
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = if (isOdia) "ବାଲେଶ୍ୱର ସମ୍ପୂର୍ଣ୍ଣ ଜିଲ୍ଲା ଡାଇରେକ୍ଟୋରି" else "Baleshwar Complete District Directory",
+                                style = MaterialTheme.typography.titleSmall.copy(
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                            )
+                        }
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color = MaterialTheme.colorScheme.primaryContainer
+                        ) {
+                            Text(
+                                text = "$totalCount+ VERIFIED",
+                                fontSize = 9.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                            )
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        text = if (isOdia) {
+                            "ସମସ୍ତ ବିଦ୍ୟାଳୟ, କଲେଜ, ବିଶ୍ୱବିଦ୍ୟାଳୟ, ଇଞ୍ଜିନିୟରିଂ, ମେଡିକାଲ କଲେଜ, ଅଙ୍ଗନବାଡ଼ି (ICDS), ମନ୍ଦିର, ହସ୍ପିଟାଲ, କ୍ଲିନିକ୍ ଓ ପାଥୋଲୋଜି।"
+                        } else {
+                            "Browse Schools, Colleges, Universities, Engineering & Medical Colleges, Anganwadi (ICDS), Temples, Hospitals, Clinics & Pathology Labs."
+                        },
+                        style = MaterialTheme.typography.bodySmall.copy(
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontSize = 11.sp
+                        )
+                    )
+                    Spacer(modifier = Modifier.height(10.dp))
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        DirectoryEntityCategory.entries.forEach { cat ->
+                            val count = categoryCounts[cat] ?: 0
+                            Surface(
+                                onClick = { onOpenDirectoryCategory(cat) },
+                                shape = RoundedCornerShape(10.dp),
+                                color = MaterialTheme.colorScheme.surface,
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                                modifier = Modifier.testTag("essentials_dir_chip_${cat.id.lowercase()}")
+                            ) {
+                                Text(
+                                    text = "${cat.emoji} ${cat.label(language)} ($count)",
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontWeight = FontWeight.SemiBold,
+                                        fontSize = 11.sp
+                                    ),
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp)
+                                )
+                            }
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Button(
+                            onClick = { onOpenDirectoryCategory(null) },
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("essentials_open_full_directory_btn"),
+                            shape = RoundedCornerShape(10.dp)
+                        ) {
+                            Text(
+                                text = if (isOdia) "ସମସ୍ତ $totalCount+ ପ୍ରତିଷ୍ଠାନ" else "All $totalCount+ Institutions",
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1
+                            )
+                        }
+                        OutlinedButton(
+                            onClick = { onOpenFeatureSheet(UniqueFeatureSheetType.BALASORE_MAP_EXPLORER) },
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("essentials_open_baleshwar_map_btn"),
+                            shape = RoundedCornerShape(10.dp)
+                        ) {
+                            Text(
+                                text = if (isOdia) "🗺️ ବାଲେଶ୍ୱର ମ୍ୟାପ୍" else "🗺️ Baleshwar Map",
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1
+                            )
+                        }
+                    }
+                }
+            }
         }
 
         // Balasore Medical & Healthcare Network Card (Daily Auto-Updated)
