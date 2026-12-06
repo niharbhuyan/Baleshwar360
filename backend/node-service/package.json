@@ -5,7 +5,7 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "test": "node --test test_server.js test_daily_pipeline.js test_mongodb_backend.js test_rss_weather_push.js test_firebase_sync.js"
+    "test": "node --test test_server.js test_daily_pipeline.js test_mongodb_backend.js test_rss_weather_push.js test_firebase_sync.js test_balasore_v1_auto_platform.js test_express_mongodb_service.js"
   },
   "engines": {
     "node": ">=18.0.0"

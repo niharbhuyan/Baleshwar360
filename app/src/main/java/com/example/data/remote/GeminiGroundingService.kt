@@ -1,16 +1,19 @@
 package com.example.data.remote
 
 import android.util.Log
-import com.example.BuildConfig
+import com.google.firebase.Firebase
+import com.google.firebase.ai.ai
+import com.google.firebase.ai.type.GenerateContentResponse
+import com.google.firebase.ai.type.ThinkingLevel
+import com.google.firebase.ai.type.Tool
+import com.google.firebase.ai.type.content
+import com.google.firebase.ai.type.generationConfig
+import com.google.firebase.ai.type.thinkingConfig
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.withContext
-import okhttp3.MediaType.Companion.toMediaType
-import okhttp3.OkHttpClient
-import okhttp3.Request
-import okhttp3.RequestBody.Companion.toRequestBody
-import org.json.JSONArray
-import org.json.JSONObject
-import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.withTimeout
 
 enum class GroundingToolMode {
     SEARCH_ONLY,
@@ -35,23 +38,28 @@ data class GroundingResponse(
     val citations: List<WebCitation> = emptyList(),
     val mapPlaces: List<MapPlaceInfo> = emptyList(),
     val toolModeUsed: GroundingToolMode = GroundingToolMode.SEARCH_ONLY,
-    val model: String = "gemini-3.5-flash",
+    val model: String = "gemini-4-hydrogen",
     val isSuccess: Boolean = true,
     val errorMessage: String? = null
 )
 
 /**
- * Service for communicating with Gemini 3.5 Flash using direct REST API with:
- * - Google Search Grounding (`googleSearch` tool)
- * - Google Maps Grounding (`googleMaps` tool)
+ * Keyless Firebase AI Logic (`Firebase.ai`) grounding service supporting:
+ * - Google Search Grounding (`Tool.googleSearch()`)
+ * - Google Maps Grounding (`Tool.googleMaps()`)
  * - Combined Search & Maps Grounding
+ *
+ * Uses `gemini-4-hydrogen` (`ThinkingLevel.LOW`) as primary with automatic failover
+ * to `gemini-3.5-flash-lite` (`ThinkingLevel.MINIMAL`) under split coroutine timeouts.
  */
 class GeminiGroundingService {
 
     companion object {
         private const val TAG = "GeminiGroundingService"
-        private const val MODEL_NAME = "gemini-3.5-flash"
-        private const val BASE_URL = "https://generativelanguage.googleapis.com/v1beta/models/$MODEL_NAME:generateContent"
+        const val PRIMARY_MODEL_NAME = "gemini-4-hydrogen"
+        const val FALLBACK_MODEL_NAME = "gemini-3.5-flash-lite"
+        private const val PRIMARY_TIMEOUT_MS = 25_000L
+        private const val FALLBACK_TIMEOUT_MS = 35_000L
 
         @Volatile
         private var instance: GeminiGroundingService? = null
@@ -61,204 +69,168 @@ class GeminiGroundingService {
                 instance ?: GeminiGroundingService().also { instance = it }
             }
         }
+
+        internal fun toolsForMode(mode: GroundingToolMode): List<Tool> = when (mode) {
+            GroundingToolMode.SEARCH_ONLY -> listOf(Tool.googleSearch())
+            GroundingToolMode.MAPS_ONLY -> listOf(Tool.googleMaps())
+            GroundingToolMode.COMBINED -> listOf(Tool.googleSearch(), Tool.googleMaps())
+        }
+
+        internal fun extractGroundingMetadata(
+            response: GenerateContentResponse
+        ): Triple<List<String>, List<WebCitation>, List<MapPlaceInfo>> {
+            val metadata = response.candidates.firstOrNull()?.groundingMetadata
+                ?: return Triple(emptyList(), emptyList(), emptyList())
+
+            val searchQueries = metadata.webSearchQueries
+                .map { it.trim() }
+                .filter { it.isNotBlank() }
+                .distinct()
+
+            val citations = mutableListOf<WebCitation>()
+            val mapPlaces = mutableListOf<MapPlaceInfo>()
+
+            metadata.groundingChunks.forEach { chunk ->
+                chunk.web?.let { web ->
+                    val uri = web.uri?.trim().orEmpty()
+                    if (uri.isNotBlank()) {
+                        val title = web.title?.trim()?.takeIf { it.isNotBlank() }
+                            ?: web.domain?.trim()?.takeIf { it.isNotBlank() }
+                            ?: uri
+                        citations.add(WebCitation(title = title, uri = uri))
+                    }
+                }
+                chunk.maps?.let { maps ->
+                    val name = maps.title?.trim().orEmpty()
+                    val uri = maps.uri?.trim()?.takeIf { it.isNotBlank() }
+                    val placeId = maps.placeId?.trim()?.takeIf { it.isNotBlank() }
+                    if (name.isNotBlank()) {
+                        mapPlaces.add(
+                            MapPlaceInfo(
+                                name = name,
+                                address = placeId?.let { "Google Maps Place • $it" },
+                                uri = uri
+                            )
+                        )
+                    }
+                }
+            }
+
+            return Triple(
+                searchQueries,
+                citations.distinctBy { it.uri },
+                mapPlaces.distinctBy { it.name }
+            )
+        }
     }
 
-    private val okHttpClient = OkHttpClient.Builder()
-        .connectTimeout(60, TimeUnit.SECONDS)
-        .readTimeout(60, TimeUnit.SECONDS)
-        .writeTimeout(60, TimeUnit.SECONDS)
-        .build()
+    private fun buildModel(
+        modelName: String,
+        thinkingLevel: ThinkingLevel,
+        tools: List<Tool>,
+        systemInstruction: String
+    ) = Firebase.ai.generativeModel(
+        modelName = modelName,
+        generationConfig = generationConfig {
+            thinkingConfig = thinkingConfig {
+                this.thinkingLevel = thinkingLevel
+            }
+        },
+        tools = tools,
+        systemInstruction = systemInstruction.takeIf { it.isNotBlank() }?.let {
+            content { text(it) }
+        }
+    )
 
     /**
-     * Query Gemini 3.5 Flash with Google Search Grounding, Google Maps Grounding, or both.
-     *
-     * @param prompt The user's query or contextual prompt.
-     * @param toolMode Which grounding tools to include: SEARCH_ONLY, MAPS_ONLY, or COMBINED.
-     * @param systemInstruction Optional system prompt to guide tone or scope (e.g. Balasore district guide).
+     * Query Gemini via Firebase AI Logic with live Google Search Grounding,
+     * Google Maps Grounding, or both.
      */
     suspend fun queryWithGrounding(
         prompt: String,
         toolMode: GroundingToolMode = GroundingToolMode.COMBINED,
-        systemInstruction: String = "You are the authoritative Baleshwar 360 Local & Tourism AI Assistant. Provide accurate, up-to-date information regarding Balasore district, Chandipur, Kuldiha, Panchalingeswar, Nilgiri, weather, and civic services in Odisha. Ground your answers using the provided tools."
+        systemInstruction: String = "You are the authoritative Baleshwar 360 Local & Tourism AI Assistant. Provide accurate, up-to-date information regarding Balasore (Baleshwar) district, Chandipur, Kuldiha, Panchalingeswar, Remuna, Nilagiri, local hospitals, schools, colleges, hotels, restaurants, weather, and civic services in Odisha. Ground your answers using the provided Google Search and Google Maps tools."
     ): GroundingResponse = withContext(Dispatchers.IO) {
-        val apiKey = com.example.data.config.BalasoreApiKeys.geminiApiKey()
-
-        if (apiKey.isBlank()) {
-            Log.w(TAG, "GEMINI_API_KEY is not configured or placeholder. Returning informative notice.")
+        val cleanPrompt = prompt.trim()
+        if (cleanPrompt.isBlank()) {
             return@withContext GroundingResponse(
-                text = "Gemini API key is required for live Search & Maps Grounding. Please add your key in the AI Studio Secrets panel. (Currently in offline/cached mode).",
+                text = "Please enter a question about Balasore places, news, weather, or civic services.",
                 toolModeUsed = toolMode,
+                model = PRIMARY_MODEL_NAME,
                 isSuccess = false,
-                errorMessage = "Missing Gemini API Key"
+                errorMessage = "Empty query"
+            )
+        }
+
+        val tools = toolsForMode(toolMode)
+
+        suspend fun runWithModel(
+            modelName: String,
+            thinkingLevel: ThinkingLevel,
+            timeoutMs: Long
+        ): GroundingResponse {
+            val model = buildModel(
+                modelName = modelName,
+                thinkingLevel = thinkingLevel,
+                tools = tools,
+                systemInstruction = systemInstruction
+            )
+            val response = withTimeout(timeoutMs) {
+                model.generateContent(cleanPrompt)
+            }
+            val mainText = response.text?.trim().orEmpty()
+                .ifBlank { "Grounded response received from Gemini." }
+            val (queries, citations, mapPlaces) = extractGroundingMetadata(response)
+            return GroundingResponse(
+                text = mainText,
+                searchQueries = queries,
+                citations = citations,
+                mapPlaces = mapPlaces,
+                toolModeUsed = toolMode,
+                model = modelName,
+                isSuccess = true
             )
         }
 
         try {
-            // Build Request JSON
-            val requestJson = JSONObject().apply {
-                // Contents
-                val contentsArray = JSONArray().apply {
-                    put(JSONObject().apply {
-                        put("parts", JSONArray().apply {
-                            put(JSONObject().apply {
-                                put("text", prompt)
-                            })
-                        })
-                    })
-                }
-                put("contents", contentsArray)
-
-                // Tools configuration
-                val toolsArray = JSONArray().apply {
-                    val toolObj = JSONObject()
-                    when (toolMode) {
-                        GroundingToolMode.SEARCH_ONLY -> {
-                            toolObj.put("googleSearch", JSONObject())
-                            put(toolObj)
-                        }
-                        GroundingToolMode.MAPS_ONLY -> {
-                            toolObj.put("googleMaps", JSONObject())
-                            put(toolObj)
-                        }
-                        GroundingToolMode.COMBINED -> {
-                            // Add googleSearch and googleMaps tools
-                            toolObj.put("googleSearch", JSONObject())
-                            put(toolObj)
-                            put(JSONObject().apply {
-                                put("googleMaps", JSONObject())
-                            })
-                        }
-                    }
-                }
-                put("tools", toolsArray)
-
-                // System Instruction
-                if (systemInstruction.isNotBlank()) {
-                    put("systemInstruction", JSONObject().apply {
-                        put("parts", JSONArray().apply {
-                            put(JSONObject().apply {
-                                put("text", systemInstruction)
-                            })
-                        })
-                    })
-                }
-            }
-
-            val mediaType = "application/json; charset=utf-8".toMediaType()
-            val requestBody = requestJson.toString().toRequestBody(mediaType)
-            val requestUrl = "$BASE_URL?key=$apiKey"
-
-            val request = Request.Builder()
-                .url(requestUrl)
-                .post(requestBody)
-                .build()
-
-            val response = okHttpClient.newCall(request).execute()
-            val responseBody = response.body?.string()
-
-            if (!response.isSuccessful || responseBody.isNullOrBlank()) {
-                Log.e(TAG, "Gemini API HTTP Error ${response.code}: $responseBody")
-                return@withContext GroundingResponse(
-                    text = "Could not complete live grounded search (HTTP ${response.code}). Please try again shortly.",
-                    toolModeUsed = toolMode,
-                    isSuccess = false,
-                    errorMessage = "HTTP ${response.code}: ${response.message}"
-                )
-            }
-
-            // Parse response JSON
-            val nonNullBody = responseBody ?: "{}"
-            val json = JSONObject(nonNullBody)
-            val candidates = json.optJSONArray("candidates")
-            val firstCandidate = candidates?.optJSONObject(0)
-
-            if (firstCandidate == null) {
-                return@withContext GroundingResponse(
-                    text = "No response generated by Gemini 3.5 Flash.",
-                    toolModeUsed = toolMode,
-                    isSuccess = false
-                )
-            }
-
-            // Extract candidate text
-            val contentObj = firstCandidate.optJSONObject("content")
-            val partsArray = contentObj?.optJSONArray("parts")
-            val textBuilder = StringBuilder()
-            if (partsArray != null) {
-                for (i in 0 until partsArray.length()) {
-                    val part = partsArray.optJSONObject(i)
-                    val text = part?.optString("text")
-                    if (!text.isNullOrBlank()) {
-                        textBuilder.append(text)
-                    }
-                }
-            }
-            val rawMainText = textBuilder.toString()
-            val mainText = if (rawMainText.isBlank()) "Received response from Gemini." else rawMainText
-
-            // Extract Grounding Metadata
-            val groundingMetadata = firstCandidate.optJSONObject("groundingMetadata")
-            val searchQueries = mutableListOf<String>()
-            val citations = mutableListOf<WebCitation>()
-            val mapPlaces = mutableListOf<MapPlaceInfo>()
-
-            if (groundingMetadata != null) {
-                // Web Search Queries
-                val queriesArray = groundingMetadata.optJSONArray("webSearchQueries")
-                if (queriesArray != null) {
-                    for (i in 0 until queriesArray.length()) {
-                        searchQueries.add(queriesArray.optString(i))
-                    }
-                }
-
-                // Grounding Chunks (Web Citations & Map Places)
-                val chunksArray = groundingMetadata.optJSONArray("groundingChunks")
-                if (chunksArray != null) {
-                    for (i in 0 until chunksArray.length()) {
-                        val chunk = chunksArray.optJSONObject(i) ?: continue
-
-                        // Web citation
-                        val web = chunk.optJSONObject("web")
-                        if (web != null) {
-                            val uri = web.optString("uri")
-                            val rawTitle = web.optString("title")
-                            val title = if (rawTitle.isNullOrBlank()) uri else rawTitle
-                            if (uri.isNotBlank()) {
-                                citations.add(WebCitation(title = title, uri = uri))
-                            }
-                        }
-
-                        // Maps place info
-                        val maps = chunk.optJSONObject("maps") ?: chunk.optJSONObject("place")
-                        if (maps != null) {
-                            val rawName = maps.optString("name")
-                            val placeName = if (!rawName.isNullOrBlank()) rawName else maps.optString("title")
-                            val address = maps.optString("address")
-                            val uri = maps.optString("uri")
-                            if (placeName.isNotBlank()) {
-                                mapPlaces.add(MapPlaceInfo(name = placeName, address = address, uri = uri))
-                            }
-                        }
-                    }
-                }
-            }
-
-            GroundingResponse(
-                text = mainText,
-                searchQueries = searchQueries.distinct(),
-                citations = citations.distinctBy { it.uri },
-                mapPlaces = mapPlaces.distinctBy { it.name },
-                toolModeUsed = toolMode,
-                model = MODEL_NAME,
-                isSuccess = true
+            return@withContext runWithModel(
+                modelName = PRIMARY_MODEL_NAME,
+                thinkingLevel = ThinkingLevel.LOW,
+                timeoutMs = PRIMARY_TIMEOUT_MS
             )
+        } catch (e: TimeoutCancellationException) {
+            Log.w(TAG, "Primary model $PRIMARY_MODEL_NAME timed out; failing over to $FALLBACK_MODEL_NAME", e)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "Primary model $PRIMARY_MODEL_NAME failed (${e.message}); failing over to $FALLBACK_MODEL_NAME")
+        }
+
+        try {
+            return@withContext runWithModel(
+                modelName = FALLBACK_MODEL_NAME,
+                thinkingLevel = ThinkingLevel.MINIMAL,
+                timeoutMs = FALLBACK_TIMEOUT_MS
+            )
+        } catch (e: TimeoutCancellationException) {
+            Log.e(TAG, "Fallback model $FALLBACK_MODEL_NAME timed out", e)
+            GroundingResponse(
+                text = "Live grounded search timed out. Please check your connection and try again.",
+                toolModeUsed = toolMode,
+                model = FALLBACK_MODEL_NAME,
+                isSuccess = false,
+                errorMessage = "Request timed out"
+            )
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.e(TAG, "Error executing grounded Gemini query: ${e.message}", e)
             GroundingResponse(
-                text = "Failed to fetch grounded results: ${e.localizedMessage ?: e.message}. Please check network connection.",
+                text = "Could not complete live grounded search: ${e.localizedMessage ?: e.message}. Please check network connection.",
                 toolModeUsed = toolMode,
+                model = FALLBACK_MODEL_NAME,
                 isSuccess = false,
-                errorMessage = e.message
+                errorMessage = e.localizedMessage ?: e.message
             )
         }
     }

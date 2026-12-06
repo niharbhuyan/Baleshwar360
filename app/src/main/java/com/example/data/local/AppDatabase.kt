@@ -31,13 +31,25 @@ import androidx.room.TypeConverters
         CitizenVoteEntity::class,
         CommunityNewsSubmissionEntity::class,
         DailyNewsWeatherUpdateEntity::class,
-        ScheduledTideAlertEntity::class
+        ScheduledTideAlertEntity::class,
+        GroundedAiQueryEntity::class,
+        SmartHubSnapshotEntity::class
     ],
-    version = 25,
+    version = 27,
     exportSchema = false
 )
 @TypeConverters(Converters::class)
 abstract class AppDatabase : RoomDatabase() {
+
+    /**
+     * Abstract getter method for auto-updated Baleshwar Smart Citizen Hub snapshots.
+     */
+    abstract fun smartHubSnapshotDao(): SmartHubSnapshotDao
+
+    /**
+     * Abstract getter method for locally cached Gemini Search & Maps Grounding SQLite history.
+     */
+    abstract fun groundedAiQueryDao(): GroundedAiQueryDao
 
     /**
      * Abstract getter method for Daily Public News & Weather Snapshot DAO.

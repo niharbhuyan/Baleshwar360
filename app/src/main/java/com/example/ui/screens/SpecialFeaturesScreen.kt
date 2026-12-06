@@ -1096,13 +1096,13 @@ fun SpecialFeaturesScreen(
             ),
             SpecialFeatureItem(
                 sheetType = UniqueFeatureSheetType.ODIA_PANJIKA_CALENDAR,
-                titleEn = "Baleswar Kohinoor Panjika Calendar",
-                titleOd = "ବାଲେଶ୍ୱର କୋହିନୂର ପାଞ୍ଜି ଓ ତିଥି ଦର୍ପଣ",
+                titleEn = "Odia, English & Hindi Calendars + Panjikas",
+                titleOd = "ଓଡ଼ିଆ, ଇଂରାଜୀ ଓ ହିନ୍ଦୀ କ୍ୟାଲେଣ୍ଡର (ଅଟୋ-ଅପଡେଟ୍)",
                 category = "Artisans & Heritage",
                 iconEmoji = "📅",
-                descriptionEn = "Traditional Odia solar month, Tithi, Nakshatra, Amrutabela, Rahukala, and coastal temple festival timings.",
-                descriptionOd = "ଖୀରଚୋରା ଗୋପୀନାଥ ଓ ଚନ୍ଦନେଶ୍ୱର ମନ୍ଦିର ନୀତି ସହିତ ଶୁଭବେଳା ଓ ତିଥି ବିବରଣୀ।",
-                tagText = "ASTRONOMICAL TITHI",
+                descriptionEn = "Auto-updating Odia (4 Panjikas), English (India/Odisha public & bank holidays), and Hindi Vikram Samvat Panchang with daily Tithi, Vrat & Muhurtas.",
+                descriptionOd = "୪ଟି ଓଡ଼ିଆ ପାଞ୍ଜି, ଇଂରାଜୀ ଛୁଟି କ୍ୟାଲେଣ୍ଡର ଓ ହିନ୍ଦୀ ବିକ୍ରମ ସମ୍ବତ ପଞ୍ଚାଙ୍ଗ — ମାସିକ କ୍ୟାଲେଣ୍ଡର, ତିଥି, ଏକାଦଶୀ ଓ ବିବାହ ମୁହୂର୍ତ୍ତ।",
+                tagText = "3 CALENDARS • AUTO-SYNC",
                 primaryColor = Color(0xFFFFFBEB),
                 borderColor = Color(0xFFFDE68A)
             ),

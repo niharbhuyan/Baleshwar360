@@ -350,6 +350,11 @@ fun ChandipurTideTimerSheet(
 
         Spacer(modifier = Modifier.height(14.dp))
 
+        // Interactive 48-Hour Chandipur Tidal Peak Visualization Chart (High/Low Peaks + Scrub Tooltip)
+        com.example.ui.components.Chandipur48HourTidalChartCard(language = language)
+
+        Spacer(modifier = Modifier.height(14.dp))
+
         // Daily Auto-Updated Tidal Clock & Safe Walk Window Table
         val dailyPulse = remember { com.example.data.daily.DailyUpdateEngine.getDailyPulse() }
         Card(

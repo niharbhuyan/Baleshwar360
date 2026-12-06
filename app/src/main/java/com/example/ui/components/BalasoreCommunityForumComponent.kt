@@ -388,8 +388,10 @@ object BalasoreCommunityForumRepository {
     }
 
     private suspend fun pushPostToFirestore(context: Context, post: ForumDiscussionPost) {
+        val path = "community_forum_posts/${post.postId}"
         try {
             if (FirebaseApp.getApps(context).isEmpty()) return
+            if (com.google.firebase.auth.FirebaseAuth.getInstance().currentUser == null) return
             val dbId = context.getString(com.example.R.string.firestore_database_id)
             val db = FirebaseFirestore.getInstance(dbId)
             val repliesMapList = post.replies.map { r ->
@@ -425,8 +427,14 @@ object BalasoreCommunityForumRepository {
                 .document(post.postId)
                 .set(data, SetOptions.merge())
                 .await()
-        } catch (_: Exception) {
-            // Gracefully keep in local Room/SharedPreferences store if Firestore is offline or restricted
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            com.example.data.firebase.handleFirestoreError(
+                e,
+                com.example.data.firebase.OperationType.WRITE,
+                path
+            )
         }
     }
 

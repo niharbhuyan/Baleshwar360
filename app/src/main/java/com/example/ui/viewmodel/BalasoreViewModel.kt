@@ -373,6 +373,8 @@ data class BalasoreUiState(
     val isFahrenheit: Boolean = false,
     val selectedForecastDayIndex: Int = 0,
     val activeFeatureSheet: UniqueFeatureSheetType? = null,
+    val smartCitizenHubInitialTab: com.example.data.model.SmartCitizenHubTab = com.example.data.model.SmartCitizenHubTab.TRAIN_TRACKER,
+    val citizenPlusInitialTab: com.example.data.model.CitizenPlusTab = com.example.data.model.CitizenPlusTab.RIVER_FLOOD,
     val initialDirectoryCategory: com.example.data.repository.DirectoryEntityCategory? = null,
     val initialBaleshwarMapLayer: com.example.data.maps.BaleshwarMapLayerFilter = com.example.data.maps.BaleshwarMapLayerFilter.ALL,
     val initialBaleshwarMapPinId: String? = null,
@@ -519,6 +521,8 @@ enum class UniqueFeatureSheetType {
     TOTO_AUTO_FARE_CARD,
     BALASORE_CAMPUS_CAREER_BOARD,
     BALASORE_AUTO_UPDATE_CENTER,
+    BALASORE_SMART_CITIZEN_HUB,
+    BALASORE_CITIZEN_PLUS_HUB,
     // 7 New Suites with Live Telemetry & Auto-Updates
     BALASORE_JUNCTION_RADAR,
     BALESWARI_PAAN_KRUSHI_MANDI,
@@ -2578,12 +2582,14 @@ class BalasoreViewModel(
         )
 
         viewModelScope.launch {
+            val searchOn = _uiState.value.isChatSearchGrounding
+            val mapsOn = _uiState.value.isChatMapsGrounding
             val response = geminiChatService.sendMultiTurnChat(
                 history = currentHistory,
                 userMessage = text,
                 model = _uiState.value.selectedChatModel,
-                enableSearchGrounding = _uiState.value.isChatSearchGrounding,
-                enableMapsGrounding = _uiState.value.isChatMapsGrounding,
+                enableSearchGrounding = searchOn,
+                enableMapsGrounding = mapsOn,
                 systemInstruction = _uiState.value.selectedChatRole.systemInstruction
             )
 
@@ -2591,6 +2597,62 @@ class BalasoreViewModel(
                 chatMessages = _uiState.value.chatMessages + response,
                 isChatLoading = false
             )
+
+            val modeTag = when {
+                searchOn && mapsOn -> GroundingToolMode.COMBINED.name
+                searchOn -> GroundingToolMode.SEARCH_ONLY.name
+                mapsOn -> GroundingToolMode.MAPS_ONLY.name
+                else -> "STANDARD"
+            }
+            persistGroundedQueryHistory(
+                query = text,
+                groundingMode = modeTag,
+                modelUsed = response.modelUsed ?: _uiState.value.selectedChatModel.modelId,
+                responseText = response.text,
+                searchQueries = response.searchQueries,
+                citationsCount = response.webCitations.size,
+                mapPlacesCount = response.mapPlaces.size
+            )
+        }
+    }
+
+    private fun persistGroundedQueryHistory(
+        query: String,
+        groundingMode: String,
+        modelUsed: String,
+        responseText: String,
+        searchQueries: List<String>,
+        citationsCount: Int,
+        mapPlacesCount: Int
+    ) {
+        val ctx = appContext ?: return
+        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            runCatching {
+                AppDatabase.getInstance(ctx).groundedAiQueryDao().insertQuery(
+                    com.example.data.local.GroundedAiQueryEntity(
+                        id = "gq_${System.currentTimeMillis()}_${query.hashCode().and(0x7fffffff)}",
+                        query = query.take(500),
+                        groundingMode = groundingMode.take(100),
+                        modelUsed = modelUsed.take(80),
+                        responseSummary = responseText.take(1000),
+                        searchQueriesJoined = searchQueries.joinToString(" | ").take(500),
+                        citationsCount = citationsCount,
+                        mapPlacesCount = mapPlacesCount,
+                        timestampMs = System.currentTimeMillis()
+                    )
+                )
+            }
+            runCatching {
+                val uid = com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid
+                if (!uid.isNullOrBlank()) {
+                    val fs = firestoreService ?: FirestoreService(ctx)
+                    fs.logGroundedQuery(
+                        userId = uid,
+                        query = query.take(500),
+                        groundingType = groundingMode.take(100)
+                    )
+                }
+            }
         }
     }
 
@@ -2686,6 +2748,17 @@ class BalasoreViewModel(
                         errorMessage = if (!response.isSuccess) response.errorMessage else null
                     )
                 )
+                if (response.isSuccess) {
+                    persistGroundedQueryHistory(
+                        query = query,
+                        groundingMode = mode.name,
+                        modelUsed = response.model,
+                        responseText = response.text,
+                        searchQueries = response.searchQueries,
+                        citationsCount = response.citations.size,
+                        mapPlacesCount = response.mapPlaces.size
+                    )
+                }
             } catch (e: Exception) {
                 _uiState.value = _uiState.value.copy(
                     groundingState = _uiState.value.groundingState.copy(
@@ -2700,6 +2773,30 @@ class BalasoreViewModel(
     fun openFeatureSheet(type: UniqueFeatureSheetType) {
         _uiState.value = _uiState.value.copy(
             activeFeatureSheet = type,
+            initialDirectoryCategory = null,
+            initialBaleshwarMapLayer = com.example.data.maps.BaleshwarMapLayerFilter.ALL,
+            initialBaleshwarMapPinId = null
+        )
+    }
+
+    fun openSmartCitizenHub(
+        tab: com.example.data.model.SmartCitizenHubTab = com.example.data.model.SmartCitizenHubTab.TRAIN_TRACKER
+    ) {
+        _uiState.value = _uiState.value.copy(
+            activeFeatureSheet = UniqueFeatureSheetType.BALASORE_SMART_CITIZEN_HUB,
+            smartCitizenHubInitialTab = tab,
+            initialDirectoryCategory = null,
+            initialBaleshwarMapLayer = com.example.data.maps.BaleshwarMapLayerFilter.ALL,
+            initialBaleshwarMapPinId = null
+        )
+    }
+
+    fun openCitizenPlusHub(
+        tab: com.example.data.model.CitizenPlusTab = com.example.data.model.CitizenPlusTab.RIVER_FLOOD
+    ) {
+        _uiState.value = _uiState.value.copy(
+            activeFeatureSheet = UniqueFeatureSheetType.BALASORE_CITIZEN_PLUS_HUB,
+            citizenPlusInitialTab = tab,
             initialDirectoryCategory = null,
             initialBaleshwarMapLayer = com.example.data.maps.BaleshwarMapLayerFilter.ALL,
             initialBaleshwarMapPinId = null
@@ -2989,6 +3086,17 @@ class BalasoreViewModel(
                 try {
                     tourismRepo?.refreshHotspots()
                 } catch (_: Throwable) {}
+                appContext?.let { ctx ->
+                    try {
+                        com.example.data.sync.OdiaCalendarPanjikaAutoUpdateEngine.refreshNow(ctx, forceNetwork = true)
+                    } catch (_: Throwable) {}
+                    try {
+                        com.example.data.sync.EnglishHindiCalendarAutoUpdateEngine.refreshNow(ctx, forceNetwork = true)
+                    } catch (_: Throwable) {}
+                    try {
+                        com.example.data.sync.BalasoreDynamicBackendSyncEngine.syncNow(ctx, forceNetwork = true)
+                    } catch (_: Throwable) {}
+                }
                 kotlinx.coroutines.delay(700)
                 val now = System.currentTimeMillis()
                 val timeStr = java.text.SimpleDateFormat("hh:mm a", java.util.Locale.getDefault()).format(java.util.Date(now))

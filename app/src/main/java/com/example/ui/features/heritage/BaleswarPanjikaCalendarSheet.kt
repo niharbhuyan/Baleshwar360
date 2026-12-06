@@ -108,7 +108,7 @@ fun BaleswarPanjikaCalendarSheet(
                     Spacer(modifier = Modifier.height(12.dp))
 
                     Text(
-                        text = if (language == AppLanguage.ODIA) "ବାଲେଶ୍ୱର ପାଞ୍ଜି ଓ ସଂସ୍କୃତି କ୍ୟାଲେଣ୍ଡର" else "Baleswar Panjika & Festival Pulse",
+                        text = if (language == AppLanguage.ODIA) "ଓଡ଼ିଆ, ଇଂରାଜୀ ଓ ହିନ୍ଦୀ କ୍ୟାଲେଣ୍ଡର ଏବଂ ପାଞ୍ଜି" else "Odia, English & Hindi Calendars + Panjikas",
                         style = MaterialTheme.typography.headlineSmall.copy(
                             fontWeight = FontWeight.ExtraBold,
                             color = Color.White
@@ -119,11 +119,11 @@ fun BaleswarPanjikaCalendarSheet(
 
                     Text(
                         text = if (language == AppLanguage.ODIA)
-                            "ଦୈନିକ ତିଥି, ନକ୍ଷତ୍ର, ଅମୃତବେଳା, ରାହୁକାଳ, ଚନ୍ଦନେଶ୍ୱର ଚଡ଼କ ଓ ବୋଇତ ବନ୍ଦାଣ ଲାଇଭ୍ କାଉଣ୍ଟଡାଉନ୍।"
+                            "୪ଟି ଓଡ଼ିଆ ପାଞ୍ଜି (କୋହିନୂର, ବିରଜା, ରାଧାରମଣ, ସାମନ୍ତ ଚନ୍ଦ୍ରଶେଖର), ଇଂରାଜୀ ଛୁଟି କ୍ୟାଲେଣ୍ଡର ଓ ହିନ୍ଦୀ ବିକ୍ରମ ସମ୍ବତ ପଞ୍ଚାଙ୍ଗ — ଅଟୋ-ଅପଡେଟ୍ ସହିତ।"
                         else
-                            "Authentic Odia astronomical almanac, live countdowns to Chadak Mela & Boita Bandana, and temple alati schedules.",
+                            "Auto-updating Odia Panjikas (4 editions), English Gregorian Calendar (India/Odisha public & bank holidays), and Hindi Vikram Samvat Panchang.",
                         style = MaterialTheme.typography.bodySmall.copy(
-                            color = Color.White.copy(alpha = 0.85f),
+                            color = Color.White.copy(alpha = 0.88f),
                             fontSize = 12.sp,
                             lineHeight = 17.sp
                         )
@@ -132,96 +132,11 @@ fun BaleswarPanjikaCalendarSheet(
             }
         }
 
-        // Today's Odia Almanac Card
+        // Interactive Monthly Odia Calendar + 4 Panjika Editions + Daily Panchanga Hub
         item {
-            Card(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(16.dp),
-                shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                border = BorderStroke(1.dp, Color(0xFFFED7AA)),
-                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
-            ) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = panjika.odiaYearMonth,
-                            style = MaterialTheme.typography.titleMedium.copy(
-                                fontWeight = FontWeight.Bold,
-                                color = Color(0xFF9A3412)
-                            )
-                        )
-                        Text(
-                            text = panjika.englishDate,
-                            style = MaterialTheme.typography.bodySmall.copy(
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                fontSize = 11.sp
-                            )
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.height(12.dp))
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        PanjikaPill(
-                            title = if (language == AppLanguage.ODIA) "ତିଥି" else "Tithi",
-                            value = if (language == AppLanguage.ODIA) panjika.odiaTithi else panjika.tithi,
-                            modifier = Modifier.weight(1f)
-                        )
-                        PanjikaPill(
-                            title = if (language == AppLanguage.ODIA) "ନକ୍ଷତ୍ର" else "Nakshatra",
-                            value = if (language == AppLanguage.ODIA) panjika.odiaNakshatra else panjika.nakshatra,
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.height(10.dp))
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        PanjikaPill(
-                            title = "Surya Udaya / Astha",
-                            value = "${panjika.suryaUdaya} - ${panjika.suryaAstha}",
-                            modifier = Modifier.weight(1f)
-                        )
-                        PanjikaPill(
-                            title = "Amruta Bela (ଶୁଭ ସମୟ)",
-                            value = panjika.amrutaBela.substringBefore("&").trim(),
-                            modifier = Modifier.weight(1f),
-                            highlightColor = Color(0xFF059669)
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.height(10.dp))
-
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = Color(0xFFFEF2F2),
-                        border = BorderStroke(1.dp, Color(0xFFFECACA)),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text(
-                            text = "Rahu Kala: ${panjika.rahuKala}",
-                            style = MaterialTheme.typography.bodySmall.copy(
-                                color = Color(0xFF991B1B),
-                                fontSize = 11.5.sp,
-                                fontWeight = FontWeight.SemiBold
-                            ),
-                            modifier = Modifier.padding(10.dp)
-                        )
-                    }
-                }
-            }
+            Spacer(modifier = Modifier.height(14.dp))
+            com.example.ui.components.OdiaCalendarsAndPanjikasHub(language = language)
+            Spacer(modifier = Modifier.height(10.dp))
         }
 
         // Section: Upcoming Balasore Cultural Festivals

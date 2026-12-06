@@ -163,13 +163,15 @@ object BalasoreApiKeys {
             }
         ),
         BalasoreApiKeyStatus(
-            serviceName = "Gemini AI Guide",
-            secretKeyName = "GEMINI_API_KEY",
-            isLiveKeyConfigured = isGeminiConfigured(),
-            activeProviderDescription = if (isGeminiConfigured()) {
+            serviceName = "Gemini AI Guide (Search & Maps)",
+            secretKeyName = "Firebase AI Logic",
+            isLiveKeyConfigured = isFirebaseAutoConfigured(context) || isGeminiConfigured(),
+            activeProviderDescription = if (isFirebaseAutoConfigured(context)) {
+                "Firebase AI Logic • Keyless Search & Maps Grounding"
+            } else if (isGeminiConfigured()) {
                 "Gemini Live API (Auto-Injected)"
             } else {
-                "Add GEMINI_API_KEY in AI Studio Secrets"
+                "Firebase AI Logic (App Check Protected)"
             }
         )
     )

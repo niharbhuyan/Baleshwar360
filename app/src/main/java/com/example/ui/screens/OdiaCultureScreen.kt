@@ -1110,35 +1110,8 @@ fun RemedialMantraCard(
  */
 @Composable
 fun OdiaPanjikaSection(language: AppLanguage) {
-    Column(modifier = Modifier.padding(16.dp)) {
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(20.dp),
-            colors = CardDefaults.cardColors(containerColor = Color.White),
-            border = BorderStroke(1.5.dp, Color(0xFFFED7AA))
-        ) {
-            Column(modifier = Modifier.padding(18.dp)) {
-                Text(
-                    text = "📜 ଶ୍ରୀ ଜଗନ୍ନାଥ ପାଞ୍ଜି ଓ କାଳଦର୍ଶୀ",
-                    style = MaterialTheme.typography.titleMedium.copy(
-                        fontWeight = FontWeight.Black,
-                        color = Color(0xFF78350F)
-                    )
-                )
-
-                Spacer(modifier = Modifier.height(12.dp))
-
-                PanjikaItemRow("ଓଡ଼ିଆ ସାଲ", "୧୪୩୨ ସାଲ (Odia Sal 1432)")
-                PanjikaItemRow("ମାସ", "ଆଶ୍ୱିନ ମାସ (Ashwina Masa)")
-                PanjikaItemRow("ପକ୍ଷ", "ଶୁକ୍ଳ ପକ୍ଷ (Shukla Paksha)")
-                PanjikaItemRow("ତିଥି", "ଦ୍ୱାଦଶୀ (Dwadashi)")
-                PanjikaItemRow("ନକ୍ଷତ୍ର", "ଶ୍ରବଣା (Shravana)")
-                PanjikaItemRow("ଯୋଗ", "ସିଦ୍ଧି ଯୋଗ (Siddhi Yoga)")
-                PanjikaItemRow("କରଣ", "ବବ କରଣ (Bava Karana)")
-                PanjikaItemRow("ଚନ୍ଦ୍ର ରାଶି", "ମକର ରାଶି (Makara Rasi)")
-                PanjikaItemRow("ଚନ୍ଦ୍ରାଷ୍ଟମ", "ମିଥୁନ ରାଶି (Gemini caution)")
-            }
-        }
+    Column(modifier = Modifier.padding(vertical = 8.dp)) {
+        com.example.ui.components.OdiaCalendarsAndPanjikasHub(language = language)
     }
 }
 

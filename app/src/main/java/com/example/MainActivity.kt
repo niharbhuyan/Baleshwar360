@@ -351,6 +351,11 @@ class MainActivity : ComponentActivity() {
                         SyncManager.triggerImmediateEssentialSync(appCtx)
                         SyncManager.startProactiveBatteryMonitoring(appCtx)
                         com.example.data.sync.HourlyMultiSourceNewsSyndicator.scheduleHourlyAutoPull(appCtx)
+                        com.example.data.sync.BalasoreSmartHubAutoUpdateEngine.scheduleAutoUpdates(appCtx)
+                        com.example.data.sync.BalasoreCitizenPlusAutoUpdateEngine.scheduleAutoUpdates(appCtx)
+                        com.example.data.sync.BalasoreDynamicBackendSyncEngine.scheduleAutoUpdates(appCtx)
+                        com.example.data.sync.OdiaCalendarPanjikaAutoUpdateEngine.scheduleAutoUpdates(appCtx)
+                        com.example.data.sync.EnglishHindiCalendarAutoUpdateEngine.scheduleAutoUpdates(appCtx)
                     } catch (t: Throwable) {
                         Log.w("MainActivity", "SyncManager schedulePeriodicSync fallback: ${t.message}")
                     }
@@ -1382,6 +1387,8 @@ fun BalasoreApp(
                             onNavigateToWeather = { viewModel.selectTab(3) },
                             onNavigateToSpecialFeatures = { viewModel.selectTab(1) },
                             onOpenFeatureSheet = { viewModel.openFeatureSheet(it) },
+                            onOpenSmartCitizenHub = { tab -> viewModel.openSmartCitizenHub(tab) },
+                            onOpenCitizenPlusHub = { tab -> viewModel.openCitizenPlusHub(tab) },
                             itineraryItems = uiState.itineraryItems,
                             liveEmergencyAlerts = uiState.liveEmergencyAlerts,
                             dismissedAlertIds = uiState.dismissedAlertIds,
@@ -2331,6 +2338,20 @@ fun BalasoreApp(
                         },
                         onClose = { viewModel.closeFeatureSheet() },
                         onOpenFeatureSheet = { viewModel.openFeatureSheet(it) }
+                    )
+                }
+                UniqueFeatureSheetType.BALASORE_SMART_CITIZEN_HUB -> {
+                    com.example.ui.features.smarthub.BalasoreSmartCitizenHubSheet(
+                        language = uiState.language,
+                        initialTab = uiState.smartCitizenHubInitialTab,
+                        onClose = { viewModel.closeFeatureSheet() }
+                    )
+                }
+                UniqueFeatureSheetType.BALASORE_CITIZEN_PLUS_HUB -> {
+                    com.example.ui.features.citizenplus.BalasoreCitizenPlusSheet(
+                        language = uiState.language,
+                        initialTab = uiState.citizenPlusInitialTab,
+                        onClose = { viewModel.closeFeatureSheet() }
                     )
                 }
                 UniqueFeatureSheetType.BALASORE_JUNCTION_RADAR -> {

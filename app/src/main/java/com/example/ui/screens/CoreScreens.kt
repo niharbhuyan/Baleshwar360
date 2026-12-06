@@ -63,6 +63,7 @@ import com.example.ui.components.TourismEditorialHeroCard
 import com.example.ui.components.TourismSectionMode
 import com.example.ui.components.TourismSectionSwitcher
 import com.example.ui.components.WeatherAtmosphereHeaderCard
+import com.example.ui.components.OdiaCalendarPanjikaDashboardCard
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -212,6 +213,8 @@ fun TourismScreen(
     onNavigateToWeather: () -> Unit = {},
     onNavigateToSpecialFeatures: () -> Unit = {},
     onOpenFeatureSheet: (UniqueFeatureSheetType) -> Unit = {},
+    onOpenSmartCitizenHub: (com.example.data.model.SmartCitizenHubTab) -> Unit = {},
+    onOpenCitizenPlusHub: (com.example.data.model.CitizenPlusTab) -> Unit = {},
     itineraryItems: List<ItineraryItemEntity> = emptyList(),
     liveEmergencyAlerts: List<EmergencyAlertDto> = emptyList(),
     dismissedAlertIds: Set<String> = emptySet(),
@@ -341,6 +344,21 @@ fun TourismScreen(
                     try {
                         com.example.data.sync.SyncManager.triggerImmediateEssentialSync(context)
                     } catch (_: Throwable) {}
+                    try {
+                        com.example.data.sync.BalasoreSmartHubAutoUpdateEngine.refreshAllModules(context, forceNetwork = true)
+                    } catch (_: Throwable) {}
+                    try {
+                        com.example.data.sync.BalasoreCitizenPlusAutoUpdateEngine.refreshAllModules(context, forceNetwork = true)
+                    } catch (_: Throwable) {}
+                    try {
+                        com.example.data.sync.BalasoreDynamicBackendSyncEngine.syncNow(context, forceNetwork = true)
+                    } catch (_: Throwable) {}
+                    try {
+                        com.example.data.sync.OdiaCalendarPanjikaAutoUpdateEngine.refreshNow(context, forceNetwork = true)
+                    } catch (_: Throwable) {}
+                    try {
+                        com.example.data.sync.EnglishHindiCalendarAutoUpdateEngine.refreshNow(context, forceNetwork = true)
+                    } catch (_: Throwable) {}
                 }
                 kotlinx.coroutines.delay(650L)
                 isDashboardPullRefreshing = false
@@ -440,7 +458,9 @@ fun TourismScreen(
                         putExtra(Intent.EXTRA_SUBJECT, "Share Baleshwar 360")
                         putExtra(Intent.EXTRA_TEXT, shareBody)
                     }
-                    context.startActivity(Intent.createChooser(sendIntent, "Share Baleshwar 360"))
+                    runCatching {
+                        context.startActivity(Intent.createChooser(sendIntent, "Share Baleshwar 360"))
+                    }
                 }
             )
         }
@@ -453,6 +473,18 @@ fun TourismScreen(
                 onOpenWeather = onNavigateToWeather,
                 onOpenBusTracker = { onOpenFeatureSheet(UniqueFeatureSheetType.LOCAL_BUS_TRACKER) },
                 onOpenSos = { onOpenFeatureSheet(UniqueFeatureSheetType.OFFLINE_CYCLONE_SOS_BEACON) }
+            )
+        }
+
+        // 1-Panjika. Live Auto-Updating Odia Calendar & Multi-Edition Panjika Card
+        item {
+            OdiaCalendarPanjikaDashboardCard(
+                language = language,
+                onOpenFullPanjikaHub = {
+                    BalasoreHapticHelper.vibrateButtonClick(context)
+                    onOpenFeatureSheet(UniqueFeatureSheetType.ODIA_PANJIKA_CALENDAR)
+                },
+                modifier = Modifier.padding(horizontal = 16.dp)
             )
         }
 
@@ -469,6 +501,49 @@ fun TourismScreen(
         }
 
         if (activeSectionMode == TourismSectionMode.DISCOVER) {
+            // Interactive Balasore Tourism Location Pin Map & Get Directions Explorer
+            item {
+                com.example.ui.features.tourism.BalasoreTourismInteractivePinExplorer(
+                    hotspots = filteredHotspots.ifEmpty { effectiveHotspots },
+                    isOdia = isOdia,
+                    onOpenSpotDetails = { selectedDetailHotspot = it },
+                    onOpenFullMap = { onOpenFeatureSheet(UniqueFeatureSheetType.OSM_OFFLINE_TOURISM_MAP) }
+                )
+            }
+
+            // Real-Time Balasore News & Weather Mobile Dashboard Card (Live Open-Meteo/OWM + Regional News)
+            item {
+                com.example.ui.components.BalasoreDailyNewsWeatherDashboardCard(
+                    language = language,
+                    onOpenFullWeather = onNavigateToWeather,
+                    onOpenNewsArticleFallback = {
+                        onOpenFeatureSheet(UniqueFeatureSheetType.BALASORE_AUTO_UPDATE_CENTER)
+                    }
+                )
+            }
+
+            // Baleshwar Smart Citizen Hub (7 Auto-Updating Hyper-Local Modules)
+            item {
+                com.example.ui.features.smarthub.BalasoreSmartCitizenHubLauncherCard(
+                    isOdia = isOdia,
+                    onOpenTab = { tab ->
+                        BalasoreHapticHelper.vibrateButtonClick(context)
+                        onOpenSmartCitizenHub(tab)
+                    }
+                )
+            }
+
+            // Baleshwar Citizen Plus (7 Auto-Updating Civic, Flood, OPD, Bus, Schemes, Krishi & Community Tools)
+            item {
+                com.example.ui.features.citizenplus.BalasoreCitizenPlusLauncherCard(
+                    isOdia = isOdia,
+                    onOpenTab = { tab ->
+                        BalasoreHapticHelper.vibrateButtonClick(context)
+                        onOpenCitizenPlusHub(tab)
+                    }
+                )
+            }
+
             // Spotlight Rail
             item {
                 BalasoreTourismSpotlightDashboard(
@@ -862,7 +937,7 @@ fun TourismScreen(
 
                         Spacer(modifier = Modifier.height(12.dp))
 
-                        // Clean Primary Action Row
+                        // Clean Primary Action Row with Location Pin + Get Directions Mapping API CTA
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -870,24 +945,12 @@ fun TourismScreen(
                         ) {
                             Button(
                                 onClick = {
-                                    val gmmIntentUri = Uri.parse("google.navigation:q=$spotLat,$spotLng")
-                                    val mapIntent = Intent(Intent.ACTION_VIEW, gmmIntentUri).apply {
-                                        setPackage("com.google.android.apps.maps")
-                                    }
-                                    runCatching {
-                                        context.startActivity(mapIntent)
-                                    }.recoverCatching {
-                                        context.startActivity(
-                                            Intent(Intent.ACTION_VIEW, Uri.parse("geo:$spotLat,$spotLng?q=${Uri.encode(spot.name)}"))
-                                        )
-                                    }.recoverCatching {
-                                        context.startActivity(
-                                            Intent(
-                                                Intent.ACTION_VIEW,
-                                                Uri.parse("https://www.google.com/maps/dir/?api=1&destination=$spotLat,$spotLng")
-                                            )
-                                        )
-                                    }
+                                    com.example.data.model.BalasoreMappingDirectionsHelper.launchGetDirections(
+                                        context = context,
+                                        name = spot.name,
+                                        latitude = spotLat,
+                                        longitude = spotLng
+                                    )
                                 },
                                 shape = RoundedCornerShape(12.dp),
                                 contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
@@ -899,7 +962,7 @@ fun TourismScreen(
                             ) {
                                 Icon(Icons.Default.Navigation, contentDescription = null, modifier = Modifier.size(15.dp))
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text(if (isOdia) "ଦିଗନିର୍ଦ୍ଦେଶ" else "Navigate", style = MaterialTheme.typography.labelLarge)
+                                Text(if (isOdia) "ଦିଗନିର୍ଦ୍ଦେଶ" else "Get Directions", style = MaterialTheme.typography.labelLarge)
                             }
 
                             OutlinedButton(
@@ -2642,6 +2705,9 @@ fun WeatherScreen(
                             }
                         }
                     }
+                }
+                item {
+                    com.example.ui.components.Chandipur48HourTidalChartCard(language = language)
                 }
                 item {
                     ChandipurTidalAnalyticsDashboard(language = language)

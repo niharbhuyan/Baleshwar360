@@ -361,6 +361,97 @@
         "updatedAt": { "type": "string", "format": "date-time", "description": "Server update timestamp" }
       },
       "required": ["userId", "title", "locationName", "category", "notes", "moodTag", "rating", "createdAt", "updatedAt"]
+    },
+    "FeedbackReport": {
+      "title": "FeedbackReport",
+      "description": "Authenticated citizen app feedback, bug report, or municipal suggestion",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Feedback document ID" },
+        "type": { "type": "string", "description": "FeedbackType enum name" },
+        "category": { "type": "string", "description": "Feedback category" },
+        "categoryArea": { "type": "string", "description": "Feedback area" },
+        "title": { "type": "string", "description": "Short feedback title" },
+        "description": { "type": "string", "description": "Detailed feedback notes" },
+        "userName": { "type": "string", "description": "Submitter name" },
+        "contactInfo": { "type": "string", "description": "Optional contact info" },
+        "contactEmailOrPhone": { "type": "string", "description": "Optional contact alias" },
+        "locality": { "type": "string", "description": "Balasore locality" },
+        "rating": { "type": "integer", "description": "Star rating 1-5" },
+        "timestamp": { "type": "integer", "description": "Submission epoch timestamp" },
+        "timestampMillis": { "type": "integer", "description": "Submission epoch ms alias" },
+        "status": { "type": "string", "description": "Moderation status" },
+        "devicePlatform": { "type": "string", "description": "Client platform" }
+      },
+      "required": ["id", "type", "category", "title", "description", "userName", "locality", "rating", "timestamp", "status"]
+    },
+    "CitizenVote": {
+      "title": "CitizenVote",
+      "description": "Authenticated citizen poll vote for Balasore civic initiatives",
+      "type": "object",
+      "properties": {
+        "pollId": { "type": "string", "description": "Poll identifier" },
+        "optionId": { "type": "string", "description": "Selected option ID" },
+        "optionLabel": { "type": "string", "description": "Selected option label" },
+        "userId": { "type": "string", "description": "Authenticated voter Firebase Auth UID" },
+        "votedAtTimestamp": { "type": "integer", "description": "Vote epoch timestamp" },
+        "initiativeCategory": { "type": "string", "description": "Civic category" },
+        "source": { "type": "string", "description": "Client source identifier" }
+      },
+      "required": ["pollId", "optionId", "optionLabel", "userId", "votedAtTimestamp", "initiativeCategory"]
+    },
+    "BloodDonorProfile": {
+      "title": "BloodDonorProfile",
+      "description": "Opt-in community blood donor profile for FMMCH and DHH Balasore",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Donor document ID" },
+        "userId": { "type": "string", "description": "Authenticated donor Firebase Auth UID" },
+        "name": { "type": "string", "description": "Donor display name" },
+        "bloodGroup": { "type": "string", "description": "Blood group (O+, O-, A+, A-, B+, B-, AB+, AB-)" },
+        "hospitalPreference": { "type": "string", "description": "FMMCH, DHH Balasore, or Both" },
+        "locality": { "type": "string", "description": "Balasore locality" },
+        "phone": { "type": "string", "description": "Contact phone number" },
+        "isAvailableNow": { "type": "boolean", "description": "Whether donor is currently eligible/available" },
+        "updatedAtMs": { "type": "integer", "description": "Last update timestamp ms" }
+      },
+      "required": ["id", "userId", "name", "bloodGroup", "hospitalPreference", "locality", "phone", "isAvailableNow", "updatedAtMs"]
+    },
+    "LocalOpportunityListing": {
+      "title": "LocalOpportunityListing",
+      "description": "Community listing for Balasore student PGs, local jobs, and verified technicians",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Listing document ID" },
+        "userId": { "type": "string", "description": "Poster Firebase Auth UID" },
+        "category": { "type": "string", "description": "PG_HOSTEL, LOCAL_JOB, or TECHNICIAN" },
+        "title": { "type": "string", "description": "Listing title" },
+        "locality": { "type": "string", "description": "Balasore locality or estate" },
+        "priceOrSalary": { "type": "string", "description": "Rent, monthly salary, or visit charge" },
+        "contactName": { "type": "string", "description": "Contact person name" },
+        "phone": { "type": "string", "description": "Contact phone number" },
+        "details": { "type": "string", "description": "Listing description" },
+        "createdAtMs": { "type": "integer", "description": "Creation epoch ms" }
+      },
+      "required": ["id", "userId", "category", "title", "locality", "priceOrSalary", "contactName", "phone", "details", "createdAtMs"]
+    },
+    "LostAndFoundItem": {
+      "title": "LostAndFoundItem",
+      "description": "Community Lost & Found post for Balasore citizens.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Document ID" },
+        "userId": { "type": "string", "description": "Author Firebase Auth UID" },
+        "postType": { "type": "string", "description": "LOST or FOUND" },
+        "itemTitle": { "type": "string", "description": "Short item description" },
+        "locality": { "type": "string", "description": "Balasore area or landmark" },
+        "details": { "type": "string", "description": "Additional recovery details" },
+        "contactName": { "type": "string", "description": "Reporter name" },
+        "contactHint": { "type": "string", "description": "Safe handover desk or contact hint" },
+        "status": { "type": "string", "description": "OPEN or RESOLVED" },
+        "createdAtMs": { "type": "integer", "description": "Creation epoch ms" }
+      },
+      "required": ["id", "userId", "postType", "itemTitle", "locality", "details", "contactName", "contactHint", "status", "createdAtMs"]
     }
   },
   "firestore": {
@@ -416,6 +507,14 @@
       "schema": "FirestoreUserReport",
       "description": "Real-time citizen civic issue and infrastructure reports"
     },
+    "/feedback/{feedbackId}": {
+      "schema": "FeedbackReport",
+      "description": "Authenticated citizen app feedback and municipal suggestions"
+    },
+    "/citizen_votes/{voteId}": {
+      "schema": "CitizenVote",
+      "description": "Authenticated citizen poll votes on Balasore civic initiatives"
+    },
     "/news_article_views/{articleId}": {
       "schema": "NewsArticleViewCount",
       "description": "Trending news article view counts"
@@ -439,6 +538,18 @@
     "/tourism_hotspots/{spotId}": {
       "schema": "TourismHotspot",
       "description": "Curated Balasore tourism landmarks with images and geolocation coordinates"
+    },
+    "/blood_donors/{donorId}": {
+      "schema": "BloodDonorProfile",
+      "description": "Authenticated opt-in Balasore community blood donors"
+    },
+    "/local_listings/{listingId}": {
+      "schema": "LocalOpportunityListing",
+      "description": "Balasore PG/hostel rentals, local jobs, and verified technician listings"
+    },
+    "/lost_and_found_items/{itemId}": {
+      "schema": "LostAndFoundItem",
+      "description": "Balasore community Lost & Found recovery alerts"
     }
   }
 }

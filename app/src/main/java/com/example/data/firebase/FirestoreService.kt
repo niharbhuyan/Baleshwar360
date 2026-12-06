@@ -1090,33 +1090,51 @@ class FirestoreService(
     }
 
     /**
-     * Sync citizen voice vote to Firestore 'citizen_votes' collection.
+     * Sync citizen voice vote to Firestore 'citizen_votes' collection when signed in.
+     * Local Room votes remain intact for signed-out guests.
      */
     suspend fun saveCitizenVote(vote: com.example.data.local.CitizenVoteEntity): Result<Unit> = withContext(Dispatchers.IO) {
+        val currentFbUid = try {
+            if (FirebaseApp.getApps(context).isNotEmpty()) {
+                FirebaseAuth.getInstance().currentUser?.uid
+            } else {
+                null
+            }
+        } catch (_: Exception) {
+            null
+        }
+        val db = getSignedInFirestore()
+        if (db == null || (requireClientAuthMatch && currentFbUid == null)) {
+            Log.i("FirestoreService", "Citizen vote kept locally (sign in with Google for cloud sync).")
+            return@withContext Result.success(Unit)
+        }
+        val effectiveUid = (currentFbUid ?: vote.userId ?: "authenticated_citizen").take(128)
+        val docId = "${effectiveUid}_${vote.pollId}".take(128)
+        val path = "citizen_votes/$docId"
         try {
-            val db = firestore ?: return@withContext Result.failure(Exception("Firestore not initialized"))
-            val docId = "${vote.userId ?: "anon"}_${vote.pollId}"
             val docRef = db.collection("citizen_votes").document(docId)
             val data = hashMapOf(
-                "pollId" to vote.pollId,
-                "optionId" to vote.optionId,
-                "optionLabel" to vote.optionLabel,
-                "userId" to (vote.userId ?: "anonymous_citizen"),
+                "pollId" to vote.pollId.take(128),
+                "optionId" to vote.optionId.take(128),
+                "optionLabel" to vote.optionLabel.ifBlank { vote.optionId }.take(200),
+                "userId" to effectiveUid,
                 "votedAtTimestamp" to vote.votedAtTimestamp,
-                "initiativeCategory" to vote.initiativeCategory,
+                "initiativeCategory" to vote.initiativeCategory.take(100),
                 "source" to "BALASORE_360_CITY_ESSENTIALS"
             )
             docRef.set(data, SetOptions.merge()).await()
             Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
-            Log.w("FirestoreService", "Error syncing citizen vote to Firestore: ${e.message}")
+            handleFirestoreError(e, OperationType.WRITE, path)
             Result.failure(e)
         }
     }
 
     /**
      * Tracks and increments news article view counts in local storage and Firestore ('news_article_views')
-     * to power the 'Trending' news category tab.
+     * when signed in, to power the 'Trending' news category tab.
      */
     suspend fun incrementArticleViewCount(
         articleId: String,
@@ -1131,13 +1149,14 @@ class FirestoreService(
         prefs.edit().putInt("views_$articleId", updated).apply()
         updateInMemoryViewCount(articleId, updated)
 
+        val path = "news_article_views/$articleId"
         try {
-            val db = firestore
+            val db = getSignedInFirestore()
             if (db != null) {
                 val data = hashMapOf(
-                    "articleId" to articleId,
-                    "title" to title,
-                    "category" to category,
+                    "articleId" to articleId.take(128),
+                    "title" to title.take(300),
+                    "category" to category.take(50),
                     "viewCount" to updated,
                     "lastViewedAt" to System.currentTimeMillis()
                 )
@@ -1146,8 +1165,10 @@ class FirestoreService(
                     .set(data, SetOptions.merge())
                     .await()
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
-            Log.w("FirestoreService", "Article view count synced locally (Firestore notice: ${e.message})")
+            handleFirestoreError(e, OperationType.WRITE, path)
         }
         updated
     }

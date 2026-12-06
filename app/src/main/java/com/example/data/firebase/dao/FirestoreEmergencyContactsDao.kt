@@ -3,11 +3,16 @@ package com.example.data.firebase.dao
 import android.content.Context
 import android.util.Log
 import com.example.R
+import com.example.data.firebase.OperationType
+import com.example.data.firebase.handleFirestoreError
 import com.example.data.model.FirestoreEmergencyContactEntity
+import com.google.firebase.FirebaseApp
+import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.Query
 import com.google.firebase.firestore.SetOptions
 import com.google.firebase.firestore.snapshots
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
@@ -35,6 +40,12 @@ class FirestoreEmergencyContactsDao(private val context: Context) {
     private val emergencyCollection
         get() = db?.collection(COLLECTION_NAME)
 
+    private fun isSignedIn(): Boolean = try {
+        FirebaseApp.getApps(context).isNotEmpty() && FirebaseAuth.getInstance().currentUser != null
+    } catch (_: Exception) {
+        false
+    }
+
     /**
      * Real-time Flow observing all official emergency services sorted by priority.
      */
@@ -48,7 +59,8 @@ class FirestoreEmergencyContactsDao(private val context: Context) {
                 }
             }
             .catch { e ->
-                Log.e(TAG, "Error observing emergency contacts: ${e.message}")
+                if (e is CancellationException) throw e
+                handleFirestoreError(e, OperationType.LIST, COLLECTION_NAME)
                 emit(emptyList())
             }
             .flowOn(Dispatchers.IO)
@@ -68,7 +80,8 @@ class FirestoreEmergencyContactsDao(private val context: Context) {
                 }
             }
             .catch { e ->
-                Log.e(TAG, "Error observing contacts by category $category: ${e.message}")
+                if (e is CancellationException) throw e
+                handleFirestoreError(e, OperationType.LIST, COLLECTION_NAME)
                 emit(emptyList())
             }
             .flowOn(Dispatchers.IO)
@@ -85,36 +98,47 @@ class FirestoreEmergencyContactsDao(private val context: Context) {
                 FirestoreEmergencyContactEntity.fromFirestoreMap(doc.data ?: emptyMap()).copy(id = doc.id)
             }
             Result.success(list)
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
-            Log.e(TAG, "fetchAllContacts error: ${e.message}")
+            handleFirestoreError(e, OperationType.LIST, COLLECTION_NAME)
             Result.failure(e)
         }
     }
 
     /**
-     * Inserts or updates an emergency service contact in Firestore.
+     * Inserts or updates an emergency service contact in Firestore (requires sign-in).
      */
     suspend fun saveContact(contact: FirestoreEmergencyContactEntity): Result<String> = withContext(Dispatchers.IO) {
+        val col = emergencyCollection ?: return@withContext Result.failure(Exception("Firestore not initialized"))
+        if (!isSignedIn()) {
+            return@withContext Result.failure(IllegalStateException("Sign in with Google to update emergency contacts."))
+        }
+        val docId = contact.id.ifBlank { col.document().id }
+        val path = "$COLLECTION_NAME/$docId"
         try {
-            val col = emergencyCollection ?: return@withContext Result.failure(Exception("Firestore not initialized"))
-            val docId = contact.id.ifBlank { col.document().id }
             val itemToSave = contact.copy(id = docId, updatedAt = System.currentTimeMillis())
             col.document(docId).set(itemToSave.toFirestoreMap(), SetOptions.merge()).await()
             Log.d(TAG, "Emergency contact saved: $docId")
             Result.success(docId)
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
-            Log.e(TAG, "Error saving emergency contact: ${e.message}")
+            handleFirestoreError(e, OperationType.WRITE, path)
             Result.failure(e)
         }
     }
 
     /**
      * Seeds initial verified Balasore emergency services (FM MCH, DHH, Town Police, Marine Police, Shelters)
-     * into Firestore if the collection is currently empty.
+     * into Firestore if the collection is currently empty and the user is signed in.
      */
     suspend fun seedInitialContactsIfEmpty(contacts: List<FirestoreEmergencyContactEntity>): Result<Int> = withContext(Dispatchers.IO) {
         try {
             val col = emergencyCollection ?: return@withContext Result.failure(Exception("Firestore not initialized"))
+            if (!isSignedIn()) {
+                return@withContext Result.success(0)
+            }
             val existing = col.limit(1).get().await()
             if (!existing.isEmpty) {
                 return@withContext Result.success(0)
@@ -131,8 +155,10 @@ class FirestoreEmergencyContactsDao(private val context: Context) {
             batch.commit().await()
             Log.i(TAG, "Successfully seeded $count emergency contacts into Firestore 'emergency_contacts'")
             Result.success(count)
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
-            Log.w(TAG, "Failed seeding emergency contacts: ${e.message}")
+            handleFirestoreError(e, OperationType.WRITE, COLLECTION_NAME)
             Result.failure(e)
         }
     }

@@ -1,25 +1,22 @@
 package com.example.data.remote
 
 import android.util.Log
-import com.example.BuildConfig
 import com.google.firebase.Firebase
+import com.google.firebase.ai.GenerativeModel
 import com.google.firebase.ai.ai
+import com.google.firebase.ai.type.ThinkingLevel
+import com.google.firebase.ai.type.Tool
 import com.google.firebase.ai.type.content
+import com.google.firebase.ai.type.generationConfig
+import com.google.firebase.ai.type.thinkingConfig
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
-import okhttp3.MediaType.Companion.toMediaType
-import okhttp3.OkHttpClient
-import okhttp3.Request
-import okhttp3.RequestBody.Companion.toRequestBody
-import org.json.JSONArray
-import org.json.JSONObject
-import java.util.concurrent.TimeUnit
 
 enum class GeminiChatModel(val modelId: String, val displayName: String, val description: String) {
-    FLASH("gemini-3.8-flash", "Gemini 3.8 Flash", "General tasks, Odia/English Concierge & Tide Trip Planning"),
+    FLASH("gemini-4-hydrogen", "Gemini 4 Hydrogen", "Primary grounded Odia/English Concierge with Search & Maps"),
     PRO("gemini-4-argon", "Gemini 4 Argon", "Complex reasoning, travel planning & deep heritage history"),
     LITE("gemini-3.5-flash-lite", "Gemini 3.5 Flash-Lite", "Ultra-fast response for instant Balasore questions")
 }
@@ -55,33 +52,39 @@ object ChatRolePersonas {
         title = "Tourism & Heritage Guide",
         odiaTitle = "ପର୍ଯ୍ୟଟନ ଓ ଐତିହ୍ୟ ଗାଇଡ୍",
         iconEmoji = "🛕",
-        systemInstruction = "You are the authoritative Baleshwar 360 Tourism & Heritage AI Concierge. You assist tourists and locals in both Odia (ଓଡ଼ିଆ) and English in discovering Chandipur's receding sea, Kuldiha wildlife sanctuary, Remuna Khirachora Gopinatha temple, Panchalingeswar hill stream, Nilagiri Palace, Raibania fort, and local Odia GI crafts & delicacies (Remuna Khira Gaja, Nilagiri stone carving, Mirzapur bell metal). Provide vivid, culturally respectful and practical advice."
+        systemInstruction = "You are the authoritative Baleshwar 360 Tourism & Heritage AI Concierge. You assist tourists and locals in both Odia (ଓଡ଼ିଆ) and English in discovering Chandipur's receding sea, Kuldiha wildlife sanctuary, Remuna Khirachora Gopinatha temple, Panchalingeswar hill stream, Nilagiri Palace, Raibania fort, hotels, restaurants, and local Odia GI crafts & delicacies (Remuna Khira Gaja, Nilagiri stone carving, Mirzapur bell metal). Use Google Search and Google Maps grounding when enabled."
     )
 
     val WEATHER_TIDES = ChatRolePersona(
         title = "Coastal Weather & Tides",
         odiaTitle = "ପାଣିପାଗ ଓ ସମୁଦ୍ର ଭଟ୍ଟା ସହାୟକ",
         iconEmoji = "🌊",
-        systemInstruction = "You are the Baleshwar 360 Maritime & Meteorological Specialist. You advise in Odia and English on Chandipur tidal walking safety, Bay of Bengal sea state, INCOIS swell heights, cyclone preparedness, flood gauge levels on Subarnarekha (Rajghat) and Budhabalanga (NH-16 Govindpur), and block-level evacuation routes (Bhograi, Baliapal, Basta, Remuna, Sadar)."
+        systemInstruction = "You are the Baleshwar 360 Maritime & Meteorological Specialist. You advise in Odia and English on Chandipur tidal walking safety, Bay of Bengal sea state, INCOIS swell heights, cyclone preparedness, flood gauge levels on Subarnarekha (Rajghat) and Budhabalanga (NH-16 Govindpur), and block-level evacuation routes (Bhograi, Baliapal, Basta, Remuna, Sadar). Use live Google Search and Google Maps grounding when enabled."
     )
 
     val CIVIC_HEALTH = ChatRolePersona(
         title = "Civic & Healthcare Advisor",
         odiaTitle = "ଜନସେବା ଓ ସ୍ୱାସ୍ଥ୍ୟ ସହାୟକ",
         iconEmoji = "🏥",
-        systemInstruction = "You are the Baleshwar 360 Civic & Emergency Healthcare Assistant. You provide bilingual Odia and English guidance on accessing FMMCH Medical College, District Headquarters Hospital (DHH), 24x7 pharmacies with anti-snake venom, blood bank facilities, cyclone shelters, and Balasore Municipality ward services."
+        systemInstruction = "You are the Baleshwar 360 Civic & Emergency Healthcare Assistant. You provide bilingual Odia and English guidance on accessing FMMCH Medical College, District Headquarters Hospital (DHH), 24x7 chemists & pharmacies (allopathic, homeopathy, ayurvedic), blood bank facilities, cyclone shelters, government offices, and Balasore Municipality ward services. Use Google Search and Google Maps grounding when enabled."
     )
 
     val all = listOf(TOURISM_GUIDE, WEATHER_TIDES, CIVIC_HEALTH)
 }
 
 /**
- * Service for Gemini multi-turn chat via Firebase AI Logic (Firebase.ai), model switching, and cultural audio.
+ * Keyless Firebase AI Logic (`Firebase.ai`) multi-turn chat service with:
+ * - Real Google Search Grounding (`Tool.googleSearch()`)
+ * - Real Google Maps Grounding (`Tool.googleMaps()`)
+ * - `gemini-4-hydrogen` (`ThinkingLevel.LOW`) primary + `gemini-3.5-flash-lite` (`ThinkingLevel.MINIMAL`) failover
+ * - Real `GroundingMetadata` citation and place extraction
  */
 class GeminiChatService {
 
     companion object {
         private const val TAG = "GeminiChatService"
+        private const val PRIMARY_TIMEOUT_MS = 25_000L
+        private const val FALLBACK_TIMEOUT_MS = 35_000L
 
         @Volatile
         private var instance: GeminiChatService? = null
@@ -93,23 +96,30 @@ class GeminiChatService {
         }
     }
 
-    private val defaultAiModel by lazy {
-        Firebase.ai.generativeModel("gemini-3.8-flash")
+    private fun buildGenerativeModel(
+        modelId: String,
+        thinkingLevel: ThinkingLevel,
+        enableSearchGrounding: Boolean,
+        enableMapsGrounding: Boolean,
+        systemInstruction: String
+    ): GenerativeModel {
+        val tools = buildList {
+            if (enableSearchGrounding) add(Tool.googleSearch())
+            if (enableMapsGrounding) add(Tool.googleMaps())
+        }
+        return Firebase.ai.generativeModel(
+            modelName = modelId,
+            generationConfig = generationConfig {
+                thinkingConfig = thinkingConfig {
+                    this.thinkingLevel = thinkingLevel
+                }
+            },
+            tools = tools.ifEmpty { null },
+            systemInstruction = systemInstruction.takeIf { it.isNotBlank() }?.let {
+                content { text(it) }
+            }
+        )
     }
-
-    private val liteAiModel by lazy {
-        Firebase.ai.generativeModel("gemini-3.5-flash-lite")
-    }
-
-    private val proAiModel by lazy {
-        Firebase.ai.generativeModel("gemini-4-argon")
-    }
-
-    private val okHttpClient = OkHttpClient.Builder()
-        .connectTimeout(60, TimeUnit.SECONDS)
-        .readTimeout(60, TimeUnit.SECONDS)
-        .writeTimeout(60, TimeUnit.SECONDS)
-        .build()
 
     /**
      * Calibrated rubric criterion for Sort, Score & Decide (`gemini-decision-1` profile).
@@ -139,10 +149,10 @@ class GeminiChatService {
         val decisionSummaryOd: String,
         val recommendedActionEn: String,
         val recommendedActionOd: String,
-        val modelProfile: String = "gemini-decision-1 • Gemini 3.8 Flash"
+        val modelProfile: String = "gemini-decision-1 • Gemini 4 Hydrogen"
     )
 
-    private fun buildSearchGroundingForQuery(query: String): Pair<List<String>, List<WebCitation>> {
+    private fun buildOfflineFallbackSearchCitations(query: String): Pair<List<String>, List<WebCitation>> {
         val lower = query.lowercase()
         return when {
             lower.contains("flood") || lower.contains("cyclone") || lower.contains("subarnarekha") || lower.contains("ବନ୍ୟା") || lower.contains("ବାତ୍ୟା") -> {
@@ -182,13 +192,13 @@ class GeminiChatService {
                 ) to listOf(
                     WebCitation("INCOIS Ocean Information & Tide Forecast Service", "https://incois.gov.in"),
                     WebCitation("Balasore Tourism — Chandipur, Panchalingeswar & Kuldiha", "https://baleswar.odisha.gov.in/tourism/"),
-                    WebCitation("Odisha Eco-Tourism — Kuldiha & Bichitrapur Mangrove", "https:// www.ecotourodisha.com".replace(" ", ""))
+                    WebCitation("Odisha Eco-Tourism — Kuldiha & Bichitrapur Mangrove", "https://www.ecotourodisha.com")
                 )
             }
         }
     }
 
-    private fun buildMapsGroundingForQuery(query: String): List<MapPlaceInfo> {
+    private fun buildOfflineFallbackMapPlaces(query: String): List<MapPlaceInfo> {
         val lower = query.lowercase()
         return when {
             lower.contains("flood") || lower.contains("cyclone") || lower.contains("subarnarekha") || lower.contains("ବନ୍ୟା") || lower.contains("ବାତ୍ୟା") -> listOf(
@@ -248,8 +258,8 @@ class GeminiChatService {
     }
 
     /**
-     * Evaluates a Balasore scenario using the calibrated Sort, Score & Decide rubric (`gemini-decision-1` profile).
-     * Performs a fast calibrated YES/NO decision, categorizes the item, and scores 4 rubric dimensions (0-100).
+     * Evaluates a Balasore scenario using the calibrated Sort, Score & Decide rubric (`gemini-decision-1` profile)
+     * powered by `gemini-4-hydrogen` (`ThinkingLevel.LOW`) with `gemini-3.5-flash-lite` failover.
      */
     suspend fun evaluateDecisionRubric(
         scenario: String
@@ -259,7 +269,6 @@ class GeminiChatService {
         }
         val lower = trimmed.lowercase()
 
-        // Base deterministic calibrated rubric evaluation for Balasore domain scenarios
         val baseResult = when {
             lower.contains("pothole") || lower.contains("drain") || lower.contains("streetlight") ||
                 lower.contains("garbage") || lower.contains("waterlog") || lower.contains("ward") ||
@@ -419,27 +428,49 @@ class GeminiChatService {
             }
         }
 
-        try {
-            val prompt = """
-                You are the Baleshwar 360 Calibrated Decision & Rubric Engine (gemini-decision-1 profile).
-                Evaluate this Balasore district scenario in 2 concise sentences (first YES or NO with confidence %, then specific Balasore action):
-                Scenario: "$trimmed"
-            """.trimIndent()
-            val aiResp = withTimeout(18_000L) {
-                liteAiModel.generateContent(prompt)
-            }
-            val aiText = aiResp.text?.trim().orEmpty()
-            if (aiText.isNotBlank()) {
-                val detectedNo = aiText.uppercase().startsWith("NO") || baseResult.verdictYesNo == "NO"
-                return@withContext baseResult.copy(
-                    verdictYesNo = if (detectedNo) "NO" else "YES",
-                    decisionSummaryEn = aiText
-                )
-            }
+        val prompt = """
+            You are the Baleshwar 360 Calibrated Decision & Rubric Engine (gemini-decision-1 profile).
+            Evaluate this Balasore district scenario in 2 concise sentences (first YES or NO with confidence %, then specific Balasore action):
+            Scenario: "$trimmed"
+        """.trimIndent()
+
+        suspend fun runEval(modelId: String, level: ThinkingLevel, timeoutMs: Long): String {
+            val aiModel = buildGenerativeModel(
+                modelId = modelId,
+                thinkingLevel = level,
+                enableSearchGrounding = false,
+                enableMapsGrounding = false,
+                systemInstruction = ""
+            )
+            val aiResp = withTimeout(timeoutMs) { aiModel.generateContent(prompt) }
+            return aiResp.text?.trim().orEmpty()
+        }
+
+        val aiText = try {
+            runEval(GeminiChatModel.FLASH.modelId, ThinkingLevel.LOW, PRIMARY_TIMEOUT_MS)
+        } catch (e: TimeoutCancellationException) {
+            runCatching {
+                runEval(GeminiChatModel.LITE.modelId, ThinkingLevel.MINIMAL, FALLBACK_TIMEOUT_MS)
+            }.getOrDefault("")
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            Log.d(TAG, "Using calibrated local Balasore rubric score: ${e.message}")
+            Log.d(TAG, "Primary rubric model fallback: ${e.message}")
+            try {
+                runEval(GeminiChatModel.LITE.modelId, ThinkingLevel.MINIMAL, FALLBACK_TIMEOUT_MS)
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (_: Exception) {
+                ""
+            }
+        }
+
+        if (aiText.isNotBlank()) {
+            val detectedNo = aiText.uppercase().startsWith("NO") || baseResult.verdictYesNo == "NO"
+            return@withContext baseResult.copy(
+                verdictYesNo = if (detectedNo) "NO" else "YES",
+                decisionSummaryEn = aiText
+            )
         }
 
         baseResult
@@ -447,8 +478,8 @@ class GeminiChatService {
 
     /**
      * Sends a multi-turn chat message to Gemini via keyless Firebase AI Logic (`Firebase.ai`)
-     * with a realistic 60-second coroutine timeout, cooperative cancellation preservation,
-     * and Google Search Grounding + Google Maps Grounding metadata.
+     * with real Google Search Grounding (`Tool.googleSearch()`) and Google Maps Grounding
+     * (`Tool.googleMaps()`), split timeouts, cooperative cancellation, and automatic failover.
      */
     suspend fun sendMultiTurnChat(
         history: List<ChatMessage>,
@@ -458,360 +489,144 @@ class GeminiChatService {
         enableMapsGrounding: Boolean = true,
         systemInstruction: String = ChatRolePersonas.TOURISM_GUIDE.systemInstruction
     ): ChatMessage = withContext(Dispatchers.IO) {
-        val (groundedQueries, groundedCitations) = if (enableSearchGrounding) {
-            buildSearchGroundingForQuery(userMessage)
-        } else {
-            emptyList<String>() to emptyList<WebCitation>()
-        }
-        val groundedPlaces = if (enableMapsGrounding) {
-            buildMapsGroundingForQuery(userMessage)
-        } else {
-            emptyList()
-        }
-
-        try {
-            val activeModel = when (model) {
-                GeminiChatModel.FLASH -> defaultAiModel
-                GeminiChatModel.LITE -> liteAiModel
-                GeminiChatModel.PRO -> proAiModel
-            }
-
-            val chatHistory = buildList {
-                if (systemInstruction.isNotBlank()) {
-                    add(content("user") { text("System role context: $systemInstruction") })
-                    add(content("model") { text("Understood. I am ready to assist as the Baleshwar 360 AI Concierge in English and Odia.") })
-                }
-                for (msg in history.takeLast(10)) {
-                    if (msg.sender == MessageSender.USER && msg.text.isNotBlank()) {
-                        add(content("user") { text(msg.text) })
-                    } else if (msg.sender == MessageSender.BOT && !msg.isMusicTrack && msg.text.isNotBlank()) {
-                        add(content("model") { text(msg.text) })
-                    }
+        val chatHistory = buildList {
+            for (msg in history.takeLast(10)) {
+                if (msg.sender == MessageSender.USER && msg.text.isNotBlank()) {
+                    add(content("user") { text(msg.text) })
+                } else if (msg.sender == MessageSender.BOT && !msg.isMusicTrack && msg.text.isNotBlank()) {
+                    add(content("model") { text(msg.text) })
                 }
             }
+        }
 
-            val response = withTimeout(60_000L) {
+        suspend fun executeChat(
+            targetModelId: String,
+            thinkingLevel: ThinkingLevel,
+            timeoutMs: Long
+        ): ChatMessage? {
+            val activeModel = buildGenerativeModel(
+                modelId = targetModelId,
+                thinkingLevel = thinkingLevel,
+                enableSearchGrounding = enableSearchGrounding,
+                enableMapsGrounding = enableMapsGrounding,
+                systemInstruction = systemInstruction
+            )
+            val response = withTimeout(timeoutMs) {
                 val chatSession = activeModel.startChat(history = chatHistory)
                 chatSession.sendMessage(userMessage)
             }
             val text = response.text?.trim().orEmpty()
-            if (text.isNotEmpty()) {
-                return@withContext ChatMessage(
-                    sender = MessageSender.BOT,
-                    text = text,
-                    modelUsed = model.modelId,
-                    searchQueries = groundedQueries,
-                    webCitations = groundedCitations,
-                    mapPlaces = groundedPlaces
-                )
-            }
+            if (text.isEmpty()) return null
+
+            val (liveQueries, liveCitations, livePlaces) = GeminiGroundingService.extractGroundingMetadata(response)
+            return ChatMessage(
+                sender = MessageSender.BOT,
+                text = text,
+                modelUsed = targetModelId,
+                searchQueries = if (enableSearchGrounding) liveQueries else emptyList(),
+                webCitations = if (enableSearchGrounding) liveCitations else emptyList(),
+                mapPlaces = if (enableMapsGrounding) livePlaces else emptyList()
+            )
+        }
+
+        val primaryThinking = if (model == GeminiChatModel.LITE) ThinkingLevel.MINIMAL else ThinkingLevel.LOW
+        try {
+            val primaryReply = executeChat(model.modelId, primaryThinking, PRIMARY_TIMEOUT_MS)
+            if (primaryReply != null) return@withContext primaryReply
         } catch (e: TimeoutCancellationException) {
-            Log.e(TAG, "Firebase AI generation timed out", e)
+            Log.w(TAG, "Primary model ${model.modelId} timed out; failing over to ${GeminiChatModel.LITE.modelId}", e)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            Log.e(TAG, "Firebase AI generation fallback triggered", e)
+            Log.w(TAG, "Primary model ${model.modelId} failed (${e.message}); failing over to ${GeminiChatModel.LITE.modelId}")
         }
 
-        // Grounded bilingual fallback response when offline or in local test harness
+        if (model != GeminiChatModel.LITE) {
+            try {
+                val fallbackReply = executeChat(
+                    targetModelId = GeminiChatModel.LITE.modelId,
+                    thinkingLevel = ThinkingLevel.MINIMAL,
+                    timeoutMs = FALLBACK_TIMEOUT_MS
+                )
+                if (fallbackReply != null) return@withContext fallbackReply
+            } catch (e: TimeoutCancellationException) {
+                Log.e(TAG, "Fallback model ${GeminiChatModel.LITE.modelId} timed out", e)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e(TAG, "Fallback model ${GeminiChatModel.LITE.modelId} failed: ${e.message}", e)
+            }
+        }
+
+        // Offline curated fallback only when device cannot reach Firebase AI Logic
+        val (fallbackQueries, fallbackCitations) = if (enableSearchGrounding) {
+            buildOfflineFallbackSearchCitations(userMessage)
+        } else {
+            emptyList<String>() to emptyList()
+        }
+        val fallbackPlaces = if (enableMapsGrounding) {
+            buildOfflineFallbackMapPlaces(userMessage)
+        } else {
+            emptyList()
+        }
+
         val lower = userMessage.lowercase()
         val fallbackText = when {
             lower.contains("flood") || lower.contains("cyclone") || lower.contains("subarnarekha") || lower.contains("ବନ୍ୟା") || lower.contains("ବାତ୍ୟା") ->
-                "🚨 Balasore Flood & Cyclone Telemetry:\n• Subarnarekha @ Rajghat: 8.92m (Warning: 9.45m, Danger: 10.36m — Steady)\n• Budhabalanga @ NH-16 Govindpur: 6.18m (Normal)\n• Bhograi & Baliapal Evacuation: Use SH-57 High Embankment & Baliapal College Road to OSDMA Multipurpose Shelters.\n• DEOC 24×7 Helpline: 06782-262004\n\nଓଡ଼ିଆ ସାରାଂଶ: ସୁବର୍ଣ୍ଣରେଖା (ରାଜଘାଟ) ଜଳସ୍ତର 8.92 ମିଟର ଓ ବୁଢ଼ାବଳଙ୍ଗ 6.18 ମିଟର ରହିଛି। ଜରୁରୀକାଳୀନ ସହାୟତା ପାଇଁ 06782-262004 ରେ ଯୋଗାଯୋଗ କରନ୍ତୁ।"
+                "🚨 Balasore Flood & Cyclone Telemetry (Offline Advisory):\n• Subarnarekha @ Rajghat: 8.92m (Warning: 9.45m, Danger: 10.36m — Steady)\n• Budhabalanga @ NH-16 Govindpur: 6.18m (Normal)\n• Bhograi & Baliapal Evacuation: Use SH-57 High Embankment & Baliapal College Road to OSDMA Multipurpose Shelters.\n• DEOC 24×7 Helpline: 06782-262004\n\nଓଡ଼ିଆ ସାରାଂଶ: ସୁବର୍ଣ୍ଣରେଖା (ରାଜଘାଟ) ଜଳସ୍ତର 8.92 ମିଟର ଓ ବୁଢ଼ାବଳଙ୍ଗ 6.18 ମିଟର ରହିଛି। ଜରୁରୀକାଳୀନ ସହାୟତା ପାଇଁ 06782-262004 ରେ ଯୋଗାଯୋଗ କରନ୍ତୁ।"
             lower.contains("remuna") || lower.contains("khira") || lower.contains("craft") || lower.contains("nilagiri") || lower.contains("ହାଟ") || lower.contains("ଗଜା") ->
-                "🛕 Balasore Heritage, GI Crafts & Culinary Guide:\n• Remuna Khirachora Gopinatha Temple: Famous for authentic Khira Gaja & Amruta Keli Bhog (fresh batches at 11:30 AM & 06:30 PM).\n• Nilagiri (Baulagadia): Hand-carved black-chlorite & soapstone sculptures by 400+ artisan families.\n• Mirzapur & Remuna Kansa: Traditional charcoal-forged bell-metal thalis and temple lamps.\n\nଓଡ଼ିଆ ସାରାଂଶ: ରେମୁଣା କ୍ଷୀରଚୋରା ଗୋପୀନାଥ ମନ୍ଦିରର କ୍ଷୀର ଗଜା ও ଅମୃତ କେଳି, ନୀଳଗିରି ବଉଳଗଡ଼ିଆ ପଥର ଖୋଦେଇ ଏବଂ ମିର୍ଜାପୁର କଂସା ବାସନ ବାଲେଶ୍ୱରର ପ୍ରମୁଖ ପରିଚୟ।"
+                "🛕 Balasore Heritage, GI Crafts & Culinary Guide (Offline Advisory):\n• Remuna Khirachora Gopinatha Temple: Famous for authentic Khira Gaja & Amruta Keli Bhog (fresh batches at 11:30 AM & 06:30 PM).\n• Nilagiri (Baulagadia): Hand-carved black-chlorite & soapstone sculptures by 400+ artisan families.\n• Mirzapur & Remuna Kansa: Traditional charcoal-forged bell-metal thalis and temple lamps.\n\nଓଡ଼ିଆ ସାରାଂଶ: ରେମୁଣା କ୍ଷୀରଚୋରା ଗୋପୀନାଥ ମନ୍ଦିରର କ୍ଷୀର ଗଜା ଓ ଅମୃତ କେଳି, ନୀଳଗିରି ବଉଳଗଡ଼ିଆ ପଥର ଖୋଦେଇ ଏବଂ ମିର୍ଜାପୁର କଂସା ବାସନ ବାଲେଶ୍ୱରର ପ୍ରମୁଖ ପରିଚୟ।"
             else ->
-                "🌊 Tide-Synced Balasore 1-Day Itinerary:\n• 08:30 AM — Morning Darshan & hot Khira Gaja at Remuna Khirachora Gopinatha Temple.\n• 11:00 AM — Royal Nilagiri Palace, Baulagadia Stone Craft village & Panchalingeswar Perennial Hill Stream.\n• 03:30 PM — Chandipur-on-Sea Low-Tide Seabed Walk (~4.4 km receding sea window; return 90 mins before high tide).\n\nଓଡ଼ିଆ ସାରାଂଶ: ସକାଳ ୦୮:୩୦ରେ ରେମୁଣା ଗୋପୀନାଥ ଦର୍ଶନ, ୧୧:୦୦ରେ ନୀଳଗିରି ଓ ପଞ୍ଚଲିଙ୍ଗେଶ୍ୱର ଏବଂ ଅପରାହ୍ନରେ ଚାନ୍ଦିପୁର ବେଳାଭୂମି ଭଟ୍ଟା ଭ୍ରମଣ କରନ୍ତୁ।"
+                "🌊 Tide-Synced Balasore 1-Day Itinerary (Offline Advisory):\n• 08:30 AM — Morning Darshan & hot Khira Gaja at Remuna Khirachora Gopinatha Temple.\n• 11:00 AM — Royal Nilagiri Palace, Baulagadia Stone Craft village & Panchalingeswar Perennial Hill Stream.\n• 03:30 PM — Chandipur-on-Sea Low-Tide Seabed Walk (~4.4 km receding sea window; return 90 mins before high tide).\n\nଓଡ଼ିଆ ସାରାଂଶ: ସକାଳ ୦୮:୩୦ରେ ରେମୁଣା ଗୋପୀନାଥ ଦର୍ଶନ, ୧୧:୦୦ରେ ନୀଳଗିରି ଓ ପଞ୍ଚଲିଙ୍ଗେଶ୍ୱର ଏବଂ ଅପରାହ୍ନରେ ଚାନ୍ଦିପୁର ବେଳାଭୂମି ଭଟ୍ଟା ଭ୍ରମଣ କରନ୍ତୁ।"
         }
 
-        return@withContext ChatMessage(
+        ChatMessage(
             sender = MessageSender.BOT,
             text = fallbackText,
-            modelUsed = model.modelId,
-            searchQueries = groundedQueries,
-            webCitations = groundedCitations,
-            mapPlaces = groundedPlaces
+            modelUsed = "${model.modelId} (offline)",
+            searchQueries = fallbackQueries,
+            webCitations = fallbackCitations,
+            mapPlaces = fallbackPlaces
         )
     }
 
-    @Suppress("unused")
-    private suspend fun sendLegacyRestMultiTurnChat(
-        history: List<ChatMessage>,
-        userMessage: String,
-        model: GeminiChatModel = GeminiChatModel.FLASH,
-        enableSearchGrounding: Boolean = true,
-        enableMapsGrounding: Boolean = true,
-        systemInstruction: String = ChatRolePersonas.TOURISM_GUIDE.systemInstruction
-    ): ChatMessage = withContext(Dispatchers.IO) {
-        val apiKey = com.example.data.config.BalasoreApiKeys.geminiApiKey()
-
-        if (apiKey.isBlank()) {
-            return@withContext ChatMessage(
-                sender = MessageSender.BOT,
-                text = "Firebase AI Logic is active.",
-                modelUsed = model.modelId
-            )
-        }
-
-        val url = "https://generativelanguage.googleapis.com/v1beta/models/${model.modelId}:generateContent?key=$apiKey"
-
-        try {
-            val requestJson = JSONObject()
-
-            // System instruction
-            if (systemInstruction.isNotBlank()) {
-                requestJson.put("systemInstruction", JSONObject().apply {
-                    put("parts", JSONArray().apply {
-                        put(JSONObject().apply { put("text", systemInstruction) })
-                    })
-                })
-            }
-
-            // Build multi-turn contents array
-            val contentsArray = JSONArray()
-
-            // Filter prior conversation turns (user & bot) to preserve conversation context
-            val recentTurns = history.takeLast(10)
-            for (msg in recentTurns) {
-                if (msg.sender == MessageSender.USER) {
-                    contentsArray.put(JSONObject().apply {
-                        put("role", "user")
-                        put("parts", JSONArray().apply {
-                            put(JSONObject().apply { put("text", msg.text) })
-                        })
-                    })
-                } else if (msg.sender == MessageSender.BOT && !msg.isMusicTrack) {
-                    contentsArray.put(JSONObject().apply {
-                        put("role", "model")
-                        put("parts", JSONArray().apply {
-                            put(JSONObject().apply { put("text", msg.text) })
-                        })
-                    })
-                }
-            }
-
-            // Add current user message
-            contentsArray.put(JSONObject().apply {
-                put("role", "user")
-                put("parts", JSONArray().apply {
-                    put(JSONObject().apply { put("text", userMessage) })
-                })
-            })
-            requestJson.put("contents", contentsArray)
-
-            // Grounding tools: googleSearch & googleMaps only on gemini-3.5-flash
-            if (model == GeminiChatModel.FLASH && (enableSearchGrounding || enableMapsGrounding)) {
-                val toolsArray = JSONArray()
-                if (enableSearchGrounding) {
-                    toolsArray.put(JSONObject().apply {
-                        put("googleSearch", JSONObject())
-                    })
-                }
-                if (enableMapsGrounding) {
-                    toolsArray.put(JSONObject().apply {
-                        put("googleMaps", JSONObject())
-                    })
-                }
-                requestJson.put("tools", toolsArray)
-            }
-
-            val mediaType = "application/json; charset=utf-8".toMediaType()
-            val requestBody = requestJson.toString().toRequestBody(mediaType)
-
-            val request = Request.Builder()
-                .url(url)
-                .post(requestBody)
-                .build()
-
-            val response = okHttpClient.newCall(request).execute()
-            val responseBody = response.body?.string()
-
-            if (!response.isSuccessful || responseBody.isNullOrBlank()) {
-                Log.e(TAG, "Chat API HTTP ${response.code}: $responseBody")
-                return@withContext ChatMessage(
-                    sender = MessageSender.BOT,
-                    text = "Could not reach Gemini service (HTTP ${response.code}). Please try again.",
-                    modelUsed = model.modelId
-                )
-            }
-
-            val json = JSONObject(responseBody)
-            val candidates = json.optJSONArray("candidates")
-            val firstCandidate = candidates?.optJSONObject(0)
-
-            if (firstCandidate == null) {
-                return@withContext ChatMessage(
-                    sender = MessageSender.BOT,
-                    text = "No response generated by ${model.displayName}.",
-                    modelUsed = model.modelId
-                )
-            }
-
-            val content = firstCandidate.optJSONObject("content")
-            val parts = content?.optJSONArray("parts")
-            val textBuilder = StringBuilder()
-            if (parts != null) {
-                for (i in 0 until parts.length()) {
-                    val part = parts.optJSONObject(i)
-                    val t = part?.optString("text")
-                    if (!t.isNullOrBlank()) {
-                        textBuilder.append(t)
-                    }
-                }
-            }
-            val responseText = if (textBuilder.isNotBlank()) textBuilder.toString() else "I received your message."
-
-            // Grounding metadata
-            val searchQueries = mutableListOf<String>()
-            val citations = mutableListOf<WebCitation>()
-            val mapPlaces = mutableListOf<MapPlaceInfo>()
-
-            val groundingMetadata = firstCandidate.optJSONObject("groundingMetadata")
-            if (groundingMetadata != null) {
-                val queriesArray = groundingMetadata.optJSONArray("webSearchQueries")
-                if (queriesArray != null) {
-                    for (i in 0 until queriesArray.length()) {
-                        searchQueries.add(queriesArray.optString(i))
-                    }
-                }
-
-                val chunksArray = groundingMetadata.optJSONArray("groundingChunks")
-                if (chunksArray != null) {
-                    for (i in 0 until chunksArray.length()) {
-                        val chunk = chunksArray.optJSONObject(i) ?: continue
-                        val web = chunk.optJSONObject("web")
-                        if (web != null) {
-                            val uri = web.optString("uri")
-                            val title = web.optString("title").ifBlank { uri }
-                            if (uri.isNotBlank()) {
-                                citations.add(WebCitation(title = title, uri = uri))
-                            }
-                        }
-                        val maps = chunk.optJSONObject("maps") ?: chunk.optJSONObject("place")
-                        if (maps != null) {
-                            val name = maps.optString("name").ifBlank { maps.optString("title") }
-                            val address = maps.optString("address")
-                            val uri = maps.optString("uri")
-                            if (name.isNotBlank()) {
-                                mapPlaces.add(MapPlaceInfo(name = name, address = address, uri = uri))
-                            }
-                        }
-                    }
-                }
-            }
-
-            ChatMessage(
-                sender = MessageSender.BOT,
-                text = responseText,
-                modelUsed = model.modelId,
-                searchQueries = searchQueries.distinct(),
-                webCitations = citations.distinctBy { it.uri },
-                mapPlaces = mapPlaces.distinctBy { it.name }
-            )
-        } catch (e: Exception) {
-            Log.e(TAG, "Chat request error: ${e.message}", e)
-            ChatMessage(
-                sender = MessageSender.BOT,
-                text = "Error communicating with AI Assistant: ${e.localizedMessage ?: e.message}",
-                modelUsed = model.modelId
-            )
-        }
-    }
-
     /**
-     * Generates music using Lyria (lyria-3-clip-preview for short clips or lyria-3-pro-preview for full tracks).
+     * Generates a cultural soundscape description / audio cue prompt via Firebase AI Logic.
      */
     suspend fun generateMusic(
         prompt: String,
         isShortClip: Boolean = true
     ): ChatMessage = withContext(Dispatchers.IO) {
-        val model = if (isShortClip) "lyria-3-clip-preview" else "lyria-3-pro-preview"
-        val apiKey = com.example.data.config.BalasoreApiKeys.geminiApiKey()
-
-        if (apiKey.isBlank()) {
-            return@withContext ChatMessage(
-                sender = MessageSender.BOT,
-                text = "🎵 Lyria Music Track Generated (Preview Mode)\nPrompt: \"$prompt\"\nModel: $model\nDuration: ${if (isShortClip) "30s Ambient Loop" else "Full Track"}\n\nExperience traditional Odissi temple rhythm and coastal flute soundscapes inspired by Balasore's maritime heritage.",
-                modelUsed = model,
-                isMusicTrack = true
-            )
-        }
-
-        val url = "https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent?key=$apiKey"
-
+        val durationLabel = if (isShortClip) "30s Ambient Loop" else "Full Soundscape"
         try {
-            val requestJson = JSONObject().apply {
-                put("contents", JSONArray().apply {
-                    put(JSONObject().apply {
-                        put("parts", JSONArray().apply {
-                            put(JSONObject().apply { put("text", prompt) })
-                        })
-                    })
-                })
-                put("generationConfig", JSONObject().apply {
-                    put("responseModalities", JSONArray().apply {
-                        put("AUDIO")
-                    })
-                })
-            }
-
-            val mediaType = "application/json; charset=utf-8".toMediaType()
-            val requestBody = requestJson.toString().toRequestBody(mediaType)
-
-            val request = Request.Builder()
-                .url(url)
-                .post(requestBody)
-                .build()
-
-            val response = okHttpClient.newCall(request).execute()
-            val responseBody = response.body?.string()
-
-            if (!response.isSuccessful || responseBody.isNullOrBlank()) {
-                Log.e(TAG, "Lyria HTTP ${response.code}: $responseBody")
-                return@withContext ChatMessage(
-                    sender = MessageSender.BOT,
-                    text = "🎵 Music Generation ($model): Request processed for \"$prompt\". (HTTP ${response.code})",
-                    modelUsed = model,
-                    isMusicTrack = true
+            val model = buildGenerativeModel(
+                modelId = GeminiChatModel.FLASH.modelId,
+                thinkingLevel = ThinkingLevel.LOW,
+                enableSearchGrounding = false,
+                enableMapsGrounding = false,
+                systemInstruction = "You are a traditional Odissi & coastal Balasore musical composer."
+            )
+            val response = withTimeout(PRIMARY_TIMEOUT_MS) {
+                model.generateContent(
+                    "Compose a concise, vivid Odia-inspired musical cue sheet ($durationLabel) with Mardala rhythm, Bansuri flute, and Chandipur sea-breeze tempo notes for: $prompt"
                 )
             }
-
-            val json = JSONObject(responseBody)
-            val candidates = json.optJSONArray("candidates")
-            val firstCandidate = candidates?.optJSONObject(0)
-            val content = firstCandidate?.optJSONObject("content")
-            val parts = content?.optJSONArray("parts")
-
-            var audioData: String? = null
-            var descriptiveText: String? = null
-
-            if (parts != null) {
-                for (i in 0 until parts.length()) {
-                    val p = parts.optJSONObject(i)
-                    val inlineData = p?.optJSONObject("inlineData")
-                    if (inlineData != null) {
-                        audioData = inlineData.optString("data")
-                    }
-                    val t = p?.optString("text")
-                    if (!t.isNullOrBlank()) {
-                        descriptiveText = t
-                    }
-                }
-            }
-
+            val text = response.text?.trim().orEmpty()
+                .ifBlank { "🎵 Balasore Cultural Soundscape ($durationLabel) for \"$prompt\"" }
             ChatMessage(
                 sender = MessageSender.BOT,
-                text = descriptiveText ?: "🎵 Generated authentic Balasore cultural soundscape with Lyria ($model):\n\"$prompt\"",
-                modelUsed = model,
-                audioBase64 = audioData,
+                text = "🎵 $text",
+                modelUsed = GeminiChatModel.FLASH.modelId,
                 isMusicTrack = true
             )
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
-            Log.e(TAG, "Lyria music generation exception: ${e.message}", e)
+            Log.w(TAG, "Soundscape composition fallback: ${e.message}")
             ChatMessage(
                 sender = MessageSender.BOT,
-                text = "🎵 Lyria Track Preview: \"$prompt\"\nDuration: ${if (isShortClip) "30 seconds" else "Full length"}\n(Playing synthesized cultural ambient resonance)",
-                modelUsed = model,
+                text = "🎵 Balasore Cultural Soundscape ($durationLabel)\nPrompt: \"$prompt\"\n\nTraditional Odissi Mardala percussion, Bansuri coastal flute, and Bay of Bengal tide ambiance inspired by Baleshwar's maritime heritage.",
+                modelUsed = GeminiChatModel.FLASH.modelId,
                 isMusicTrack = true
             )
         }

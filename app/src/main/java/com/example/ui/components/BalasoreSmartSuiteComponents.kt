@@ -1253,7 +1253,10 @@ fun LocalFestivalsAndEventsCalendarCard(
             .apply()
 
         scope.launch(Dispatchers.IO) {
+            val path = "festivals_rsvp/${event.id}"
             try {
+                if (com.google.firebase.FirebaseApp.getApps(context).isEmpty()) return@launch
+                if (com.google.firebase.auth.FirebaseAuth.getInstance().currentUser == null) return@launch
                 FirebaseFirestore.getInstance(context.getString(com.example.R.string.firestore_database_id))
                     .collection("festivals_rsvp")
                     .document(event.id)
@@ -1267,7 +1270,15 @@ fun LocalFestivalsAndEventsCalendarCard(
                         SetOptions.merge()
                     )
                     .await()
-            } catch (_: Throwable) {}
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                com.example.data.firebase.handleFirestoreError(
+                    e,
+                    com.example.data.firebase.OperationType.WRITE,
+                    path
+                )
+            }
         }
 
         Toast.makeText(

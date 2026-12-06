@@ -18,7 +18,9 @@ service cloud.firestore {
 
     function isAdmin() {
       return isSignedIn() &&
+        'email' in request.auth.token &&
         request.auth.token.email == 'niharbhuyan@gmail.com' &&
+        'email_verified' in request.auth.token &&
         request.auth.token.email_verified == true;
     }
 
@@ -295,6 +297,42 @@ service cloud.firestore {
         data.updatedAt is int;
     }
 
+    function isValidFeedbackReport(data) {
+      return data.keys().hasAll(['id', 'type', 'category', 'title', 'description', 'userName', 'locality', 'rating', 'timestamp', 'status']) &&
+        data.keys().hasOnly([
+          'id', 'type', 'category', 'categoryArea', 'title', 'description',
+          'userName', 'contactInfo', 'contactEmailOrPhone', 'locality',
+          'rating', 'timestamp', 'timestampMillis', 'status', 'devicePlatform'
+        ]) &&
+        data.id is string && data.id.size() > 0 && data.id.size() <= 128 &&
+        data.type is string && data.type.size() > 0 && data.type.size() <= 50 &&
+        data.category is string && data.category.size() <= 80 &&
+        (!('categoryArea' in data) || (data.categoryArea is string && data.categoryArea.size() <= 80)) &&
+        data.title is string && data.title.size() > 0 && data.title.size() <= 200 &&
+        data.description is string && data.description.size() <= 3000 &&
+        data.userName is string && data.userName.size() <= 120 &&
+        (!('contactInfo' in data) || (data.contactInfo is string && data.contactInfo.size() <= 150)) &&
+        (!('contactEmailOrPhone' in data) || (data.contactEmailOrPhone is string && data.contactEmailOrPhone.size() <= 150)) &&
+        data.locality is string && data.locality.size() <= 120 &&
+        data.rating is int && data.rating >= 1 && data.rating <= 5 &&
+        data.timestamp is int &&
+        (!('timestampMillis' in data) || data.timestampMillis is int) &&
+        data.status is string && data.status.size() <= 50 &&
+        (!('devicePlatform' in data) || (data.devicePlatform is string && data.devicePlatform.size() <= 40));
+    }
+
+    function isValidCitizenVote(data) {
+      return data.keys().hasAll(['pollId', 'optionId', 'optionLabel', 'userId', 'votedAtTimestamp', 'initiativeCategory']) &&
+        data.keys().hasOnly(['pollId', 'optionId', 'optionLabel', 'userId', 'votedAtTimestamp', 'initiativeCategory', 'source']) &&
+        data.pollId is string && data.pollId.size() > 0 && data.pollId.size() <= 128 &&
+        data.optionId is string && data.optionId.size() > 0 && data.optionId.size() <= 128 &&
+        data.optionLabel is string && data.optionLabel.size() > 0 && data.optionLabel.size() <= 200 &&
+        data.userId is string && data.userId.size() > 0 && data.userId.size() <= 128 &&
+        data.votedAtTimestamp is int &&
+        data.initiativeCategory is string && data.initiativeCategory.size() <= 100 &&
+        (!('source' in data) || (data.source is string && data.source.size() <= 100));
+    }
+
     function isValidWeatherAlert(data) {
       return data.keys().hasAll(['alertId', 'regionCode', 'eventType', 'severity', 'headline', 'description', 'affectedBlocks', 'source', 'startsAtMs', 'expiresAtMs', 'isActive', 'updatedAtMs']) &&
         data.keys().hasOnly(['alertId', 'regionCode', 'eventType', 'severity', 'headline', 'headlineOr', 'description', 'affectedBlocks', 'source', 'startsAtMs', 'expiresAtMs', 'isActive', 'updatedAtMs']) &&
@@ -402,6 +440,50 @@ service cloud.firestore {
         data.rating is int && data.rating >= 1 && data.rating <= 5 &&
         data.createdAt is timestamp && data.createdAt <= request.time &&
         data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidBloodDonor(data) {
+      return data.keys().hasAll(['id', 'userId', 'name', 'bloodGroup', 'hospitalPreference', 'locality', 'phone', 'isAvailableNow', 'updatedAtMs']) &&
+        data.keys().hasOnly(['id', 'userId', 'name', 'bloodGroup', 'hospitalPreference', 'locality', 'phone', 'isAvailableNow', 'updatedAtMs']) &&
+        data.id is string && data.id.size() > 0 && data.id.size() <= 128 &&
+        data.userId is string && data.userId.size() > 0 && data.userId.size() <= 128 &&
+        data.name is string && data.name.size() > 0 && data.name.size() <= 100 &&
+        data.bloodGroup in ['O+', 'O-', 'A+', 'A-', 'B+', 'B-', 'AB+', 'AB-'] &&
+        data.hospitalPreference is string && data.hospitalPreference.size() <= 80 &&
+        data.locality is string && data.locality.size() <= 100 &&
+        data.phone is string && data.phone.size() >= 7 && data.phone.size() <= 30 &&
+        data.isAvailableNow is bool &&
+        data.updatedAtMs is int;
+    }
+
+    function isValidLocalListing(data) {
+      return data.keys().hasAll(['id', 'userId', 'category', 'title', 'locality', 'priceOrSalary', 'contactName', 'phone', 'details', 'createdAtMs']) &&
+        data.keys().hasOnly(['id', 'userId', 'category', 'title', 'locality', 'priceOrSalary', 'contactName', 'phone', 'details', 'createdAtMs']) &&
+        data.id is string && data.id.size() > 0 && data.id.size() <= 128 &&
+        data.userId is string && data.userId.size() > 0 && data.userId.size() <= 128 &&
+        data.category in ['PG_HOSTEL', 'LOCAL_JOB', 'TECHNICIAN'] &&
+        data.title is string && data.title.size() > 0 && data.title.size() <= 140 &&
+        data.locality is string && data.locality.size() <= 100 &&
+        data.priceOrSalary is string && data.priceOrSalary.size() <= 60 &&
+        data.contactName is string && data.contactName.size() > 0 && data.contactName.size() <= 80 &&
+        data.phone is string && data.phone.size() >= 7 && data.phone.size() <= 30 &&
+        data.details is string && data.details.size() <= 500 &&
+        data.createdAtMs is int;
+    }
+
+    function isValidLostAndFoundItem(data) {
+      return data.keys().hasAll(['id', 'userId', 'postType', 'itemTitle', 'locality', 'details', 'contactName', 'contactHint', 'status', 'createdAtMs']) &&
+        data.keys().hasOnly(['id', 'userId', 'postType', 'itemTitle', 'locality', 'details', 'contactName', 'contactHint', 'status', 'createdAtMs']) &&
+        data.id is string && data.id.size() > 0 && data.id.size() <= 128 &&
+        data.userId is string && data.userId.size() > 0 && data.userId.size() <= 128 &&
+        data.postType in ['LOST', 'FOUND'] &&
+        data.itemTitle is string && data.itemTitle.size() > 0 && data.itemTitle.size() <= 120 &&
+        data.locality is string && data.locality.size() > 0 && data.locality.size() <= 100 &&
+        data.details is string && data.details.size() <= 400 &&
+        data.contactName is string && data.contactName.size() > 0 && data.contactName.size() <= 80 &&
+        data.contactHint is string && data.contactHint.size() > 0 && data.contactHint.size() <= 120 &&
+        data.status in ['OPEN', 'RESOLVED'] &&
+        data.createdAtMs is int;
     }
 
     // 1. User Profiles & Subcollections
@@ -549,7 +631,9 @@ service cloud.firestore {
     // 6. User Feedback & Legacy Reports
     match /feedback/{feedbackId} {
       allow read: if true;
-      allow create, update: if isSignedIn();
+      allow create, update: if isSignedIn() &&
+        isValidId(feedbackId) &&
+        isValidFeedbackReport(request.resource.data);
       allow delete: if isAdmin();
     }
 
@@ -567,31 +651,45 @@ service cloud.firestore {
       allow delete: if (isSignedIn() && resource.data.userId == request.auth.uid) || isAdmin();
     }
 
-    // 7. Citizen Voice Civic Initiative Votes
+    // 7. Citizen Voice Civic Initiative Votes (Authenticated citizen vote per poll)
     match /citizen_votes/{voteId} {
       allow read: if true;
-      allow create, update: if true;
-      allow delete: if isAdmin();
+      allow create: if isSignedIn() &&
+        isValidId(voteId) &&
+        request.resource.data.userId == request.auth.uid &&
+        isValidCitizenVote(request.resource.data);
+      allow update: if isSignedIn() &&
+        (resource.data.userId == request.auth.uid || isAdmin()) &&
+        isValidId(voteId) &&
+        request.resource.data.userId == resource.data.userId &&
+        isValidCitizenVote(request.resource.data);
+      allow delete: if (isSignedIn() && resource.data.userId == request.auth.uid) || isAdmin();
     }
 
-    // 8. Trending News Article View Counts
+    // 8. Trending News Article View Counts (Signed-in counter updates)
     match /news_article_views/{articleId} {
       allow read: if true;
-      allow create, update: if isValidNewsArticleViewCount(request.resource.data);
+      allow create, update: if isSignedIn() &&
+        isValidId(articleId) &&
+        isValidNewsArticleViewCount(request.resource.data);
       allow delete: if isAdmin();
     }
 
-    // 9. Community Festival RSVP Counters
+    // 9. Community Festival RSVP Counters (Signed-in RSVP updates)
     match /festivals_rsvp/{eventId} {
       allow read: if true;
-      allow create, update: if isValidFestivalRsvp(request.resource.data);
+      allow create, update: if isSignedIn() &&
+        isValidId(eventId) &&
+        isValidFestivalRsvp(request.resource.data);
       allow delete: if isAdmin();
     }
 
-    // 10. Community Forum Posts
+    // 10. Community Forum Posts (Signed-in posting & moderation)
     match /community_forum_posts/{postId} {
       allow read: if true;
-      allow create, update: if isValidCommunityForumPost(request.resource.data);
+      allow create, update: if isSignedIn() &&
+        isValidId(postId) &&
+        isValidCommunityForumPost(request.resource.data);
       allow delete: if isAdmin();
     }
 
@@ -639,6 +737,53 @@ service cloud.firestore {
         isValidCarpoolRide(request.resource.data) &&
         request.resource.data.userId == resource.data.userId &&
         request.resource.data.createdAt == resource.data.createdAt;
+      allow delete: if (isSignedIn() && resource.data.userId == request.auth.uid) || isAdmin();
+    }
+
+    // 15. Opt-In Community Blood Donors (Authenticated read to protect phone PII, owner write)
+    match /blood_donors/{donorId} {
+      allow get, list: if isSignedIn();
+      allow create: if isSignedIn() &&
+        isValidId(donorId) &&
+        request.resource.data.userId == request.auth.uid &&
+        isValidBloodDonor(request.resource.data);
+      allow update: if isSignedIn() &&
+        (resource.data.userId == request.auth.uid || isAdmin()) &&
+        isValidId(donorId) &&
+        request.resource.data.userId == resource.data.userId &&
+        isValidBloodDonor(request.resource.data);
+      allow delete: if (isSignedIn() && resource.data.userId == request.auth.uid) || isAdmin();
+    }
+
+    // 16. Balasore Local Jobs, Student PG/Hostels & Verified Technicians Hub
+    match /local_listings/{listingId} {
+      allow read: if true;
+      allow create: if isSignedIn() &&
+        isValidId(listingId) &&
+        request.resource.data.userId == request.auth.uid &&
+        isValidLocalListing(request.resource.data);
+      allow update: if isSignedIn() &&
+        (resource.data.userId == request.auth.uid || isAdmin()) &&
+        isValidId(listingId) &&
+        request.resource.data.userId == resource.data.userId &&
+        request.resource.data.createdAtMs == resource.data.createdAtMs &&
+        isValidLocalListing(request.resource.data);
+      allow delete: if (isSignedIn() && resource.data.userId == request.auth.uid) || isAdmin();
+    }
+
+    // 17. Balasore Community Lost & Found Board (public read, Google Sign-In owner CRUD)
+    match /lost_and_found_items/{itemId} {
+      allow read: if true;
+      allow create: if isSignedIn() &&
+        isValidId(itemId) &&
+        request.resource.data.userId == request.auth.uid &&
+        isValidLostAndFoundItem(request.resource.data);
+      allow update: if isSignedIn() &&
+        (resource.data.userId == request.auth.uid || isAdmin()) &&
+        isValidId(itemId) &&
+        request.resource.data.userId == resource.data.userId &&
+        request.resource.data.createdAtMs == resource.data.createdAtMs &&
+        isValidLostAndFoundItem(request.resource.data);
       allow delete: if (isSignedIn() && resource.data.userId == request.auth.uid) || isAdmin();
     }
   }

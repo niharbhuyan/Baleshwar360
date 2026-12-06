@@ -301,12 +301,20 @@ fun AutoUpdateCenterSheet(
                 targetSheet = UniqueFeatureSheetType.FAKIR_MOHAN_BHASHA_LITERATURE
             ),
             SubsystemTelemetryStatus(
-                nameEn = "Baleswar Panjika Almanac & Muhurat",
-                nameOd = "ବାଲେଶ୍ୱର ପାଞ୍ଜି କ୍ୟାଲେଣ୍ଡର ଓ ଶୁଭ ବେଳା",
+                nameEn = "Odia (4 Panjikas), English & Hindi Calendars",
+                nameOd = "ଓଡ଼ିଆ (୪ ପାଞ୍ଜି), ଇଂରାଜୀ ଓ ହିନ୍ଦୀ କ୍ୟାଲେଣ୍ଡର",
                 iconEmoji = "🗓️",
-                statusText = dailyPulse.panjikaTithiToday,
-                updateInterval = "Daily Vedic Calendar Sync",
+                statusText = "${dailyPulse.panjikaTithiToday} • India/Odisha Holidays + Vikram Samvat Panchang",
+                updateInterval = "6h WorkManager + Live Holiday & Solar API",
                 targetSheet = UniqueFeatureSheetType.ODIA_PANJIKA_CALENDAR
+            ),
+            SubsystemTelemetryStatus(
+                nameEn = "Express + MongoDB Regional News, Weather & Hotspots",
+                nameOd = "ଆଞ୍ଚଳିକ ଖବର, OpenWeatherMap ଓ ପର୍ଯ୍ୟଟନ ସ୍ଥଳ ସିଙ୍କ୍",
+                iconEmoji = "🌐",
+                statusText = "Odisha RSS + OpenWeatherMap alerts + 2dsphere TourismHotspots (Chandipur, Panchalingeswar, Remuna)",
+                updateInterval = "30m Automated Backend & Room Delta Sync",
+                targetSheet = UniqueFeatureSheetType.BALASORE_MAP_EXPLORER
             ),
             SubsystemTelemetryStatus(
                 nameEn = "DRDO Chandipur Launch & Sea Radar",

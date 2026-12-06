@@ -135,6 +135,14 @@ const {
   formatWeatherAlertsForFirestore,
   createFirebaseNewsWeatherSyncService,
 } = require('./firebase_news_weather_sync');
+const {
+  BALASORE_ANCHOR_ZONES,
+  BALASORE_V1_RSS_SOURCES,
+  VALID_TOURISM_SPOT_CATEGORIES,
+  VALID_TOURISM_SPOT_STATUSES,
+  SEED_TOURISM_SPOTS,
+  createBalasoreV1AutoPlatform,
+} = require('./balasore_v1_auto_platform');
 
 const BALASORE_LAT = 21.4934;
 const BALASORE_LON = 86.9135;
@@ -885,6 +893,7 @@ function createServer({
   cheerioNewsService = null,
   rssWeatherPushService = null,
   firebaseSyncService = null,
+  v1PlatformService = null,
   portalScraperFetcher = null,
   autoStartWeatherMonitor = false,
   autoStartTideMonitor = false,
@@ -893,6 +902,7 @@ function createServer({
   autoStartFourHourRunner = false,
   autoStartRssWeatherPush = false,
   autoStartFirebaseSync = false,
+  autoStartV1Platform = false,
   mapsApiKey = null,
 } = {}) {
   const store = tourismStore || createTourismStore({ dbPath: ':memory:' });
@@ -938,6 +948,10 @@ function createServer({
     weatherFetcher: (opts) => weatherFetcher(fetch, opts),
     mongoStore: mongo,
   });
+  const v1Platform = v1PlatformService || createBalasoreV1AutoPlatform({
+    dbPath: ':memory:',
+    autoStartSchedulers: autoStartV1Platform,
+  });
   if (autoStartWeatherMonitor) {
     alerts.startMonitor(Number(process.env.WEATHER_ALERT_POLL_MS || 60 * 60 * 1000));
   }
@@ -962,13 +976,16 @@ function createServer({
   if (autoStartFirebaseSync) {
     firebaseSync.startScheduler({ runImmediately: true });
   }
+  if (autoStartV1Platform) {
+    v1Platform.startSchedulers();
+  }
 
   const server = http.createServer(async (req, res) => {
     if (req.method === 'OPTIONS') {
       res.writeHead(204, {
         'Access-Control-Allow-Origin': '*',
         'Access-Control-Allow-Methods': 'GET, POST, PUT, PATCH, DELETE, OPTIONS',
-        'Access-Control-Allow-Headers': 'Content-Type',
+        'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Admin-Token, X-Admin-Key, If-None-Match',
       });
       res.end();
       return;
@@ -2028,6 +2045,10 @@ function createServer({
         });
       }
 
+      if (await v1Platform.handleV1Request(req, res, reqUrl, sendJson, readJsonBody)) {
+        return;
+      }
+
       return sendJson(res, 404, { error: 'Not Found', path: reqUrl.pathname });
     } catch (error) {
       if (error && Number.isInteger(error.statusCode) && error.statusCode >= 400 && error.statusCode < 500) {
@@ -2105,6 +2126,15 @@ function createServer({
         firebaseSync.stopScheduler();
       } catch (_) {}
     }
+    if (!v1PlatformService) {
+      try {
+        v1Platform.close();
+      } catch (_) {}
+    } else {
+      try {
+        v1Platform.stopSchedulers();
+      } catch (_) {}
+    }
   });
 
   return server;
@@ -2121,6 +2151,7 @@ if (require.main === module) {
   const updatesSqlDbPath = process.env.UPDATES_SQL_DB_PATH || path.join(__dirname, 'data', 'balasore_news_weather_updates.db');
   const rssPushDbPath = process.env.RSS_WEATHER_PUSH_DB_PATH || path.join(__dirname, 'data', 'balasore_rss_weather_push.db');
   const firebaseSyncDbPath = process.env.FIREBASE_SYNC_DB_PATH || path.join(__dirname, 'data', 'balasore_firebase_sync.db');
+  const v1PlatformDbPath = process.env.V1_PLATFORM_DB_PATH || path.join(__dirname, 'data', 'balasore_v1_auto_platform.db');
   const persistentStore = createTourismStore({ dbPath });
   const persistentCivic = createCivicStore({ dbPath: civicDbPath });
   const persistentMongo = createMongoDataStore({ dbPath: mongoDbPath });
@@ -2156,6 +2187,10 @@ if (require.main === module) {
     weatherFetcher: (opts) => fetchLiveBalasoreWeather(fetch, opts || { bypassCache: true }),
     mongoStore: persistentMongo,
   });
+  const persistentV1Platform = createBalasoreV1AutoPlatform({
+    dbPath: v1PlatformDbPath,
+    autoStartSchedulers: false,
+  });
   const server = createServer({
     tourismStore: persistentStore,
     civicStore: persistentCivic,
@@ -2166,6 +2201,7 @@ if (require.main === module) {
     fourHourRunnerService: persistentFourHourRunner,
     rssWeatherPushService: persistentRssWeatherPush,
     firebaseSyncService: persistentFirebaseSync,
+    v1PlatformService: persistentV1Platform,
     autoStartWeatherMonitor: true,
     autoStartTideMonitor: true,
     autoStartDailyScheduler: true,
@@ -2173,6 +2209,7 @@ if (require.main === module) {
     autoStartFourHourRunner: true,
     autoStartRssWeatherPush: true,
     autoStartFirebaseSync: true,
+    autoStartV1Platform: true,
   });
   server.on('close', () => {
     persistentStore.close();
@@ -2185,6 +2222,7 @@ if (require.main === module) {
     persistentUpdatesDb.close();
     persistentRssWeatherPush.close();
     persistentFirebaseSync.close();
+    persistentV1Platform.close();
   });
   server.listen(port, () => {
     console.log(`Balasore Real-Time News & Weather Node.js service listening on port ${port} (DB: ${dbPath})`);
@@ -2300,5 +2338,11 @@ module.exports = {
   formatWeatherSnapshotForFirestore,
   formatWeatherAlertsForFirestore,
   createFirebaseNewsWeatherSyncService,
+  BALASORE_ANCHOR_ZONES,
+  BALASORE_V1_RSS_SOURCES,
+  VALID_TOURISM_SPOT_CATEGORIES,
+  VALID_TOURISM_SPOT_STATUSES,
+  SEED_TOURISM_SPOTS,
+  createBalasoreV1AutoPlatform,
   createServer,
 };

@@ -5,10 +5,13 @@ import android.util.Log
 import com.google.firebase.Firebase
 import com.google.firebase.ai.ai
 import com.google.firebase.ai.type.Schema
+import com.google.firebase.ai.type.ThinkingLevel
 import com.google.firebase.ai.type.content
 import com.google.firebase.ai.type.generationConfig
+import com.google.firebase.ai.type.thinkingConfig
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import org.json.JSONObject
@@ -38,13 +41,18 @@ data class OdiaSignboardTranslationResult(
  * Multimodal Firebase AI Logic (Gemini) service for:
  * 1. AI Civic Photo & Odia Voice Grievance Drafter (structured JSON output via Schema.obj)
  * 2. AI Odia Signboard, Menu & Temple Inscription Vision Translator
+ *
+ * Uses `gemini-4-hydrogen` (`ThinkingLevel.LOW`) with automatic failover to
+ * `gemini-3.5-flash-lite` (`ThinkingLevel.MINIMAL`) under split timeouts.
  */
 class BalasoreVisionAiService {
 
     companion object {
         private const val TAG = "BalasoreVisionAi"
-        private const val MODEL_ID = "gemini-3.8-flash"
-        private const val TIMEOUT_MS = 60_000L
+        private const val PRIMARY_MODEL_ID = "gemini-4-hydrogen"
+        private const val FALLBACK_MODEL_ID = "gemini-3.5-flash-lite"
+        private const val PRIMARY_TIMEOUT_MS = 25_000L
+        private const val FALLBACK_TIMEOUT_MS = 35_000L
 
         @Volatile
         private var instance: BalasoreVisionAiService? = null
@@ -79,24 +87,65 @@ class BalasoreVisionAiService {
         )
     )
 
-    private val grievanceModel by lazy {
-        Firebase.ai.generativeModel(
-            modelName = MODEL_ID,
-            generationConfig = generationConfig {
-                responseMimeType = "application/json"
-                responseSchema = grievanceSchema
+    private fun buildStructuredModel(
+        modelId: String,
+        thinkingLevel: ThinkingLevel,
+        schema: Schema
+    ) = Firebase.ai.generativeModel(
+        modelName = modelId,
+        generationConfig = generationConfig {
+            responseMimeType = "application/json"
+            responseSchema = schema
+            thinkingConfig = thinkingConfig {
+                this.thinkingLevel = thinkingLevel
             }
-        )
+        }
+    )
+
+    private val primaryGrievanceModel by lazy {
+        buildStructuredModel(PRIMARY_MODEL_ID, ThinkingLevel.LOW, grievanceSchema)
+    }
+    private val fallbackGrievanceModel by lazy {
+        buildStructuredModel(FALLBACK_MODEL_ID, ThinkingLevel.MINIMAL, grievanceSchema)
     }
 
-    private val signboardModel by lazy {
-        Firebase.ai.generativeModel(
-            modelName = MODEL_ID,
-            generationConfig = generationConfig {
-                responseMimeType = "application/json"
-                responseSchema = signboardSchema
+    private val primarySignboardModel by lazy {
+        buildStructuredModel(PRIMARY_MODEL_ID, ThinkingLevel.LOW, signboardSchema)
+    }
+    private val fallbackSignboardModel by lazy {
+        buildStructuredModel(FALLBACK_MODEL_ID, ThinkingLevel.MINIMAL, signboardSchema)
+    }
+
+    private suspend fun generateStructuredJsonWithFailover(
+        primaryModel: com.google.firebase.ai.GenerativeModel,
+        fallbackModel: com.google.firebase.ai.GenerativeModel,
+        bitmap: Bitmap?,
+        promptText: String
+    ): String {
+        val inputContent = content {
+            if (bitmap != null) {
+                image(bitmap)
             }
-        )
+            text(promptText)
+        }
+        try {
+            val primaryResponse = withTimeout(PRIMARY_TIMEOUT_MS) {
+                primaryModel.generateContent(inputContent)
+            }
+            val primaryText = primaryResponse.text?.trim().orEmpty()
+            if (primaryText.isNotBlank()) return primaryText
+        } catch (e: TimeoutCancellationException) {
+            Log.w(TAG, "Primary vision model timed out; failing over to $FALLBACK_MODEL_ID")
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "Primary vision model failed (${e.message}); failing over to $FALLBACK_MODEL_ID")
+        }
+
+        val fallbackResponse = withTimeout(FALLBACK_TIMEOUT_MS) {
+            fallbackModel.generateContent(inputContent)
+        }
+        return fallbackResponse.text?.trim().orEmpty()
     }
 
     suspend fun draftCivicGrievance(
@@ -120,17 +169,13 @@ class BalasoreVisionAiService {
                 appendLine("Return strict JSON matching the schema with a clear English petition AND an authentic Odia (ଓଡ଼ିଆ) petition suitable for Balasore Municipality Civic Eye and Collectorate Janashunani.")
             }
 
-            val response = withTimeout(TIMEOUT_MS) {
-                val inputContent = content {
-                    if (scaledBitmap != null) {
-                        image(scaledBitmap)
-                    }
-                    text(promptText)
-                }
-                grievanceModel.generateContent(inputContent)
-            }
+            val rawJson = generateStructuredJsonWithFailover(
+                primaryModel = primaryGrievanceModel,
+                fallbackModel = fallbackGrievanceModel,
+                bitmap = scaledBitmap,
+                promptText = promptText
+            )
 
-            val rawJson = response.text?.trim().orEmpty()
             if (rawJson.isBlank()) {
                 return@withContext Result.failure(Exception("AI returned an empty grievance draft. Please try again."))
             }
@@ -177,17 +222,13 @@ class BalasoreVisionAiService {
                 appendLine("Return strict JSON matching the schema with accurate transcription, English translation, simple Odia summary, Romanized phonetic pronunciation, and a practical Balasore local tip.")
             }
 
-            val response = withTimeout(TIMEOUT_MS) {
-                val inputContent = content {
-                    if (scaledBitmap != null) {
-                        image(scaledBitmap)
-                    }
-                    text(promptText)
-                }
-                signboardModel.generateContent(inputContent)
-            }
+            val rawJson = generateStructuredJsonWithFailover(
+                primaryModel = primarySignboardModel,
+                fallbackModel = fallbackSignboardModel,
+                bitmap = scaledBitmap,
+                promptText = promptText
+            )
 
-            val rawJson = response.text?.trim().orEmpty()
             if (rawJson.isBlank()) {
                 return@withContext Result.failure(Exception("AI returned an empty translation. Please try a clearer photo."))
             }

@@ -3,11 +3,16 @@ package com.example.data.firebase.dao
 import android.content.Context
 import android.util.Log
 import com.example.R
+import com.example.data.firebase.OperationType
+import com.example.data.firebase.handleFirestoreError
 import com.example.data.model.FirestoreUserReportEntity
+import com.google.firebase.FirebaseApp
+import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.Query
 import com.google.firebase.firestore.SetOptions
 import com.google.firebase.firestore.snapshots
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
@@ -35,6 +40,16 @@ class FirestoreUserReportsDao(private val context: Context) {
     private val reportsCollection
         get() = db?.collection(COLLECTION_NAME)
 
+    private fun currentSignedInUid(): String? = try {
+        if (FirebaseApp.getApps(context).isNotEmpty()) {
+            FirebaseAuth.getInstance().currentUser?.uid
+        } else {
+            null
+        }
+    } catch (_: Exception) {
+        null
+    }
+
     /**
      * Real-time Flow of all public citizen reports in Balasore.
      */
@@ -49,7 +64,8 @@ class FirestoreUserReportsDao(private val context: Context) {
                 }
             }
             .catch { e ->
-                Log.e(TAG, "Error observing all user reports: ${e.message}")
+                if (e is CancellationException) throw e
+                handleFirestoreError(e, OperationType.LIST, COLLECTION_NAME)
                 emit(emptyList())
             }
             .flowOn(Dispatchers.IO)
@@ -69,30 +85,37 @@ class FirestoreUserReportsDao(private val context: Context) {
                 }
             }
             .catch { e ->
-                Log.e(TAG, "Error observing user reports for $userId: ${e.message}")
+                if (e is CancellationException) throw e
+                handleFirestoreError(e, OperationType.LIST, COLLECTION_NAME)
                 emit(emptyList())
             }
             .flowOn(Dispatchers.IO)
     }
 
     /**
-     * Submits a new citizen civic issue report to Firestore.
+     * Submits a new citizen civic issue report to Firestore (requires Google Sign-In).
      */
     suspend fun submitReport(report: FirestoreUserReportEntity): Result<String> = withContext(Dispatchers.IO) {
+        val col = reportsCollection ?: return@withContext Result.failure(Exception("Firestore not initialized"))
+        val signedInUid = currentSignedInUid()
+            ?: return@withContext Result.failure(IllegalStateException("Sign in with Google to submit reports."))
+        val docId = report.id.ifBlank { col.document().id }
+        val path = "$COLLECTION_NAME/$docId"
         try {
-            val col = reportsCollection ?: return@withContext Result.failure(Exception("Firestore not initialized"))
-            val docId = report.id.ifBlank { col.document().id }
             val now = System.currentTimeMillis()
             val finalReport = report.copy(
                 id = docId,
+                userId = signedInUid,
                 reportedTimestamp = if (report.reportedTimestamp > 0) report.reportedTimestamp else now,
                 lastUpdatedTimestamp = now
             )
             col.document(docId).set(finalReport.toFirestoreMap(), SetOptions.merge()).await()
             Log.d(TAG, "Citizen civic report submitted successfully: $docId")
             Result.success(docId)
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
-            Log.e(TAG, "Error submitting civic report: ${e.message}")
+            handleFirestoreError(e, OperationType.CREATE, path)
             Result.failure(e)
         }
     }
@@ -105,8 +128,12 @@ class FirestoreUserReportsDao(private val context: Context) {
         newStatus: String,
         notes: String? = null
     ): Result<Unit> = withContext(Dispatchers.IO) {
+        val path = "$COLLECTION_NAME/$reportId"
         try {
             val col = reportsCollection ?: return@withContext Result.failure(Exception("Firestore not initialized"))
+            if (currentSignedInUid() == null) {
+                return@withContext Result.failure(IllegalStateException("Sign in with Google to update reports."))
+            }
             val updates = mutableMapOf<String, Any>(
                 "status" to newStatus,
                 "lastUpdatedTimestamp" to System.currentTimeMillis()
@@ -116,8 +143,10 @@ class FirestoreUserReportsDao(private val context: Context) {
             }
             col.document(reportId).update(updates).await()
             Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
-            Log.e(TAG, "Error updating report status: ${e.message}")
+            handleFirestoreError(e, OperationType.UPDATE, path)
             Result.failure(e)
         }
     }
@@ -126,12 +155,18 @@ class FirestoreUserReportsDao(private val context: Context) {
      * Deletes a user report.
      */
     suspend fun deleteReport(reportId: String): Result<Unit> = withContext(Dispatchers.IO) {
+        val path = "$COLLECTION_NAME/$reportId"
         try {
             val col = reportsCollection ?: return@withContext Result.failure(Exception("Firestore not initialized"))
+            if (currentSignedInUid() == null) {
+                return@withContext Result.failure(IllegalStateException("Sign in with Google to delete reports."))
+            }
             col.document(reportId).delete().await()
             Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
-            Log.e(TAG, "Error deleting report $reportId: ${e.message}")
+            handleFirestoreError(e, OperationType.DELETE, path)
             Result.failure(e)
         }
     }
