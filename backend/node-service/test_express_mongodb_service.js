@@ -6,6 +6,7 @@ const {
   BALASORE_TOWN_COORDS,
   LOCAL_NEWS_ARTICLES_SCHEMA,
   TOURISM_HOTSPOTS_SCHEMA,
+  TOURISM_HIGHLIGHT_REVIEWS_SCHEMA,
   BALASORE_TOURISM_SEED_DOCUMENTS,
   buildTourismGeoNearPipeline,
   filterTourismHotspots,
@@ -18,14 +19,24 @@ const {
   createBalasoreExpressService,
 } = require('./express_balasore_service');
 
-test('MongoDB TourismHotspots schema defines 2dsphere index and includes Chandipur, Panchalingeswar & Remuna', () => {
+test('MongoDB TourismHotspots & TourismHighlightReviews schemas include map markers, 4K images & historicalContext', () => {
   assert.equal(TOURISM_HOTSPOTS_SCHEMA.collectionName, 'TourismHotspots');
+  assert.equal(TOURISM_HIGHLIGHT_REVIEWS_SCHEMA.collectionName, 'TourismHighlightReviews');
   assert.ok(TOURISM_HOTSPOTS_SCHEMA.indexes.some((idx) => idx.key.location === '2dsphere'));
 
   const slugs = BALASORE_TOURISM_SEED_DOCUMENTS.map((d) => d.slug);
   assert.ok(slugs.includes('chandipur-beach'));
   assert.ok(slugs.includes('panchalingeswar-temple'));
   assert.ok(slugs.includes('remuna-khirachora-gopinath'));
+  assert.ok(slugs.includes('raibania-fort'));
+
+  for (const doc of BALASORE_TOURISM_SEED_DOCUMENTS) {
+    assert.ok(Array.isArray(doc.images) && doc.images.length >= 1, `${doc.slug} must have 4K images`);
+    assert.ok(doc.images[0].url4k.includes('w=3840'), `${doc.slug} must provide 4K image URL`);
+    assert.ok(doc.historicalContext && doc.historicalContext.era, `${doc.slug} must have historical era`);
+    assert.ok(doc.historicalContext.narrativeEn.length > 40, `${doc.slug} must have historical narrative`);
+    assert.ok(Array.isArray(doc.historicalContext.timelineMilestones) && doc.historicalContext.timelineMilestones.length >= 2);
+  }
 });
 
 test('TourismHotspots filters by distance (maxDistanceKm) and category accurately', () => {
@@ -135,6 +146,7 @@ test('Express Balasore Service endpoints serve daily news, OpenWeatherMap teleme
   const weatherResp = await service.handleRequest('GET', '/api/v1/weather/realtime');
   assert.equal(weatherResp.status, 200);
   assert.equal(weatherResp.body.weather.provider, 'openweathermap');
+  assert.equal(weatherResp.body.weather.forecastDays.length, 5);
   assert.ok(weatherResp.body.weather.alerts.length >= 2); // wind + heatwave alerts
 
   const hotspotsResp = await service.handleRequest('GET', '/api/v1/tourism/hotspots?category=BEACH&maxDistanceKm=20');
@@ -146,4 +158,52 @@ test('Express Balasore Service endpoints serve daily news, OpenWeatherMap teleme
   const alerts = evaluateBalasoreWeatherAlerts({ windSpeedKmh: 70, temperatureC: 32, rainMm1h: 22 });
   assert.equal(alerts.length, 2);
   assert.equal(alerts[0].severity, 'SEVERE');
+});
+
+test('Tourism Highlights endpoint returns map markers, 4K images, historical context & supports user review submission', async () => {
+  const store = new BalasoreMongoServiceStore();
+  const service = createBalasoreExpressService({ store });
+
+  const highlightsResp = await service.handleRequest('GET', '/api/v1/tourism/highlights');
+  assert.equal(highlightsResp.status, 200);
+  assert.equal(highlightsResp.body.count, 8);
+  assert.equal(highlightsResp.body.mapMarkers.length, 8);
+  assert.ok(highlightsResp.body.mapMarkers[0].latitude > 21.0);
+  assert.ok(highlightsResp.body.mapMarkers[0].longitude > 86.0);
+
+  // Submit a new review for chandipur-beach
+  const postRev = await service.handleRequest(
+    'POST',
+    '/api/v1/tourism/highlights/chandipur-beach/reviews',
+    {
+      reviewerName: 'Kalinga Traveller',
+      reviewerLocality: 'Fakir Mohan Nagar, Balasore',
+      visitType: 'PHOTOGRAPHY',
+      rating: 4,
+      comment: 'Incredible low-tide seabed walk and pristine 4K sunrise views!',
+    }
+  );
+  assert.equal(postRev.status, 201);
+  assert.equal(postRev.body.review.highlightSlug, 'chandipur-beach');
+  assert.equal(postRev.body.updatedSummary.reviewCount, 3); // 2 seeded + 1 new
+  assert.equal(postRev.body.updatedSummary.averageRating, 4.67);
+
+  // Reject invalid rating
+  const badRev = await service.handleRequest(
+    'POST',
+    '/api/v1/tourism/highlights/chandipur-beach/reviews',
+    {
+      reviewerName: 'Tester',
+      rating: 9,
+      comment: 'Out of bounds rating',
+    }
+  );
+  assert.equal(badRev.status, 400);
+
+  // Unified periodic aggregator feed
+  const aggResp = await service.handleRequest('GET', '/api/v1/aggregator/feed');
+  assert.equal(aggResp.status, 200);
+  assert.ok(Array.isArray(aggResp.body.researchedApis.newsApis));
+  assert.ok(Array.isArray(aggResp.body.researchedApis.weatherApis));
+  assert.equal(aggResp.body.tourismHighlights.count, 8);
 });

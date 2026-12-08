@@ -56,6 +56,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -3227,6 +3228,17 @@ fun AppSettingsSheet(
                     }
                 }
             }
+
+            // Full-App 4K UHD Display & Image Pipeline Settings Card
+            val ultraHd4kState by com.example.util.UltraHd4kEngine.state.collectAsStateWithLifecycle()
+            UltraHd4kSettingsCard(
+                state = ultraHd4kState,
+                language = language,
+                onSelectTier = { selectedTier ->
+                    val hostActivity = context as? android.app.Activity
+                    com.example.util.UltraHd4kEngine.setQualityTier(context, selectedTier, hostActivity)
+                }
+            )
 
             // Nearby 'Civic Eye' Neighborhood Proximity Alerts Toggle Card
             com.example.ui.features.civic.CivicProximitySettingsCard(

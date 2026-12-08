@@ -651,11 +651,13 @@ fun OpenWeatherMapScreen(
                                     contentAlignment = Alignment.Center
                                 ) {
                                     AsyncImage(
-                                        model = ImageRequest.Builder(context)
-                                            .data(iconUrl)
-                                            .crossfade(true)
-                                            .build(),
+                                        model = com.example.util.UltraHd4kEngine.build4kImageRequest(
+                                            context = context,
+                                            data = iconUrl,
+                                            tier = com.example.ui.components.LocalUltraHd4kState.current.activeTier
+                                        ),
                                         contentDescription = desc,
+                                        filterQuality = androidx.compose.ui.graphics.FilterQuality.High,
                                         modifier = Modifier.size(80.dp)
                                     )
                                 }

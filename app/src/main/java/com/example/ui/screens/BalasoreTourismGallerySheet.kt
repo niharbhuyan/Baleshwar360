@@ -299,13 +299,15 @@ fun BalasoreTourismGallerySheet(
             }
             .testTag("balasore_tourism_gallery_sheet")
     ) {
-        // Main Photo Display with Coil + Compose Foundation Transform Gestures
+        // Main Photo Display with 4K UHD Coil Pipeline + Compose Foundation Transform Gestures
+        val ultraHd4kState = com.example.ui.components.LocalUltraHd4kState.current
+        val maxZoomCeiling = ultraHd4kState.activeTier.maxGalleryZoomScale
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .pointerInput(Unit) {
+                .pointerInput(maxZoomCeiling) {
                     detectTransformGestures { _, pan, zoom, _ ->
-                        val newScale = (scale * zoom).coerceIn(1.0f, 4.0f)
+                        val newScale = (scale * zoom).coerceIn(1.0f, maxZoomCeiling)
                         scale = newScale
                         if (newScale > 1f) {
                             val maxPanX = (newScale - 1f) * 600f
@@ -337,11 +339,14 @@ fun BalasoreTourismGallerySheet(
             contentAlignment = Alignment.Center
         ) {
             AsyncImage(
-                model = ImageRequest.Builder(context)
-                    .data(currentPhoto.localDrawableRes)
-                    .crossfade(300)
-                    .build(),
+                model = com.example.util.UltraHd4kEngine.build4kImageRequest(
+                    context = context,
+                    data = currentPhoto.localDrawableRes,
+                    tier = ultraHd4kState.activeTier,
+                    crossfadeMs = 300
+                ),
                 contentDescription = currentPhoto.item.nameEn,
+                filterQuality = androidx.compose.ui.graphics.FilterQuality.High,
                 modifier = Modifier
                     .fillMaxSize()
                     .graphicsLayer(
@@ -418,11 +423,26 @@ fun BalasoreTourismGallerySheet(
                         }
                     }
 
-                    // Zoom Controls & Readout
+                    // 4K UHD Quality Badge + Zoom Controls & Readout
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = Color(0xAA0F172A),
+                            border = BorderStroke(1.dp, Color(0xFF38BDF8).copy(alpha = 0.65f)),
+                            modifier = Modifier.testTag("gallery_4k_badge")
+                        ) {
+                            Text(
+                                text = ultraHd4kState.activeTier.shortBadge,
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Black,
+                                color = Color(0xFF7DD3FC),
+                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp)
+                            )
+                        }
+
                         Surface(
                             shape = RoundedCornerShape(12.dp),
                             color = Color(0x88000000),
@@ -439,7 +459,7 @@ fun BalasoreTourismGallerySheet(
 
                         IconButton(
                             onClick = {
-                                scale = (scale + 0.5f).coerceAtMost(4.0f)
+                                scale = (scale + 0.5f).coerceAtMost(maxZoomCeiling)
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             },
                             modifier = Modifier

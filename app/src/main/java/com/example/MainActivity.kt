@@ -306,6 +306,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         com.example.data.firebase.configureAppCheck(this, intent)
         enableEdgeToEdge()
+        com.example.util.UltraHd4kEngine.initialize(this, applicationContext)
 
         try {
             updateManager = PlayStoreUpdateManager(this)
@@ -685,6 +686,32 @@ fun BalasoreApp(
         }
     }
 
+    val ultraHd4kState by com.example.util.UltraHd4kEngine.state.collectAsStateWithLifecycle()
+    androidx.compose.foundation.layout.BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val windowClass4k = com.example.util.Viewport4kWindowClass.fromWidthDp(maxWidth.value.toInt())
+        androidx.compose.runtime.CompositionLocalProvider(
+            com.example.ui.components.LocalUltraHd4kState provides ultraHd4kState,
+            com.example.ui.components.LocalViewport4kWindowClass provides windowClass4k
+        ) {
+            Row(modifier = Modifier.fillMaxSize()) {
+                if (windowClass4k.usesNavigationRail) {
+                    com.example.ui.components.Adaptive4kNavigationRail(
+                        selectedTab = uiState.selectedTab,
+                        language = uiState.language,
+                        onSelectRoute = { route ->
+                            BalasoreHapticHelper.vibrateButtonClick(context)
+                            hashRouter.navigate(route)
+                        },
+                        onSelectSmartHub = {
+                            BalasoreHapticHelper.vibrateButtonClick(context)
+                            viewModel.selectTab(1)
+                        }
+                    )
+                }
+                com.example.ui.components.Adaptive4kContentContainer(
+                    windowClass = windowClass4k,
+                    modifier = Modifier.weight(1f)
+                ) {
     Scaffold(
         modifier = Modifier
             .fillMaxSize()
@@ -1150,6 +1177,7 @@ fun BalasoreApp(
             }
         },
         bottomBar = {
+            if (!windowClass4k.usesNavigationRail) {
             Column(modifier = Modifier.fillMaxWidth()) {
                 HorizontalDivider(
                     thickness = 0.8.dp,
@@ -1230,6 +1258,7 @@ fun BalasoreApp(
                     )
                 )
                 }
+            }
             }
         },
         floatingActionButton = {
@@ -3586,6 +3615,10 @@ fun BalasoreApp(
                 onToggleCivicProximityAlerts = { viewModel.setCivicProximityAlertsEnabled(it) },
                 onSelectCivicProximityRadius = { viewModel.setCivicProximityRadiusMeters(it) }
             )
+        }
+    }
+                }
+            }
         }
     }
 }

@@ -544,6 +544,13 @@ fun TourismScreen(
                 )
             }
 
+            // Tourism Highlights Section (Interactive Map Markers, 4K Image Gallery, Historical Context & User Reviews)
+            item {
+                com.example.ui.features.tourism.TourismHighlightsSection(
+                    language = language
+                )
+            }
+
             // Spotlight Rail
             item {
                 BalasoreTourismSpotlightDashboard(

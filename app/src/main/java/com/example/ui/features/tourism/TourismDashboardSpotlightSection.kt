@@ -285,15 +285,18 @@ private fun FeaturedLandmarkSpotlightCard(
                     .testTag("spotlight_photo_${spot.id}")
             ) {
                 if (primaryPhoto.url != null) {
+                    val tier = com.example.ui.components.LocalUltraHd4kState.current.activeTier
                     AsyncImage(
                         model = ImageRequest.Builder(context)
-                            .data(primaryPhoto.url)
+                            .data(com.example.util.UltraHd4kEngine.upgradeImageUrlForQuality(primaryPhoto.url, tier))
+                            .size(tier.targetWidthPx, tier.targetHeightPx)
                             .crossfade(true)
                             .error(primaryPhoto.fallbackDrawableRes)
                             .placeholder(primaryPhoto.fallbackDrawableRes)
                             .build(),
                         contentDescription = spot.name,
                         contentScale = ContentScale.Crop,
+                        filterQuality = androidx.compose.ui.graphics.FilterQuality.High,
                         modifier = Modifier.fillMaxSize()
                     )
                 } else {
@@ -826,14 +829,17 @@ fun TourismPhotoLightboxDialog(
                     contentAlignment = Alignment.Center
                 ) {
                     if (photo.url != null) {
+                        val tier = com.example.ui.components.LocalUltraHd4kState.current.activeTier
                         AsyncImage(
                             model = ImageRequest.Builder(context)
-                                .data(photo.url)
+                                .data(com.example.util.UltraHd4kEngine.upgradeImageUrlForQuality(photo.url, tier))
+                                .size(tier.targetWidthPx, tier.targetHeightPx)
                                 .crossfade(true)
                                 .error(photo.fallbackDrawableRes)
                                 .build(),
                             contentDescription = photo.caption,
                             contentScale = ContentScale.Fit,
+                            filterQuality = androidx.compose.ui.graphics.FilterQuality.High,
                             modifier = Modifier
                                 .fillMaxSize()
                                 .graphicsLayer(
