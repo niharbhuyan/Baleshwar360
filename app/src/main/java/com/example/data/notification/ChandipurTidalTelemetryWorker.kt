@@ -236,6 +236,25 @@ class ChandipurTidalTelemetryWorker(
                     .apply()
             }
 
+            // 5C. Deep Recession (> 3.5 km) Active Seabed Walk Window Push Trigger
+            if (isWalkWindowAlertEnabled &&
+                (isWindowOpenNow || currentWaterLevel <= 1.65) &&
+                TideAndWeatherNotificationManager.shouldTriggerWalkWindowRecessionPush(currentRecessionKm)
+            ) {
+                val safeRemainingMins = ((liveTideResult.secondsUntilNextHighTide - 1800L).coerceAtLeast(900L) / 60L).toInt()
+                val deepRecessionTriggered = TideAndWeatherNotificationManager.evaluateAndTriggerWalkWindowByRecession(
+                    context = context,
+                    recededDistanceKm = currentRecessionKm,
+                    safeMinutesRemaining = safeRemainingMins,
+                    lowTideClockLabel = liveTideResult.nextSafeWindowClockLabel,
+                    tideHeightMeters = currentWaterLevel,
+                    forceNotify = forceTrigger && targetTideType != TIDE_TYPE_HIGH
+                )
+                if (deepRecessionTriggered) {
+                    notificationDispatched = true
+                }
+            }
+
             // 6. Schedule targeted one-time workers for BOTH upcoming Low Tide (-30m) and High Tide (-30m)
             scheduleTargetedHighAndLowTideWork(
                 context = context,

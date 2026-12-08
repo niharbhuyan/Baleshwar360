@@ -1,5 +1,10 @@
 package com.example.ui.features.coastal
 
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -27,6 +32,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -41,6 +47,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -149,12 +156,54 @@ fun BalasoreOfflineWeatherTideChartCard(
     }
     val unitSuffix = if (mode == OfflineTrendChartMode.TEMPERATURE) "°C" else "m"
 
+    var hasEntered by remember { mutableStateOf(false) }
+    var chartPlotEntered by remember(mode) { mutableStateOf(false) }
+
+    LaunchedEffect(Unit) {
+        hasEntered = true
+    }
+    LaunchedEffect(mode) {
+        chartPlotEntered = true
+    }
+
+    val cardEntranceAlpha by animateFloatAsState(
+        targetValue = if (hasEntered) 1f else 0f,
+        animationSpec = tween(durationMillis = 480, easing = FastOutSlowInEasing),
+        label = "offline_tide_chart_entrance_alpha"
+    )
+    val cardEntranceScale by animateFloatAsState(
+        targetValue = if (hasEntered) 1f else 0.92f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMediumLow
+        ),
+        label = "offline_tide_chart_entrance_scale"
+    )
+    val plotEntranceAlpha by animateFloatAsState(
+        targetValue = if (chartPlotEntered) 1f else 0f,
+        animationSpec = tween(durationMillis = 460, delayMillis = 90, easing = FastOutSlowInEasing),
+        label = "offline_tide_plot_entrance_alpha"
+    )
+    val plotEntranceScale by animateFloatAsState(
+        targetValue = if (chartPlotEntered) 1f else 0.94f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioLowBouncy,
+            stiffness = Spring.StiffnessMediumLow
+        ),
+        label = "offline_tide_plot_entrance_scale"
+    )
+
     Card(
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         modifier = modifier
             .fillMaxWidth()
+            .graphicsLayer {
+                alpha = cardEntranceAlpha
+                scaleX = cardEntranceScale
+                scaleY = cardEntranceScale
+            }
             .testTag("offline_weather_tide_trend_chart_card")
     ) {
         Column(
@@ -300,7 +349,12 @@ fun BalasoreOfflineWeatherTideChartCard(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(176.dp),
+                    .height(176.dp)
+                    .graphicsLayer {
+                        alpha = plotEntranceAlpha
+                        scaleX = plotEntranceScale
+                        scaleY = plotEntranceScale
+                    },
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 // Y-Axis Ticks

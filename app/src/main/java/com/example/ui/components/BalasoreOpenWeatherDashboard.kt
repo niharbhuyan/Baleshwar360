@@ -15,6 +15,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -31,6 +32,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -555,6 +557,7 @@ fun BalasoreOpenWeatherDashboard(
                         label = if (isOdia) "ଆର୍ଦ୍ରତା" else "Humidity",
                         value = "$humidity%",
                         tint = OceanBlue,
+                        staggerIndex = 0,
                         modifier = Modifier.weight(1f),
                         testTag = "dashboard_metric_humidity"
                     )
@@ -563,6 +566,7 @@ fun BalasoreOpenWeatherDashboard(
                         label = if (isOdia) "ପବନ ବେଗ" else "Wind",
                         value = "${windSpeedKmh.roundToInt()} km/h",
                         tint = Color(0xFF059669),
+                        staggerIndex = 1,
                         modifier = Modifier.weight(1f),
                         testTag = "dashboard_metric_wind"
                     )
@@ -571,6 +575,7 @@ fun BalasoreOpenWeatherDashboard(
                         label = if (isOdia) "ବାୟୁଚାପ" else "Pressure",
                         value = "$pressure hPa",
                         tint = Color(0xFF7C3AED),
+                        staggerIndex = 2,
                         modifier = Modifier.weight(1f),
                         testTag = "dashboard_metric_pressure"
                     )
@@ -579,6 +584,7 @@ fun BalasoreOpenWeatherDashboard(
                         label = if (isOdia) "ଦୃଶ୍ୟମାନତା" else "Visibility",
                         value = "${String.format(Locale.US, "%.1f", visibilityKm)} km",
                         tint = Color(0xFFD97706),
+                        staggerIndex = 3,
                         modifier = Modifier.weight(1f),
                         testTag = "dashboard_metric_visibility"
                     )
@@ -1207,19 +1213,65 @@ private fun WeatherMetricTile(
     value: String,
     tint: Color,
     modifier: Modifier = Modifier,
+    staggerIndex: Int = 0,
     testTag: String = ""
 ) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val motion = rememberWeatherMetricCardMotion(
+        staggerIndex = staggerIndex,
+        interactionSource = interactionSource
+    )
+    val tileShape = RoundedCornerShape(12.dp)
+    val baseContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
+    val animatedContainerColor = interpolateMetricAccentColor(
+        baseColor = baseContainerColor,
+        accentColor = tint.copy(alpha = 0.14f),
+        hoverAccentFraction = motion.hoverAccentFraction
+    )
+    val animatedBorderColor = interpolateMetricAccentColor(
+        baseColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f),
+        accentColor = tint.copy(alpha = 0.78f),
+        hoverAccentFraction = motion.hoverAccentFraction
+    )
+
     Surface(
-        shape = RoundedCornerShape(12.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
-        modifier = modifier.testTag(testTag)
+        shape = tileShape,
+        color = animatedContainerColor,
+        border = BorderStroke(
+            width = (1f + 0.5f * motion.hoverAccentFraction).dp,
+            color = animatedBorderColor
+        ),
+        modifier = modifier
+            .weatherMetricCardMotion(
+                motion = motion,
+                interactionSource = interactionSource,
+                shape = tileShape
+            )
+            .clickable(
+                interactionSource = interactionSource,
+                indication = ripple(bounded = true, color = tint),
+                onClick = {}
+            )
+            .testTag(testTag)
     ) {
         Column(
-            modifier = Modifier.padding(8.dp),
+            modifier = Modifier
+                .defaultMinSize(minHeight = 60.dp)
+                .padding(8.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(2.dp)
+            verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically)
         ) {
-            Icon(imageVector = icon, contentDescription = null, tint = tint, modifier = Modifier.size(16.dp))
+            Icon(
+                imageVector = icon,
+                contentDescription = label,
+                tint = tint,
+                modifier = Modifier
+                    .size(16.dp)
+                    .graphicsLayer {
+                        scaleX = motion.iconScale
+                        scaleY = motion.iconScale
+                    }
+            )
             Text(text = label, fontSize = 9.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
             Text(text = value, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
         }

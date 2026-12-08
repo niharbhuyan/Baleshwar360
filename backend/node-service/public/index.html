@@ -163,10 +163,220 @@
       border-left: 4px solid var(--accent);
       background: linear-gradient(90deg, #e8f8f4 0%, #f5fcfb 100%);
       font-size: 0.9rem;
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      opacity: 1;
+      transform: translateY(0);
+      transition: opacity 260ms ease, transform 260ms ease, box-shadow 260ms ease;
     }
+    .alert-box[hidden] {
+      display: none;
+    }
+    .alert-box.is-dismissing {
+      opacity: 0;
+      transform: translateY(-6px);
+      pointer-events: none;
+    }
+    #weatherAlert.severe,
     .alert-box.severe {
-      border-left-color: var(--danger);
+      border: 1px solid rgba(220, 38, 38, 0.24);
+      border-left: 4px solid var(--danger);
       background: linear-gradient(90deg, #fdecec 0%, #fff7f7 100%);
+      box-shadow:
+        0 0 0 1px rgba(220, 38, 38, 0.18),
+        0 6px 20px rgba(220, 38, 38, 0.22),
+        0 0 28px rgba(239, 68, 68, 0.24);
+      animation: weatherAlertAuraGlow 2.1s ease-in-out infinite;
+    }
+    #weatherAlert.severe[data-severity-level="4"] {
+      --weather-alert-pulse-duration: 0.72s;
+      box-shadow:
+        0 0 0 1px rgba(220, 38, 38, 0.34),
+        0 8px 26px rgba(220, 38, 38, 0.32),
+        0 0 36px rgba(239, 68, 68, 0.34);
+    }
+    @keyframes weatherAlertAuraGlow {
+      0%, 100% {
+        box-shadow:
+          0 0 0 1px rgba(220, 38, 38, 0.2),
+          0 6px 18px rgba(220, 38, 38, 0.2),
+          0 0 22px rgba(239, 68, 68, 0.2);
+      }
+      50% {
+        box-shadow:
+          0 0 0 2px rgba(220, 38, 38, 0.34),
+          0 10px 28px rgba(220, 38, 38, 0.32),
+          0 0 38px rgba(239, 68, 68, 0.36);
+      }
+    }
+    .weather-alert-main {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      flex: 1;
+      min-width: 0;
+    }
+    .weather-alert-badge {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 30px;
+      height: 30px;
+      flex-shrink: 0;
+      border-radius: 50%;
+      background: rgba(220, 38, 38, 0.16);
+      color: #dc2626;
+      border: 1px solid rgba(220, 38, 38, 0.45);
+      box-shadow: 0 0 12px rgba(220, 38, 38, 0.32);
+      animation: weatherAlertBadgeThrob var(--weather-alert-pulse-duration, 0.95s) ease-in-out infinite;
+    }
+    .weather-alert-badge::after {
+      content: "";
+      position: absolute;
+      inset: -4px;
+      border-radius: 50%;
+      border: 2px solid rgba(220, 38, 38, 0.7);
+      animation: weatherAlertPulse var(--weather-alert-pulse-duration, 0.95s) cubic-bezier(0.22, 0.61, 0.36, 1) infinite;
+    }
+    @keyframes weatherAlertBadgeThrob {
+      0%, 100% { transform: scale(1); }
+      45% { transform: scale(1.08); }
+    }
+    @keyframes weatherAlertPulse {
+      0% { transform: scale(0.9); opacity: 0.95; }
+      75% { transform: scale(1.42); opacity: 0; }
+      100% { transform: scale(1.42); opacity: 0; }
+    }
+    .weather-alert-body {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-width: 0;
+      flex: 1;
+    }
+    .weather-alert-meta-row {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .weather-alert-severity-counter {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.72rem;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      background: #dc2626;
+      color: #ffffff;
+    }
+    .weather-alert-impact-radius {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      background: rgba(15, 118, 110, 0.12);
+      color: #0f766e;
+      border: 1px solid rgba(15, 118, 110, 0.25);
+    }
+    .weather-alert-impact-radius.is-severe {
+      background: rgba(185, 28, 28, 0.12);
+      color: #991b1b;
+      border-color: rgba(220, 38, 38, 0.3);
+    }
+    .weather-alert-title {
+      font-weight: 700;
+      color: var(--text);
+    }
+    .weather-alert-advisory {
+      color: #334155;
+      line-height: 1.45;
+    }
+    .weather-alert-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-shrink: 0;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+    .weather-alert-freq-control {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.78);
+      border: 1px solid rgba(15, 23, 42, 0.12);
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: #334155;
+    }
+    .weather-alert-freq-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      white-space: nowrap;
+      cursor: pointer;
+    }
+    .weather-alert-freq-val {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 0.7rem;
+      color: #b91c1c;
+    }
+    .weather-alert-pulse-slider {
+      width: 74px;
+      accent-color: #dc2626;
+      cursor: pointer;
+      height: 18px;
+      margin: 0;
+    }
+    .weather-alert-close {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 30px;
+      height: 30px;
+      flex-shrink: 0;
+      border-radius: 999px;
+      border: 1px solid rgba(15, 23, 42, 0.14);
+      background: rgba(255, 255, 255, 0.85);
+      color: #475569;
+      font-size: 0.9rem;
+      font-weight: 700;
+      line-height: 1;
+      cursor: pointer;
+      transition: background 0.15s ease, color 0.15s ease, transform 0.15s ease;
+    }
+    .weather-alert-close:hover {
+      background: rgba(220, 38, 38, 0.1);
+      color: #b91c1c;
+      transform: scale(1.06);
+    }
+    .weather-alert-close:focus-visible {
+      outline: 2px solid var(--primary);
+      outline-offset: 2px;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .alert-box {
+        transition: none;
+      }
+      #weatherAlert.severe,
+      .alert-box.severe,
+      .weather-alert-badge,
+      .weather-alert-badge::after {
+        animation: none;
+      }
     }
     /* Chandipur 48-Hour Tidal Timeline (Recharts) */
     .tide-summary-grid {
@@ -279,6 +489,16 @@
       grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
       gap: 10px;
     }
+    @keyframes tideExtremaEnter {
+      0% {
+        opacity: 0;
+        transform: scale(0.92) translateY(6px);
+      }
+      100% {
+        opacity: 1;
+        transform: scale(1) translateY(0);
+      }
+    }
     .tide-event-card {
       border: 1px solid var(--border);
       border-radius: 12px;
@@ -288,6 +508,13 @@
       cursor: pointer;
       transition: border-color 0.15s ease, transform 0.15s ease, box-shadow 0.15s ease;
       font-family: inherit;
+      animation: tideExtremaEnter 360ms cubic-bezier(0.22, 1, 0.36, 1) both;
+      animation-delay: calc(var(--extrema-index, 0) * 55ms);
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .tide-event-card {
+        animation: none;
+      }
     }
     .tide-event-card:hover {
       transform: translateY(-1px);
@@ -819,7 +1046,7 @@
         <span class="badge" id="weatherProvider">Loading…</span>
       </div>
       <div class="weather-grid" id="weatherMetrics"></div>
-      <div class="alert-box" id="weatherAlert">Checking IMD / OpenWeatherMap coastal weather alerts…</div>
+      <div class="alert-box" id="weatherAlert" role="status" aria-live="polite">Checking IMD / OpenWeatherMap coastal weather alerts…</div>
       <div class="weather-push-bar" id="weatherPushAlertBar" aria-live="polite">
         <div class="weather-push-info">
           <strong data-i18n="weatherPushTitle">Automated Severe Weather &amp; Heavy Rainfall Push Alerts</strong>
@@ -1680,11 +1907,11 @@
         container.innerHTML = '<div class="news-empty"><p>No tide events in this window.</p></div>';
         return;
       }
-      container.innerHTML = extrema.map((ev) => {
+      container.innerHTML = extrema.map((ev, idx) => {
         const isHigh = ev.type === 'HIGH';
         const isSelected = selectedTideExtremaId === ev.id;
         return `
-          <button type="button" class="tide-event-card ${isHigh ? 'high' : 'low'}${isSelected ? ' selected' : ''}" data-tide-event-id="${escapeText(ev.id)}" aria-pressed="${isSelected ? 'true' : 'false'}">
+          <button type="button" class="tide-event-card ${isHigh ? 'high' : 'low'}${isSelected ? ' selected' : ''}" data-tide-event-id="${escapeText(ev.id)}" aria-pressed="${isSelected ? 'true' : 'false'}" style="--extrema-index: ${Math.min(idx, 8)}">
             <div class="tide-event-head">
               <span class="tide-event-pill ${isHigh ? 'high' : 'low'}">${isHigh ? '▲ HIGH TIDE' : '▼ LOW TIDE'}</span>
               <span class="tide-event-height">${ev.heightMeters.toFixed(2)}m</span>
@@ -1971,6 +2198,183 @@
       }
     }
 
+    let dismissedWeatherAlertKey = null;
+    let weatherAlertDismissTimer = null;
+    let userPulseDurationSec = null;
+
+    function resolveWeatherSeverityMeta(alertInfo, isSevere) {
+      const rawLevel = String(alertInfo.severity || alertInfo.level || (isSevere ? 'WARNING' : 'NORMAL')).trim().toUpperCase();
+      let levelNumber = Number(alertInfo.severityLevel);
+      if (!Number.isFinite(levelNumber) || levelNumber < 1) {
+        if (rawLevel.includes('CRITICAL') || rawLevel.includes('CYCLONE') || rawLevel.includes('RED')) levelNumber = 4;
+        else if (rawLevel.includes('SEVERE') || rawLevel.includes('WARNING') || rawLevel.includes('ORANGE')) levelNumber = 3;
+        else if (rawLevel.includes('ADVISORY') || rawLevel.includes('YELLOW') || isSevere) levelNumber = 2;
+        else levelNumber = 1;
+      }
+      const activeCount = Number.isFinite(Number(alertInfo.activeCount))
+        ? Number(alertInfo.activeCount)
+        : Array.isArray(alertInfo.advisories)
+        ? alertInfo.advisories.length
+        : Array.isArray(alertInfo.triggers) && alertInfo.triggers.length > 0
+        ? alertInfo.triggers.length
+        : (isSevere ? 1 : 0);
+      return { rawLevel, levelNumber, activeCount: Math.max(activeCount, isSevere ? 1 : 0) };
+    }
+
+    function resolveWeatherImpactRadiusKm(alertInfo, meta, weatherMetrics) {
+      const explicitKm = Number(alertInfo.impactRadiusKm ?? alertInfo.radiusKm);
+      if (Number.isFinite(explicitKm) && explicitKm > 0) {
+        return Math.round(explicitKm);
+      }
+      const wind = Math.max(0, Number(weatherMetrics && weatherMetrics.windSpeedKmh) || 0);
+      const rain = Math.max(0, Number((alertInfo && alertInfo.rainfall1hMm) ?? (weatherMetrics && weatherMetrics.rainfall1hMm)) || 0);
+      const category = String(alertInfo.category || '').trim().toUpperCase();
+      if (meta.levelNumber >= 4 || category.includes('CYCLONE') || category === 'SEVERE_WEATHER') {
+        return Math.round(65 + Math.min(45, wind * 0.45 + rain * 0.35));
+      }
+      if (meta.levelNumber === 3 || category === 'HEAVY_RAINFALL' || category === 'HIGH_WIND') {
+        return Math.round(35 + Math.min(25, wind * 0.25 + rain * 0.4 + meta.activeCount * 3));
+      }
+      if (meta.levelNumber === 2 || meta.activeCount > 0) {
+        return Math.round(22 + meta.activeCount * 4);
+      }
+      return 15;
+    }
+
+    function applyWeatherAlertPulseFrequency(alertBox, durationSec, valueEl) {
+      const clamped = Math.min(2.4, Math.max(0.4, Number(durationSec) || 0.95));
+      alertBox.style.setProperty('--weather-alert-pulse-duration', `${clamped.toFixed(2)}s`);
+      if (valueEl) {
+        const hz = (1 / clamped).toFixed(1);
+        valueEl.textContent = `${clamped.toFixed(2)}s (${hz}Hz)`;
+      }
+    }
+
+    function renderWeatherAlertBanner(alertInfo, weatherMetrics) {
+      const alertBox = document.getElementById('weatherAlert');
+      if (!alertBox) return;
+
+      const info = alertInfo && typeof alertInfo === 'object' ? alertInfo : {};
+      const titleText = String(info.title || 'Weather Status').trim();
+      const advisoryText = String(info.advisory || '').trim();
+      const isSevere = Boolean(info.isSevere) || /CRITICAL|SEVERE|WARNING|CYCLONE/i.test(String(info.severity || info.level || ''));
+      const meta = resolveWeatherSeverityMeta(info, isSevere);
+      const impactRadiusKm = resolveWeatherImpactRadiusKm(info, meta, weatherMetrics);
+      const alertKey = `${titleText}|${advisoryText}|${meta.levelNumber}|${isSevere}|${impactRadiusKm}`;
+
+      if (dismissedWeatherAlertKey && dismissedWeatherAlertKey === alertKey) {
+        alertBox.hidden = true;
+        return;
+      }
+      if (dismissedWeatherAlertKey && dismissedWeatherAlertKey !== alertKey) {
+        dismissedWeatherAlertKey = null;
+      }
+
+      if (weatherAlertDismissTimer) {
+        clearTimeout(weatherAlertDismissTimer);
+        weatherAlertDismissTimer = null;
+      }
+
+      const defaultDurationSec = meta.levelNumber >= 4 ? 0.72 : 0.95;
+      const activeDurationSec = userPulseDurationSec != null ? userPulseDurationSec : defaultDurationSec;
+
+      alertBox.hidden = false;
+      alertBox.className = isSevere ? 'alert-box severe' : 'alert-box';
+      alertBox.setAttribute('data-severity-level', String(meta.levelNumber));
+      alertBox.setAttribute('data-active-advisories', String(meta.activeCount));
+      alertBox.setAttribute('data-impact-radius-km', String(impactRadiusKm));
+
+      const badgeHtml = isSevere
+        ? `<span class="weather-alert-badge" aria-hidden="true" title="Severe Weather Warning">
+             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+               <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
+               <line x1="12" y1="9" x2="12" y2="13"></line>
+               <line x1="12" y1="17" x2="12.01" y2="17"></line>
+             </svg>
+           </span>`
+        : '';
+
+      const counterHtml = isSevere
+        ? `<span class="weather-alert-severity-counter" id="weatherAlertSeverityCounter">Severity L${meta.levelNumber}/4 • ${meta.activeCount} Active</span>`
+        : '';
+
+      const radiusBadgeHtml = `<span class="weather-alert-impact-radius${isSevere ? ' is-severe' : ''}" id="weatherAlertImpactRadiusBadge" data-impact-radius-km="${impactRadiusKm}" title="Geographical impact radius around Balasore">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="9"></circle>
+            <circle cx="12" cy="12" r="4"></circle>
+            <circle cx="12" cy="12" r="1"></circle>
+          </svg>
+          Impact Radius: ${impactRadiusKm} km
+        </span>`;
+
+      const freqControlHtml = `
+        <div class="weather-alert-freq-control" title="Adjust warning badge pulsing animation frequency">
+          <label for="weatherAlertPulseSlider" class="weather-alert-freq-label">
+            Pulse <span class="weather-alert-freq-val" id="weatherAlertPulseValue">${activeDurationSec.toFixed(2)}s</span>
+          </label>
+          <input
+            type="range"
+            id="weatherAlertPulseSlider"
+            class="weather-alert-pulse-slider"
+            min="0.4"
+            max="2.4"
+            step="0.05"
+            value="${activeDurationSec.toFixed(2)}"
+            aria-label="Adjust severe weather warning icon badge pulsing frequency"
+          />
+        </div>
+      `;
+
+      alertBox.innerHTML = `
+        <div class="weather-alert-main">
+          ${badgeHtml}
+          <div class="weather-alert-body">
+            <div class="weather-alert-meta-row">
+              ${counterHtml}
+              ${radiusBadgeHtml}
+              <span class="weather-alert-title">${escapeText(titleText)}</span>
+            </div>
+            ${advisoryText ? `<div class="weather-alert-advisory">${escapeText(advisoryText)}</div>` : ''}
+          </div>
+        </div>
+        <div class="weather-alert-actions">
+          ${freqControlHtml}
+          <button type="button" class="weather-alert-close" id="dismissWeatherAlertBtn" aria-label="Dismiss active weather advisory banner" title="Dismiss advisory">✕</button>
+        </div>
+      `;
+
+      const pulseSlider = document.getElementById('weatherAlertPulseSlider');
+      const pulseValueEl = document.getElementById('weatherAlertPulseValue');
+      applyWeatherAlertPulseFrequency(alertBox, activeDurationSec, pulseValueEl);
+
+      if (pulseSlider) {
+        const handleSliderChange = (evt) => {
+          const nextSec = Number(evt.target.value);
+          userPulseDurationSec = nextSec;
+          applyWeatherAlertPulseFrequency(alertBox, nextSec, pulseValueEl);
+        };
+        pulseSlider.addEventListener('input', handleSliderChange);
+        pulseSlider.addEventListener('change', handleSliderChange);
+      }
+
+      const closeBtn = document.getElementById('dismissWeatherAlertBtn');
+      if (closeBtn) {
+        closeBtn.addEventListener('click', () => {
+          dismissedWeatherAlertKey = alertKey;
+          if (prefersReducedMotion()) {
+            alertBox.hidden = true;
+            return;
+          }
+          alertBox.classList.add('is-dismissing');
+          weatherAlertDismissTimer = setTimeout(() => {
+            alertBox.hidden = true;
+            alertBox.classList.remove('is-dismissing');
+            weatherAlertDismissTimer = null;
+          }, 260);
+        }, { once: true });
+      }
+    }
+
     async function loadDashboard() {
       const res = await fetch('/api/dashboard/balasore');
       const data = await res.json();
@@ -1987,10 +2391,7 @@
         `<div class="metric"><div class="metric-label">${escapeText(label)}</div><div class="metric-value">${escapeText(val)}</div></div>`
       ).join('');
 
-      const alertBox = document.getElementById('weatherAlert');
-      const alertInfo = w.alert || {};
-      alertBox.className = alertInfo.isSevere ? 'alert-box severe' : 'alert-box';
-      alertBox.textContent = `${alertInfo.title || 'Weather Status'}: ${alertInfo.advisory || ''}`;
+      renderWeatherAlertBanner(w.alert || {}, w);
 
       if (window.BaleshwarWeatherDetails && typeof window.BaleshwarWeatherDetails.updateFromWeather === 'function') {
         window.BaleshwarWeatherDetails.updateFromWeather(w);

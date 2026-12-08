@@ -349,6 +349,7 @@ class MainActivity : ComponentActivity() {
                         SyncManager.schedulePeriodicSync(appCtx)
                         SyncManager.scheduleEssentialDataSync(appCtx)
                         SyncManager.scheduleDailyNewsWeatherUpdates(appCtx)
+                        SyncManager.scheduleOfflineNewsAndWeatherAlertsSync(appCtx)
                         SyncManager.triggerImmediateEssentialSync(appCtx)
                         SyncManager.startProactiveBatteryMonitoring(appCtx)
                         com.example.data.sync.HourlyMultiSourceNewsSyndicator.scheduleHourlyAutoPull(appCtx)

@@ -234,6 +234,27 @@ class ChandipurTideAndWeatherWorker(
         val lastState = TideAndWeatherNotificationManager.getLastWalkStateNotified(context)
         val cooldownMs = 20 * 60 * 1000L // 20 mins cooldown
 
+        // Case 0: Live recession exceeds 3.5 km during active low-tide seabed walk window
+        val liveHarmonic = runCatching {
+            com.example.ui.components.LocalTideCalculationEngine.evaluateLiveTideWindow(now)
+        }.getOrNull()
+        if (liveHarmonic != null &&
+            liveHarmonic.isSafeWalkingWindowOpen &&
+            TideAndWeatherNotificationManager.shouldTriggerWalkWindowRecessionPush(liveHarmonic.currentRecessionKm)
+        ) {
+            val safeRemainingMins = ((liveHarmonic.secondsUntilNextHighTide - 1800L).coerceAtLeast(900L) / 60L).toInt()
+            val triggered = TideAndWeatherNotificationManager.evaluateAndTriggerWalkWindowByRecession(
+                context = context,
+                recededDistanceKm = liveHarmonic.currentRecessionKm,
+                safeMinutesRemaining = safeRemainingMins,
+                lowTideClockLabel = liveHarmonic.nextSafeWindowClockLabel,
+                tideHeightMeters = liveHarmonic.currentWaterLevelMeters
+            )
+            if (triggered) {
+                return true
+            }
+        }
+
         for ((openMin, closeMin) in windows) {
             val minutesUntilOpen = openMin - currentMinuteOfDay
             val minutesUntilClose = closeMin - currentMinuteOfDay
@@ -249,6 +270,14 @@ class ChandipurTideAndWeatherWorker(
                         distanceRecededKm = distanceReceded,
                         windowDurationHours = 3.5
                     )
+                    if (TideAndWeatherNotificationManager.shouldTriggerWalkWindowRecessionPush(distanceReceded)) {
+                        TideAndWeatherNotificationManager.evaluateAndTriggerWalkWindowByRecession(
+                            context = context,
+                            recededDistanceKm = distanceReceded,
+                            safeMinutesRemaining = (closeMin - currentMinuteOfDay).coerceAtLeast(60),
+                            tideHeightMeters = 0.85
+                        )
+                    }
                     TideAndWeatherNotificationManager.setLastWalkStateNotified(context, stateKey)
                     return true
                 }
@@ -264,6 +293,12 @@ class ChandipurTideAndWeatherWorker(
                         context = context,
                         recededDistanceKm = distanceReceded,
                         safeMinutesRemaining = safeRemaining
+                    )
+                    TideAndWeatherNotificationManager.evaluateAndTriggerWalkWindowByRecession(
+                        context = context,
+                        recededDistanceKm = distanceReceded,
+                        safeMinutesRemaining = safeRemaining,
+                        tideHeightMeters = 0.72
                     )
                     TideAndWeatherNotificationManager.setLastWalkStateNotified(context, stateKey)
                     return true

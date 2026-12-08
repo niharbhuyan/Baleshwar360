@@ -11,11 +11,13 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -43,6 +45,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -54,6 +57,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -316,7 +320,10 @@ fun BalasoreWeatherDashboardComponent(
                     subtitle = "Maritime Coast",
                     icon = Icons.Default.WaterDrop,
                     iconTint = Color(0xFF0284C7),
-                    modifier = Modifier.weight(1f)
+                    staggerIndex = 0,
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("weather_dashboard_metric_humidity")
                 )
 
                 // 2. Wind & Gusts Card
@@ -326,7 +333,10 @@ fun BalasoreWeatherDashboardComponent(
                     subtitle = "Gusts ${weather.windGustsKmh}",
                     icon = Icons.Default.Air,
                     iconTint = Color(0xFF10B981),
-                    modifier = Modifier.weight(1f)
+                    staggerIndex = 1,
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("weather_dashboard_metric_wind")
                 )
             }
 
@@ -343,7 +353,10 @@ fun BalasoreWeatherDashboardComponent(
                     subtitle = if (weather.uvIndex > 7.0) "Very High" else "Moderate",
                     icon = Icons.Default.WbSunny,
                     iconTint = Color(0xFFF59E0B),
-                    modifier = Modifier.weight(1f)
+                    staggerIndex = 2,
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("weather_dashboard_metric_uv")
                 )
 
                 // 4. Precipitation Card
@@ -353,7 +366,10 @@ fun BalasoreWeatherDashboardComponent(
                     subtitle = if (weather.precipitationMm > 0.0) "Active Showers" else "Dry Surface",
                     icon = Icons.Default.Thermostat,
                     iconTint = Color(0xFF8B5CF6),
-                    modifier = Modifier.weight(1f)
+                    staggerIndex = 3,
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("weather_dashboard_metric_precipitation")
                 )
             }
 
@@ -639,23 +655,61 @@ private fun WeatherMetricItem(
     subtitle: String,
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     iconTint: Color,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    staggerIndex: Int = 0
 ) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val motion = rememberWeatherMetricCardMotion(
+        staggerIndex = staggerIndex,
+        interactionSource = interactionSource
+    )
+    val cardShape = RoundedCornerShape(16.dp)
+    val animatedContainerColor = interpolateMetricAccentColor(
+        baseColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+        accentColor = iconTint.copy(alpha = 0.14f),
+        hoverAccentFraction = motion.hoverAccentFraction
+    )
+    val animatedBorderColor = interpolateMetricAccentColor(
+        baseColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
+        accentColor = iconTint.copy(alpha = 0.78f),
+        hoverAccentFraction = motion.hoverAccentFraction
+    )
+
     Surface(
-        shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
+        shape = cardShape,
+        color = animatedContainerColor,
+        border = BorderStroke(
+            width = (1f + 0.5f * motion.hoverAccentFraction).dp,
+            color = animatedBorderColor
+        ),
         modifier = modifier
+            .weatherMetricCardMotion(
+                motion = motion,
+                interactionSource = interactionSource,
+                shape = cardShape
+            )
+            .clickable(
+                interactionSource = interactionSource,
+                indication = ripple(bounded = true, color = iconTint),
+                onClick = {}
+            )
     ) {
         Row(
-            modifier = Modifier.padding(12.dp),
+            modifier = Modifier
+                .defaultMinSize(minHeight = 68.dp)
+                .padding(12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Surface(
                 shape = CircleShape,
-                color = iconTint.copy(alpha = 0.15f),
-                modifier = Modifier.size(36.dp)
+                color = iconTint.copy(alpha = 0.15f + (0.12f * motion.hoverAccentFraction)),
+                modifier = Modifier
+                    .size(36.dp)
+                    .graphicsLayer {
+                        scaleX = motion.iconScale
+                        scaleY = motion.iconScale
+                    }
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(

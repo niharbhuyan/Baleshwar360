@@ -1,6 +1,9 @@
 package com.example.ui.components
 
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
@@ -20,7 +23,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -57,6 +60,7 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -105,8 +109,34 @@ fun Chandipur48HourTidalChartCard(
 
     val drawProgress by animateFloatAsState(
         targetValue = if (animateChart) 1f else 0f,
-        animationSpec = tween(durationMillis = 650),
+        animationSpec = tween(durationMillis = 680, easing = FastOutSlowInEasing),
         label = "chandipur_48h_tide_progress"
+    )
+    val cardEntranceAlpha by animateFloatAsState(
+        targetValue = if (animateChart) 1f else 0f,
+        animationSpec = tween(durationMillis = 520, easing = FastOutSlowInEasing),
+        label = "chandipur_48h_tide_entrance_alpha"
+    )
+    val cardEntranceScale by animateFloatAsState(
+        targetValue = if (animateChart) 1f else 0.92f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMediumLow
+        ),
+        label = "chandipur_48h_tide_entrance_scale"
+    )
+    val plotEntranceAlpha by animateFloatAsState(
+        targetValue = if (animateChart) 1f else 0f,
+        animationSpec = tween(durationMillis = 580, delayMillis = 120, easing = FastOutSlowInEasing),
+        label = "chandipur_48h_plot_entrance_alpha"
+    )
+    val plotEntranceScale by animateFloatAsState(
+        targetValue = if (animateChart) 1f else 0.95f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioLowBouncy,
+            stiffness = Spring.StiffnessMediumLow
+        ),
+        label = "chandipur_48h_plot_entrance_scale"
     )
 
     // Load live Open-Meteo marine enrichment on mount + auto-refresh every 15 minutes
@@ -139,6 +169,11 @@ fun Chandipur48HourTidalChartCard(
     Card(
         modifier = modifier
             .fillMaxWidth()
+            .graphicsLayer {
+                alpha = cardEntranceAlpha
+                scaleX = cardEntranceScale
+                scaleY = cardEntranceScale
+            }
             .testTag("chandipur_48h_tidal_chart_card"),
         shape = RoundedCornerShape(22.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
@@ -275,6 +310,11 @@ fun Chandipur48HourTidalChartCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(215.dp)
+                    .graphicsLayer {
+                        alpha = plotEntranceAlpha
+                        scaleX = plotEntranceScale
+                        scaleY = plotEntranceScale
+                    }
                     .clip(RoundedCornerShape(16.dp))
                     .background(MaterialTheme.colorScheme.surfaceContainerLowest)
                     .padding(top = 12.dp, bottom = 6.dp, start = 8.dp, end = 12.dp)
@@ -522,12 +562,13 @@ fun Chandipur48HourTidalChartCard(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier.testTag("chandipur_48h_peaks_rail")
             ) {
-                items(visiblePeaks, key = { "${it.peakType}_${it.pointIndex}" }) { peak ->
+                itemsIndexed(visiblePeaks, key = { _, peak -> "${peak.peakType}_${peak.pointIndex}" }) { idx, peak ->
                     TidePeakQuickChip(
                         peak = peak,
                         isSelected = peak.pointIndex == safeSelectedIndex,
                         isOdia = isOdia,
                         highPeakColor = highPeakColor,
+                        staggerIndex = idx,
                         onClick = { selectedPointIndex = peak.pointIndex }
                     )
                 }
@@ -651,10 +692,33 @@ private fun TidePeakQuickChip(
     isSelected: Boolean,
     isOdia: Boolean,
     highPeakColor: Color,
+    staggerIndex: Int = 0,
     onClick: () -> Unit
 ) {
     val isHigh = peak.peakType == TidePeakType.HIGH_TIDE
     val accent = if (isHigh) highPeakColor else EmeraldGreen
+    var hasEntered by remember(peak.peakType, peak.pointIndex) { mutableStateOf(false) }
+
+    LaunchedEffect(peak.peakType, peak.pointIndex) {
+        val delayMs = staggerIndex.coerceIn(0, 8) * 55L
+        if (delayMs > 0L) delay(delayMs)
+        hasEntered = true
+    }
+
+    val entryAlpha by animateFloatAsState(
+        targetValue = if (hasEntered) 1f else 0f,
+        animationSpec = tween(durationMillis = 360, easing = FastOutSlowInEasing),
+        label = "chandipur_extrema_card_entry_alpha"
+    )
+    val entryScale by animateFloatAsState(
+        targetValue = if (hasEntered) 1f else 0.86f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMediumLow
+        ),
+        label = "chandipur_extrema_card_entry_scale"
+    )
+
     Surface(
         shape = RoundedCornerShape(14.dp),
         color = if (isSelected) accent.copy(alpha = 0.18f) else MaterialTheme.colorScheme.surfaceContainerLow,
@@ -663,6 +727,11 @@ private fun TidePeakQuickChip(
             color = if (isSelected) accent else accent.copy(alpha = 0.30f)
         ),
         modifier = Modifier
+            .graphicsLayer {
+                alpha = entryAlpha
+                scaleX = entryScale
+                scaleY = entryScale
+            }
             .clickable(onClick = onClick)
             .testTag("chandipur_peak_chip_${peak.pointIndex}")
     ) {

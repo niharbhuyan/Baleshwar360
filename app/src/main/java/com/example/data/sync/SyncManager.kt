@@ -391,6 +391,17 @@ class SyncManager(private val context: Context) {
             SyncManager(context).triggerImmediateDailyNewsWeatherSync()
         }
 
+        fun scheduleOfflineNewsAndWeatherAlertsSync(
+            context: Context,
+            intervalMinutes: Long = BalasoreOfflineSyncWorker.DEFAULT_PERIODIC_INTERVAL_MINUTES
+        ) {
+            SyncManager(context).scheduleOfflineNewsAndWeatherAlertsSync(intervalMinutes)
+        }
+
+        fun triggerImmediateOfflineNewsAndWeatherAlertsSync(context: Context) {
+            SyncManager(context).triggerImmediateOfflineNewsAndWeatherAlertsSync()
+        }
+
         fun startProactiveBatteryMonitoring(context: Context) {
             BalasoreBatteryHealthOptimizer(context).startProactiveBatteryMonitoring()
         }
@@ -796,6 +807,34 @@ class SyncManager(private val context: Context) {
                 oneTime
             )
         } catch (_: Throwable) {}
+    }
+
+    fun scheduleOfflineNewsAndWeatherAlertsSync(
+        intervalMinutes: Long = BalasoreOfflineSyncWorker.DEFAULT_PERIODIC_INTERVAL_MINUTES
+    ) {
+        val effectiveInterval = if (batteryOptimizer.shouldThrottleNonCriticalJob()) {
+            (intervalMinutes * 2L).coerceAtLeast(120L)
+        } else {
+            intervalMinutes.coerceAtLeast(BalasoreOfflineSyncWorker.MIN_PERIODIC_INTERVAL_MINUTES)
+        }
+        try {
+            BalasoreOfflineSyncWorker.schedulePeriodicSync(
+                context = context,
+                repeatIntervalMinutes = effectiveInterval,
+                requireUnmeteredNetwork = isWifiOnlySync()
+            )
+        } catch (_: Throwable) {}
+        markSyncCompleted("Offline news & weather alert Room sync scheduled every ${effectiveInterval}m (WorkManager)")
+    }
+
+    fun triggerImmediateOfflineNewsAndWeatherAlertsSync() {
+        try {
+            BalasoreOfflineSyncWorker.triggerImmediateSync(
+                context = context,
+                forceCriticalAlerts = true
+            )
+        } catch (_: Throwable) {}
+        markSyncCompleted("Immediate offline Balasore news & weather alerts sync enqueued")
     }
 
     fun isSmartSyncEnabled(): Boolean = prefs.getBoolean("smart_sync_enabled", true)

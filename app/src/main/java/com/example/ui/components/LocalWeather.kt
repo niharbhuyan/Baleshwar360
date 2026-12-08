@@ -9,6 +9,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -25,6 +26,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -518,6 +520,7 @@ private fun AtmosphericMetricsRow(
             label = if (isOdia) "ଆର୍ଦ୍ରତା" else "Humidity",
             value = "$humidity%",
             tint = OceanBlue,
+            staggerIndex = 0,
             modifier = Modifier
                 .weight(1f)
                 .testTag("local_weather_humidity")
@@ -527,6 +530,7 @@ private fun AtmosphericMetricsRow(
             label = if (isOdia) "ପବନ" else "Wind",
             value = "$windKmh km/h",
             tint = CoastalSkyBlue,
+            staggerIndex = 1,
             modifier = Modifier
                 .weight(1f)
                 .testTag("local_weather_wind")
@@ -536,6 +540,7 @@ private fun AtmosphericMetricsRow(
             label = if (isOdia) "ଚାପ" else "Pressure",
             value = "$pressure hPa",
             tint = AmberGold,
+            staggerIndex = 2,
             modifier = Modifier
                 .weight(1f)
                 .testTag("local_weather_pressure")
@@ -545,6 +550,7 @@ private fun AtmosphericMetricsRow(
             label = if (isOdia) "ଦୃଶ୍ୟମାନ" else "Visibility",
             value = "$visibilityKm km",
             tint = EmeraldGreen,
+            staggerIndex = 3,
             modifier = Modifier
                 .weight(1f)
                 .testTag("local_weather_visibility")
@@ -558,23 +564,62 @@ private fun WeatherMetricCard(
     label: String,
     value: String,
     tint: Color,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    staggerIndex: Int = 0
 ) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val motion = rememberWeatherMetricCardMotion(
+        staggerIndex = staggerIndex,
+        interactionSource = interactionSource
+    )
+    val cardShape = RoundedCornerShape(14.dp)
+    val animatedBorderColor = interpolateMetricAccentColor(
+        baseColor = BentoBorder,
+        accentColor = tint.copy(alpha = 0.72f),
+        hoverAccentFraction = motion.hoverAccentFraction
+    )
+    val animatedContainerColor = interpolateMetricAccentColor(
+        baseColor = BentoSlate50,
+        accentColor = tint.copy(alpha = 0.11f),
+        hoverAccentFraction = motion.hoverAccentFraction
+    )
+
     Surface(
-        shape = RoundedCornerShape(14.dp),
-        color = BentoSlate50,
-        border = BorderStroke(1.dp, BentoBorder),
+        shape = cardShape,
+        color = animatedContainerColor,
+        border = BorderStroke(
+            width = (1f + 0.5f * motion.hoverAccentFraction).dp,
+            color = animatedBorderColor
+        ),
         modifier = modifier
+            .weatherMetricCardMotion(
+                motion = motion,
+                interactionSource = interactionSource,
+                shape = cardShape
+            )
+            .clickable(
+                interactionSource = interactionSource,
+                indication = ripple(bounded = true, color = tint),
+                onClick = {}
+            )
     ) {
         Column(
-            modifier = Modifier.padding(vertical = 10.dp, horizontal = 6.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
+            modifier = Modifier
+                .defaultMinSize(minHeight = 64.dp)
+                .padding(vertical = 10.dp, horizontal = 6.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
         ) {
             Icon(
                 imageVector = icon,
                 contentDescription = label,
                 tint = tint,
-                modifier = Modifier.size(20.dp)
+                modifier = Modifier
+                    .size(20.dp)
+                    .graphicsLayer {
+                        scaleX = motion.iconScale
+                        scaleY = motion.iconScale
+                    }
             )
             Spacer(modifier = Modifier.height(4.dp))
             Text(

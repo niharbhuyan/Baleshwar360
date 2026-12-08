@@ -8,6 +8,7 @@ const { DatabaseSync } = require('node:sqlite');
 const { VALID_CHANNELS, validateSafeWebhookUrl } = require('./weather_alerts');
 
 const VALID_TIDE_TYPES = Object.freeze(['HIGH_TIDE', 'LOW_TIDE']);
+const DEEP_RECESSION_WALK_THRESHOLD_KM = 3.5;
 const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000;
 
 function formatIstClock(ms) {
@@ -152,16 +153,58 @@ function evaluateChandipurTideReminders(tidesPayload, { nowMs = Date.now(), defa
 
   const nextHighReminder = buildScheduleItem(nextHigh, 'HIGH_TIDE');
   const nextLowReminder = buildScheduleItem(nextLow, 'LOW_TIDE');
-  const dueReminders = [nextLowReminder, nextHighReminder]
+
+  let deepRecessionWalkAlert = null;
+  const currentReading = tidesPayload && tidesPayload.current && typeof tidesPayload.current === 'object'
+    ? tidesPayload.current
+    : null;
+  const currentRecessionKm = currentReading && Number.isFinite(Number(currentReading.recessionKm))
+    ? Number(currentReading.recessionKm)
+    : 0;
+  const currentHeightMeters = currentReading && Number.isFinite(Number(currentReading.heightMeters))
+    ? Number(currentReading.heightMeters)
+    : 1.0;
+
+  if (currentRecessionKm > DEEP_RECESSION_WALK_THRESHOLD_KM && currentHeightMeters <= 1.65) {
+    const cycleBucket = Math.floor(nowMs / (3 * 60 * 60 * 1000));
+    const eventTime12 = formatIstClock(nowMs);
+    const eventIso = new Date(nowMs).toISOString();
+    deepRecessionWalkAlert = {
+      tideType: 'LOW_TIDE',
+      triggerReason: 'RECESSION_EXCEEDS_3_5_KM',
+      thresholdKm: DEEP_RECESSION_WALK_THRESHOLD_KM,
+      eventKey: `LOW_TIDE_DEEP_RECESSION_${cycleBucket}`,
+      label: 'Low Tide Walk Window (>3.5 km)',
+      eventMs: nowMs,
+      eventIso,
+      eventTime12,
+      eventDayLabel: 'Now',
+      triggerMs: nowMs,
+      triggerIso: eventIso,
+      triggerTime12: eventTime12,
+      leadMinutes: 0,
+      minutesRemaining: 0,
+      minutesUntilTrigger: 0,
+      isDueNow: true,
+      heightMeters: currentHeightMeters,
+      recessionKm: currentRecessionKm,
+      title: `Chandipur Seabed Walk Open: ${currentRecessionKm.toFixed(1)} km Receded (>3.5 km)`,
+      message: `Bay of Bengal sea at Chandipur has receded ${currentRecessionKm.toFixed(1)} km offshore (${currentHeightMeters.toFixed(2)}m water level). Safe low-tide seabed walk window is open—stay within safety markers and return before high tide.`,
+    };
+  }
+
+  const dueReminders = [deepRecessionWalkAlert, nextLowReminder, nextHighReminder]
     .filter((item) => item && item.isDueNow)
     .sort((a, b) => a.eventMs - b.eventMs);
 
   return {
     location: 'Chandipur-on-Sea, Balasore',
     leadMinutes: safeLead,
+    recessionThresholdKm: DEEP_RECESSION_WALK_THRESHOLD_KM,
     evaluatedAt: new Date(nowMs).toISOString(),
     nextHighTideReminder: nextHighReminder,
     nextLowTideReminder: nextLowReminder,
+    deepRecessionWalkAlert,
     dueReminders,
   };
 }
@@ -587,6 +630,7 @@ function createTideReminderService({
 
 module.exports = {
   VALID_TIDE_TYPES,
+  DEEP_RECESSION_WALK_THRESHOLD_KM,
   validateTideSubscriptionInput,
   evaluateChandipurTideReminders,
   createTideReminderService,

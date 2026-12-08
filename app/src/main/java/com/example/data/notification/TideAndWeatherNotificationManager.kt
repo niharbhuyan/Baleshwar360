@@ -56,9 +56,12 @@ object TideAndWeatherNotificationManager {
     // Base Notification IDs
     const val NOTIFICATION_ID_HIGH_TIDE = 8101
     const val NOTIFICATION_ID_WALK_WINDOW_OPEN = 8110
+    const val NOTIFICATION_ID_DEEP_RECESSION_WALK = 8115
     const val NOTIFICATION_ID_WALK_WINDOW_CLOSE = 8120
     const val NOTIFICATION_ID_WEATHER = 8201
     const val NOTIFICATION_ID_LOCATION_WEATHER_ALERT = 8250
+
+    const val LOW_TIDE_WALK_RECESSION_THRESHOLD_KM = 3.5
 
     // Preference Keys
     private const val KEY_TIDE_ALERTS_ENABLED = "key_tide_alerts_enabled"
@@ -68,6 +71,8 @@ object TideAndWeatherNotificationManager {
     private const val KEY_WEATHER_ALERTS_ENABLED = "key_weather_alerts_enabled"
     private const val KEY_LAST_TIDE_NOTIFY_TIME = "key_last_tide_notify_time"
     private const val KEY_LAST_WALK_NOTIFY_TIME = "key_last_walk_notify_time"
+    private const val KEY_LAST_DEEP_RECESSION_CYCLE = "key_last_deep_recession_cycle"
+    private const val KEY_LAST_DEEP_RECESSION_NOTIFY_MS = "key_last_deep_recession_notify_ms"
     private const val KEY_LAST_WEATHER_NOTIFY_TIME = "key_last_weather_notify_time"
     private const val KEY_LAST_WEATHER_ALERT_ID = "key_last_weather_alert_id"
     private const val KEY_LAST_TIDE_STATE_NOTIFIED = "key_last_tide_state_notified"
@@ -593,6 +598,151 @@ object TideAndWeatherNotificationManager {
         safeMinutesRemaining: Int
     ) {
         showWalkWindowOpened(context, recededDistanceKm, safeMinutesRemaining)
+    }
+
+    /**
+     * Pure threshold check: returns true when the Bay of Bengal at Chandipur has receded
+     * strictly beyond [LOW_TIDE_WALK_RECESSION_THRESHOLD_KM] (3.5 km).
+     */
+    fun shouldTriggerWalkWindowRecessionPush(recededDistanceKm: Double): Boolean {
+        return recededDistanceKm.isFinite() && recededDistanceKm > LOW_TIDE_WALK_RECESSION_THRESHOLD_KM
+    }
+
+    /**
+     * Evaluates Chandipur low-tide seabed walk window eligibility based on exposed seabed recession
+     * and dispatches a push notification when recession exceeds 3.5 km (with per-cycle cooldown).
+     */
+    fun evaluateAndTriggerWalkWindowByRecession(
+        context: Context,
+        recededDistanceKm: Double,
+        safeMinutesRemaining: Int = 120,
+        lowTideClockLabel: String = "",
+        tideHeightMeters: Double = 0.85,
+        forceNotify: Boolean = false
+    ): Boolean {
+        if (!shouldTriggerWalkWindowRecessionPush(recededDistanceKm)) return false
+        if (!forceNotify && !isWalkWindowAlertsEnabled(context)) return false
+        createNotificationChannels(context)
+        if (!hasNotificationPermission(context)) return false
+
+        val now = System.currentTimeMillis()
+        val cycleBucket = now / (3L * 60L * 60L * 1000L)
+        val cycleKey = "DEEP_RECESSION_3_5KM_$cycleBucket"
+        val prefs = getPrefs(context)
+        val lastCycle = prefs.getString(KEY_LAST_DEEP_RECESSION_CYCLE, "") ?: ""
+        val lastNotifyMs = prefs.getLong(KEY_LAST_DEEP_RECESSION_NOTIFY_MS, 0L)
+        val cooldownMs = 45L * 60L * 1000L
+
+        if (!forceNotify && lastCycle == cycleKey && (now - lastNotifyMs) < cooldownMs) {
+            return false
+        }
+
+        val dispatched = showDeepRecessionWalkWindowNotification(
+            context = context,
+            recededDistanceKm = recededDistanceKm,
+            safeMinutesRemaining = safeMinutesRemaining,
+            lowTideClockLabel = lowTideClockLabel,
+            tideHeightMeters = tideHeightMeters
+        )
+        if (dispatched) {
+            prefs.edit()
+                .putString(KEY_LAST_DEEP_RECESSION_CYCLE, cycleKey)
+                .putLong(KEY_LAST_DEEP_RECESSION_NOTIFY_MS, now)
+                .apply()
+            setLastWalkNotifyTime(context, now)
+            setLastWalkStateNotified(context, cycleKey)
+        }
+        return dispatched
+    }
+
+    /**
+     * Dispatches a high-priority local push notification when Chandipur sea recession exceeds 3.5 km,
+     * highlighting the prime low-tide seabed walk window and safe return timeline.
+     */
+    fun showDeepRecessionWalkWindowNotification(
+        context: Context,
+        recededDistanceKm: Double,
+        safeMinutesRemaining: Int,
+        lowTideClockLabel: String = "",
+        tideHeightMeters: Double = 0.85
+    ): Boolean {
+        createNotificationChannels(context)
+        if (!hasNotificationPermission(context)) return false
+
+        val formattedKm = String.format(Locale.US, "%.1f", recededDistanceKm)
+        val formattedHeight = String.format(Locale.US, "%.2f", tideHeightMeters)
+        val safeMins = safeMinutesRemaining.coerceAtLeast(15)
+        val hours = safeMins / 60
+        val mins = safeMins % 60
+        val durationStr = if (hours > 0) "${hours}h ${mins}m" else "${mins}m"
+        val clockDetail = if (lowTideClockLabel.isNotBlank()) " (Low Tide: $lowTideClockLabel)" else ""
+
+        val title = "🌊 Chandipur Seabed Walk Open: $formattedKm km Receded (>3.5 km)"
+        val shortMessage = "Sea has receded $formattedKm km ($formattedHeight m)! Prime low-tide seabed walk window open for ~$durationStr$clockDetail."
+        val expandedMessage = buildString {
+            append("Chandipur Vanishing Sea Milestone (>3.5 km Recession Trigger):\n")
+            append("• Exposed Seabed Distance: $formattedKm km offshore\n")
+            append("• Current Water Level: $formattedHeight m$clockDetail\n")
+            append("• Safe Walking Window: ~$durationStr remaining\n\n")
+            append("Ideal conditions to explore the exposed intertidal sandbars. Stay inside coastal safety markers and return toward shore 30 mins before high tide.")
+        }
+
+        val intent = Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            putExtra("target_tab", "WEATHER")
+            putExtra("open_feature_sheet", "CHANDIPUR_TIDE")
+            putExtra("walk_window_alert", "DEEP_RECESSION_3_5KM")
+            putExtra("recession_km", recededDistanceKm)
+        }
+        val pendingIntent = PendingIntent.getActivity(
+            context,
+            NOTIFICATION_ID_DEEP_RECESSION_WALK,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
+        val activeChannelId = ChandipurTideReminderPreferences.ensureConfiguredNotificationChannel(context)
+        val reminderConfig = ChandipurTideReminderPreferences.loadConfig(context)
+        val soundUri = ChandipurTideReminderPreferences.resolveAlertSoundUri(
+            context = context,
+            option = reminderConfig.selectedSound,
+            customUriString = reminderConfig.customSoundUri
+        )
+
+        val builder = NotificationCompat.Builder(context, activeChannelId)
+            .setSmallIcon(R.drawable.ic_notification_tide)
+            .setContentTitle(title)
+            .setContentText(shortMessage)
+            .setStyle(
+                NotificationCompat.BigTextStyle()
+                    .bigText(expandedMessage)
+                    .setBigContentTitle(title)
+                    .setSummaryText("🦀 Chandipur >3.5 km Low-Tide Seabed Walk")
+            )
+            .setColor(Color.rgb(16, 185, 129))
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setCategory(NotificationCompat.CATEGORY_EVENT)
+            .setAutoCancel(true)
+            .setContentIntent(pendingIntent)
+            .addAction(R.drawable.ic_notification_tide, "View Tide Timeline", pendingIntent)
+
+        if (soundUri != null) {
+            builder.setSound(soundUri)
+        } else {
+            builder.setSilent(true)
+        }
+        if (reminderConfig.vibrateEnabled) {
+            builder.setVibrate(longArrayOf(0, 350, 150, 400))
+        }
+
+        return try {
+            NotificationManagerCompat.from(context).notify(NOTIFICATION_ID_DEEP_RECESSION_WALK, builder.build())
+            Log.i(TAG, "Dispatched Chandipur >3.5km seabed walk push notification: $formattedKm km")
+            true
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to display >3.5km seabed walk notification", e)
+            false
+        }
     }
 
     /**

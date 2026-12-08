@@ -1946,9 +1946,90 @@ test('POST /api/tourism/hotspots/:id/rate persists star rating and increments re
   }
 });
 
+test('evaluateChandipurTideReminders triggers low-tide seabed walk alert when recession exceeds 3.5 km', () => {
+  const { DEEP_RECESSION_WALK_THRESHOLD_KM } = require('./tide_alerts');
+  assert.equal(DEEP_RECESSION_WALK_THRESHOLD_KM, 3.5);
 
+  const nowMs = Date.parse('2026-12-08T08:00:00.000Z');
+  const futureHighMs = nowMs + 4 * 60 * 60 * 1000;
+  const futureLowMs = nowMs + 10 * 60 * 60 * 1000;
+  const baseExtrema = [
+    {
+      type: 'HIGH',
+      timestampMs: futureHighMs,
+      timestampIso: new Date(futureHighMs).toISOString(),
+      time12: '07:00 PM',
+      heightMeters: 4.3,
+      recessionKm: 0.2,
+    },
+    {
+      type: 'LOW',
+      timestampMs: futureLowMs,
+      timestampIso: new Date(futureLowMs).toISOString(),
+      time12: '01:00 AM',
+      heightMeters: 0.7,
+      recessionKm: 4.4,
+    },
+  ];
 
+  // Exactly 3.5 km does not trigger (> 3.5 required)
+  const atBoundary = evaluateChandipurTideReminders(
+    {
+      current: { heightMeters: 0.95, recessionKm: 3.5 },
+      extrema: baseExtrema,
+    },
+    { nowMs }
+  );
+  assert.equal(atBoundary.deepRecessionWalkAlert, null);
+  assert.equal(atBoundary.dueReminders.length, 0);
 
+  // Strictly > 3.5 km triggers deepRecessionWalkAlert and queues dueReminders
+  const exceeded = evaluateChandipurTideReminders(
+    {
+      current: { heightMeters: 0.82, recessionKm: 3.9 },
+      extrema: baseExtrema,
+    },
+    { nowMs }
+  );
+  assert.ok(exceeded.deepRecessionWalkAlert);
+  assert.equal(exceeded.deepRecessionWalkAlert.tideType, 'LOW_TIDE');
+  assert.equal(exceeded.deepRecessionWalkAlert.triggerReason, 'RECESSION_EXCEEDS_3_5_KM');
+  assert.equal(exceeded.deepRecessionWalkAlert.recessionKm, 3.9);
+  assert.equal(exceeded.deepRecessionWalkAlert.isDueNow, true);
+  assert.equal(exceeded.dueReminders.length, 1);
+  assert.equal(exceeded.dueReminders[0].triggerReason, 'RECESSION_EXCEEDS_3_5_KM');
+});
 
+test('Dashboard UI includes #weatherAlert pulsing badge, severity counter, fade-out dismiss button, and tide extrema animations', async () => {
+  const server = createServer({
+    weatherFetcher: async () => ({ location: 'Balasore, Odisha', temperatureC: 30 }),
+    newsFetcher: async () => ({ provider: 'MockRSS', count: 0, articles: [] }),
+  });
+  await new Promise((resolve) => server.listen(0, resolve));
+  const { port } = server.address();
 
+  try {
+    const res = await fetch(`http://127.0.0.1:${port}/`);
+    assert.equal(res.status, 200);
+    const html = await res.text();
 
+    assert.ok(html.includes('id="weatherAlert"'));
+    assert.ok(html.includes('#weatherAlert.severe'));
+    assert.ok(html.includes('@keyframes weatherAlertAuraGlow'));
+    assert.ok(html.includes('@keyframes weatherAlertPulse'));
+    assert.ok(html.includes('var(--weather-alert-pulse-duration, 0.95s)'));
+    assert.ok(html.includes('.weather-alert-badge'));
+    assert.ok(html.includes('.weather-alert-severity-counter'));
+    assert.ok(html.includes('weatherAlertImpactRadiusBadge'));
+    assert.ok(html.includes('resolveWeatherImpactRadiusKm'));
+    assert.ok(html.includes('weatherAlertPulseSlider'));
+    assert.ok(html.includes('applyWeatherAlertPulseFrequency'));
+    assert.ok(html.includes('.alert-box.is-dismissing'));
+    assert.ok(html.includes('dismissWeatherAlertBtn'));
+    assert.ok(html.includes('renderWeatherAlertBanner'));
+    assert.ok(html.includes('@keyframes tideExtremaEnter'));
+    assert.ok(html.includes('.tide-event-card'));
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+  }
+});

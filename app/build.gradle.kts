@@ -118,6 +118,9 @@ android {
     }
 
     buildTypes {
+        debug {
+            isCrunchPngs = false
+        }
         release {
             signingConfig = signingConfigs.getByName("release")
             isMinifyEnabled = true
@@ -219,8 +222,12 @@ tasks.withType<Test> {
 }
 
 tasks.configureEach {
-    if (name.startsWith("merge") && name.contains("Dex", ignoreCase = true)) {
-        outputs.doNotCacheIf("Avoid tar-packing large merged DEX outputs into local build cache") { true }
+    if (
+        (name.startsWith("merge") && name.contains("Dex", ignoreCase = true)) ||
+        name.startsWith("dexBuilder") ||
+        name.startsWith("packageDebug")
+    ) {
+        outputs.doNotCacheIf("Avoid slow tar-packing of large DEX/APK outputs into local build cache") { true }
     }
 }
 
