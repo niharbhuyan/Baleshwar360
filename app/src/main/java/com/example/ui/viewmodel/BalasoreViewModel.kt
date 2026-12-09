@@ -721,7 +721,15 @@ enum class UniqueFeatureSheetType {
     // Balasore District Gas Agencies (Indane, Bharatgas, HP Gas), Petrol Pumps, CNG & EV Charging Hubs
     BALASORE_FUEL_GAS_UTILITIES,
     // Complete District Directory (Schools, Colleges, Universities, Engineering, Medical, Anganwadi, Temples, Hospitals, Clinics, Pathology)
-    BALASORE_INSTITUTION_DIRECTORY
+    BALASORE_INSTITUTION_DIRECTORY,
+    // 7 Auto-Updating Balasore Live Suites (Mandi & Fish, Safe-Beach Companion, TPNODL/BMC Outages, Student/Jobs, Blood & 24x7 Services, Temple Darshan & Festivals, Commuter Fare Estimator)
+    LIVE_MANDI_FISH_TRACKER,
+    CHANDIPUR_SAFE_BEACH_COMPANION,
+    TPNODL_BMC_OUTAGE_TRACKER,
+    STUDENT_EXAM_JOB_HUB,
+    VERIFIED_SERVICES_BLOOD_DIRECTORY,
+    TEMPLE_DARSHAN_FESTIVAL_GUIDE,
+    COMMUTER_CARPOOL_FARE_ESTIMATOR
 }
 
 data class GroundingState(

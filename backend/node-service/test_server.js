@@ -2085,3 +2085,56 @@ test('GET /api/v1/balasore/live-hub aggregates real-time weather alerts, daily l
   }
 });
 
+test('#chandipurTidesSection .tide-stat-card.high has smooth hover scale and box-shadow transition and /api/v1/balasore/district-suites returns all 7 modules', async () => {
+  const server = createServer({
+    weatherFetcher: async () => ({ location: 'Balasore, Odisha', temperatureC: 29, windSpeedKmh: 16 }),
+    newsFetcher: async () => ({ provider: 'MockRSS', count: 0, articles: [] }),
+  });
+  await new Promise((resolve) => server.listen(0, resolve));
+  const { port } = server.address();
+
+  try {
+    const htmlRes = await fetch(`http://127.0.0.1:${port}/`);
+    assert.equal(htmlRes.status, 200);
+    const html = await htmlRes.text();
+    assert.ok(html.includes('#chandipurTidesSection .tide-stat-card.high'));
+    assert.ok(html.includes('#chandipurTidesSection .tide-stat-card.high:hover'));
+    assert.ok(html.includes('#chandipurTidesSection .tide-stat-card.high:hover::after'));
+    assert.ok(html.includes('@keyframes highTidePeakBorderGlow'));
+    assert.ok(html.includes('@keyframes peakTideBadgeTextGlow'));
+    assert.ok(html.includes('transform: translateY(-2px) scale(1.03)'));
+    assert.ok(html.includes('box-shadow: 0 14px 30px'));
+    assert.ok(html.includes('0 0 18px rgba(2, 132, 199, 0.32)'));
+    assert.ok(html.includes('tide-high-peak-badge-pill'));
+    assert.ok(html.includes('highTidePeakBadgePill'));
+    assert.ok(html.includes('>PEAK TIDE<'));
+    assert.ok(html.includes('buildLast6HourHighTideSparklineHtml'));
+    assert.ok(html.includes('tide-high-sparkline-svg'));
+    assert.ok(html.includes('highTideProjectionSelect'));
+    assert.ok(html.includes('highTideProjectionToggleSwitch'));
+    assert.ok(html.includes('toggleHighTideProjectionCurve'));
+    assert.ok(html.includes('highTideCoastalSafetyWarning'));
+    assert.ok(html.includes('highTideAudioSummaryBtn'));
+    assert.ok(html.includes('playHighTideAudioSummaryAdvisory'));
+    assert.ok(html.includes('setHighTideProjectionMode'));
+
+    const suitesRes = await fetch(`http://127.0.0.1:${port}/api/v1/balasore/district-suites`);
+    assert.equal(suitesRes.status, 200);
+    const suitesJson = await suitesRes.json();
+    assert.equal(suitesJson.autoUpdateIntervalSeconds, 3600);
+    assert.ok(suitesJson.data.mandi.length >= 3);
+    assert.ok(suitesJson.data.beach.goldenHourEvening);
+    assert.ok(suitesJson.data.outages.length >= 2);
+    assert.ok(suitesJson.data.students.length >= 2);
+    assert.ok(suitesJson.data.blood.length >= 2);
+    assert.ok(suitesJson.data.temples.length >= 2);
+    assert.ok(suitesJson.data.fares.length >= 2);
+
+    const badRes = await fetch(`http://127.0.0.1:${port}/api/v1/balasore/district-suites?module=invalid`);
+    assert.equal(badRes.status, 400);
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+  }
+});
+
+

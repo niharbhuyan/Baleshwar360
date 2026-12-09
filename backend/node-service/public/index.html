@@ -392,7 +392,253 @@
       background: #f8fafc;
       border-left: 4px solid var(--primary);
     }
+    @keyframes highTidePeakBorderGlow {
+      0%, 100% {
+        border-color: #0284c7;
+        box-shadow: 0 14px 30px rgba(3, 105, 161, 0.24),
+                    0 0 0 2px rgba(56, 189, 248, 0.45),
+                    0 0 18px rgba(2, 132, 199, 0.32),
+                    inset 0 0 12px rgba(14, 165, 233, 0.14);
+      }
+      50% {
+        border-color: #38bdf8;
+        box-shadow: 0 16px 34px rgba(3, 105, 161, 0.30),
+                    0 0 0 2.5px rgba(56, 189, 248, 0.65),
+                    0 0 24px rgba(14, 165, 233, 0.46),
+                    inset 0 0 16px rgba(56, 189, 248, 0.22);
+      }
+    }
     .tide-stat-card.high { border-left-color: #0369a1; background: #f0f9ff; }
+    #chandipurTidesSection .tide-stat-card.high {
+      position: relative;
+      overflow: hidden;
+      border-color: rgba(3, 105, 161, 0.25);
+      transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+                  box-shadow 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+                  border-color 0.28s ease,
+                  background-color 0.28s ease;
+      will-change: transform, box-shadow, border-color;
+      cursor: pointer;
+    }
+    #chandipurTidesSection .tide-stat-card.high::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      pointer-events: none;
+      border: 1.5px solid rgba(56, 189, 248, 0);
+      box-shadow: 0 0 16px rgba(14, 165, 233, 0);
+      opacity: 0;
+      transition: opacity 0.28s ease, border-color 0.28s ease, box-shadow 0.28s ease;
+    }
+    #chandipurTidesSection .tide-stat-card.high:hover,
+    #chandipurTidesSection .tide-stat-card.high:focus-visible,
+    #chandipurTidesSection .tide-stat-card.high.is-active {
+      transform: translateY(-2px) scale(1.03);
+      border-color: #0284c7;
+      border-left-color: #0284c7;
+      box-shadow: 0 14px 30px rgba(3, 105, 161, 0.24),
+                  0 0 0 2px rgba(56, 189, 248, 0.45),
+                  0 0 18px rgba(2, 132, 199, 0.32),
+                  inset 0 0 12px rgba(14, 165, 233, 0.14);
+      background: #e0f2fe;
+      animation: highTidePeakBorderGlow 2.1s ease-in-out infinite;
+    }
+    #chandipurTidesSection .tide-stat-card.high:hover::after,
+    #chandipurTidesSection .tide-stat-card.high:focus-visible::after,
+    #chandipurTidesSection .tide-stat-card.high.is-active::after {
+      border-color: rgba(56, 189, 248, 0.72);
+      box-shadow: 0 0 18px rgba(14, 165, 233, 0.38);
+      opacity: 1;
+    }
+    #chandipurTidesSection .tide-stat-card.high:active {
+      transform: translateY(-1px) scale(1.01);
+    }
+    @keyframes peakTideBadgeTextGlow {
+      0%, 100% {
+        text-shadow: 0 0 6px rgba(186, 230, 253, 0.95),
+                     0 0 12px rgba(56, 189, 248, 0.85);
+        box-shadow: 0 2px 8px rgba(2, 132, 199, 0.34),
+                    0 0 10px rgba(56, 189, 248, 0.45);
+      }
+      50% {
+        text-shadow: 0 0 10px #ffffff,
+                     0 0 16px rgba(56, 189, 248, 1),
+                     0 0 22px rgba(14, 165, 233, 0.9);
+        box-shadow: 0 3px 12px rgba(2, 132, 199, 0.48),
+                    0 0 16px rgba(56, 189, 248, 0.72);
+      }
+    }
+    #chandipurTidesSection .tide-stat-card.high .tide-high-peak-badge-pill {
+      position: absolute;
+      top: 8px;
+      right: 10px;
+      z-index: 2;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 9px;
+      border-radius: 999px;
+      background: linear-gradient(135deg, #0369a1 0%, #0284c7 55%, #0ea5e9 100%);
+      border: 1px solid rgba(186, 230, 253, 0.75);
+      color: #ffffff;
+      font-size: 0.62rem;
+      font-weight: 900;
+      letter-spacing: 0.07em;
+      text-transform: uppercase;
+      text-shadow: 0 0 8px rgba(186, 230, 253, 0.95),
+                   0 0 14px rgba(56, 189, 248, 0.85);
+      box-shadow: 0 2px 8px rgba(2, 132, 199, 0.34),
+                  0 0 10px rgba(56, 189, 248, 0.45);
+      animation: peakTideBadgeTextGlow 2.2s ease-in-out infinite;
+    }
+    .tide-high-sparkline-wrap {
+      margin-top: 8px;
+      padding-top: 6px;
+      border-top: 1px dashed rgba(3, 105, 161, 0.22);
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+    .tide-high-sparkline-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.68rem;
+      font-weight: 700;
+      color: #0369a1;
+      letter-spacing: 0.02em;
+    }
+    .tide-high-sparkline-svg {
+      width: 100%;
+      height: 32px;
+      display: block;
+      overflow: visible;
+    }
+    .tide-high-card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .tide-high-actions-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      margin-top: 8px;
+      padding-top: 6px;
+      border-top: 1px solid rgba(3, 105, 161, 0.16);
+      flex-wrap: wrap;
+    }
+    .tide-high-toggle-switch {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: #e0f2fe;
+      border: 1px solid rgba(2, 132, 199, 0.38);
+      border-radius: 999px;
+      padding: 2px 4px;
+      cursor: pointer;
+      user-select: none;
+      transition: border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
+    }
+    .tide-high-toggle-switch:hover,
+    .tide-high-toggle-switch:focus-visible {
+      border-color: #0284c7;
+      box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.35);
+      outline: none;
+    }
+    .tide-high-toggle-pill {
+      font-size: 0.66rem;
+      font-weight: 800;
+      padding: 2px 8px;
+      border-radius: 999px;
+      color: #0369a1;
+      transition: background-color 0.2s ease, color 0.2s ease, box-shadow 0.2s ease;
+    }
+    .tide-high-toggle-pill.active {
+      background: #0284c7;
+      color: #ffffff;
+      box-shadow: 0 2px 6px rgba(2, 132, 199, 0.28);
+    }
+    .tide-high-toggle-track {
+      position: relative;
+      width: 26px;
+      height: 14px;
+      background: rgba(2, 132, 199, 0.26);
+      border-radius: 999px;
+      display: inline-block;
+      transition: background-color 0.2s ease;
+    }
+    .tide-high-toggle-thumb {
+      position: absolute;
+      top: 2px;
+      left: 2px;
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: #0284c7;
+      transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.2s ease;
+    }
+    .tide-high-toggle-switch[data-mode="NEAP"] .tide-high-toggle-thumb {
+      transform: translateX(12px);
+      background: #0d9488;
+    }
+    .tide-high-safety-warning-pill {
+      margin-top: 6px;
+      padding: 4px 8px;
+      border-radius: 8px;
+      background: rgba(2, 132, 199, 0.10);
+      border: 1px dashed rgba(2, 132, 199, 0.36);
+      font-size: 0.68rem;
+      font-weight: 600;
+      color: #0c4a6e;
+      line-height: 1.35;
+    }
+    .tide-high-projection-select {
+      appearance: none;
+      background: #ffffff;
+      border: 1px solid rgba(2, 132, 199, 0.42);
+      border-radius: 999px;
+      color: #0369a1;
+      font-size: 0.66rem;
+      font-weight: 700;
+      padding: 2px 8px;
+      cursor: pointer;
+      transition: border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
+    }
+    .tide-high-projection-select:hover,
+    .tide-high-projection-select:focus-visible {
+      border-color: #0284c7;
+      background: #f0f9ff;
+      box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.35);
+      outline: none;
+    }
+    .tide-high-audio-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      background: #0284c7;
+      color: #ffffff;
+      border: none;
+      border-radius: 999px;
+      font-size: 0.68rem;
+      font-weight: 700;
+      padding: 4px 10px;
+      cursor: pointer;
+      transition: background-color 0.2s ease, transform 0.18s ease, box-shadow 0.2s ease;
+    }
+    .tide-high-audio-btn:hover,
+    .tide-high-audio-btn:focus-visible {
+      background: #0369a1;
+      box-shadow: 0 4px 10px rgba(3, 105, 161, 0.28);
+      outline: none;
+    }
+    .tide-high-audio-btn.is-speaking {
+      background: #0d9488;
+    }
     .tide-stat-card.low { border-left-color: #d97706; background: #fffbeb; }
     .tide-stat-card.walk { border-left-color: var(--accent); background: #f0fdfa; }
     .tide-stat-label {
@@ -1825,6 +2071,119 @@
     let showSeaRecessionLine = true;
     let selectedTideExtremaId = null;
     let tideChartReactRoot = null;
+    let selectedHighTideProjectionMode = 'SPRING'; // 'SPRING' | 'NEAP'
+    let isPlayingHighTideAudioAdvisory = false;
+
+    const HIGH_TIDE_PROJECTION_CONFIG = Object.freeze({
+      SPRING: {
+        key: 'SPRING',
+        label: 'Spring Tide (Purnima/Amavasya)',
+        shortBadge: 'Spring Tide (+14%)',
+        heightMultiplier: 1.14,
+        advisoryNote: 'Spring tide swell — waves reach maximum promenade line',
+      },
+      NEAP: {
+        key: 'NEAP',
+        label: 'Neap Tide (Ashtami Quarter)',
+        shortBadge: 'Neap Tide (-14%)',
+        heightMultiplier: 0.86,
+        advisoryNote: 'Neap tide phase — moderate shoreline surge',
+      },
+    });
+
+    function getActiveHighTideProjectionConfig() {
+      return HIGH_TIDE_PROJECTION_CONFIG[selectedHighTideProjectionMode] || HIGH_TIDE_PROJECTION_CONFIG.SPRING;
+    }
+
+    function computeProjectedHighTideHeight(baseHeightMeters, modeOverride) {
+      const base = Number.isFinite(baseHeightMeters) ? Number(baseHeightMeters) : 3.65;
+      const cfg = modeOverride
+        ? (HIGH_TIDE_PROJECTION_CONFIG[modeOverride] || HIGH_TIDE_PROJECTION_CONFIG.SPRING)
+        : getActiveHighTideProjectionConfig();
+      return Math.max(0.6, Math.min(5.1, Number((base * cfg.heightMultiplier).toFixed(2))));
+    }
+
+    function buildHighTideCoastalSafetyWarning(payload) {
+      const nextHigh = payload && payload.nextHighTide;
+      const cfg = getActiveHighTideProjectionConfig();
+      const baseHeight = nextHigh && Number.isFinite(nextHigh.heightMeters) ? nextHigh.heightMeters : 3.65;
+      const projectedHeight = computeProjectedHighTideHeight(baseHeight);
+      const timeLabel = (nextHigh && nextHigh.time12) || 'upcoming peak';
+      if (cfg.key === 'SPRING') {
+        return `Coastal Safety Warning: Spring Tide surge reaches ${projectedHeight.toFixed(2)}m at ${timeLabel}. Vacate the receding seabed 45 min prior.`;
+      }
+      return `Coastal Safety Warning: Neap Tide swell reaches ${projectedHeight.toFixed(2)}m at ${timeLabel}. Return to shoreline 30 min before crest.`;
+    }
+
+    function buildHighTideTtsAdvisoryText(payload) {
+      const nextHigh = payload && payload.nextHighTide;
+      const cfg = getActiveHighTideProjectionConfig();
+      const baseHeight = nextHigh && Number.isFinite(nextHigh.heightMeters) ? nextHigh.heightMeters : 3.65;
+      const projectedHeight = computeProjectedHighTideHeight(baseHeight);
+      const timeLabel = (nextHigh && nextHigh.time12) || 'upcoming peak';
+      const dayLabel = (nextHigh && nextHigh.dayLabel) || 'today';
+      return `Chandipur Beach Coastal Safety Warning. Under ${cfg.label} projection, the next high tide peak is at ${timeLabel} ${dayLabel}, reaching ${projectedHeight.toFixed(2)} meters. Visitors and vehicles must evacuate the intertidal seabed and return to the concrete promenade at least 45 minutes before high tide.`;
+    }
+
+    function playHighTideAudioSummaryAdvisory() {
+      const text = buildHighTideTtsAdvisoryText(currentTidesPayload);
+      const btn = document.getElementById('highTideAudioSummaryBtn');
+      if (typeof window !== 'undefined' && 'speechSynthesis' in window && typeof window.SpeechSynthesisUtterance === 'function') {
+        try {
+          if (isPlayingHighTideAudioAdvisory) {
+            window.speechSynthesis.cancel();
+            isPlayingHighTideAudioAdvisory = false;
+            if (btn) {
+              btn.classList.remove('is-speaking');
+              btn.setAttribute('aria-pressed', 'false');
+              btn.innerHTML = '🔊 Play Safety Warning';
+            }
+            return;
+          }
+          window.speechSynthesis.cancel();
+          const utterance = new window.SpeechSynthesisUtterance(text);
+          utterance.lang = 'en-IN';
+          utterance.rate = 0.98;
+          isPlayingHighTideAudioAdvisory = true;
+          if (btn) {
+            btn.classList.add('is-speaking');
+            btn.setAttribute('aria-pressed', 'true');
+            btn.innerHTML = '⏹ Stop Warning';
+          }
+          const onDone = () => {
+            isPlayingHighTideAudioAdvisory = false;
+            const liveBtn = document.getElementById('highTideAudioSummaryBtn');
+            if (liveBtn) {
+              liveBtn.classList.remove('is-speaking');
+              liveBtn.setAttribute('aria-pressed', 'false');
+              liveBtn.innerHTML = '🔊 Play Safety Warning';
+            }
+          };
+          utterance.onend = onDone;
+          utterance.onerror = onDone;
+          window.speechSynthesis.speak(utterance);
+          return;
+        } catch (_err) {
+          // Fall through to status update if speechSynthesis fails
+        }
+      }
+      if (btn) {
+        btn.setAttribute('data-last-advisory', text);
+      }
+    }
+
+    function setHighTideProjectionMode(nextMode) {
+      const normalized = nextMode === 'NEAP' ? 'NEAP' : 'SPRING';
+      selectedHighTideProjectionMode = normalized;
+      if (currentTidesPayload) {
+        renderTideSummaryCards(currentTidesPayload);
+      }
+    }
+
+    function toggleHighTideProjectionCurve() {
+      const nextMode = selectedHighTideProjectionMode === 'SPRING' ? 'NEAP' : 'SPRING';
+      setHighTideProjectionMode(nextMode);
+    }
 
     function getFilteredTideData(payload) {
       const allTimeline = Array.isArray(payload && payload.timeline) ? payload.timeline : [];
@@ -1865,39 +2224,212 @@
       return `+${hourOffset}h`;
     }
 
+    function buildLast6HourHighTideSparklineHtml(payload) {
+      const cfg = getActiveHighTideProjectionConfig();
+      const altMode = cfg.key === 'SPRING' ? 'NEAP' : 'SPRING';
+      const altCfg = HIGH_TIDE_PROJECTION_CONFIG[altMode];
+      const baseCurHeight = payload && payload.current && Number.isFinite(payload.current.heightMeters)
+        ? Number(payload.current.heightMeters)
+        : 2.85;
+      const curHeight = computeProjectedHighTideHeight(baseCurHeight);
+      const baseHighHeight = payload && payload.nextHighTide && Number.isFinite(payload.nextHighTide.heightMeters)
+        ? Number(payload.nextHighTide.heightMeters)
+        : Math.max(baseCurHeight, 3.65);
+      const nextHighHeight = computeProjectedHighTideHeight(baseHighHeight);
+      const timeline = Array.isArray(payload && payload.timeline) ? payload.timeline : [];
+
+      const h1 = timeline.length > 1 && Number.isFinite(timeline[1].heightMeters)
+        ? Number(timeline[1].heightMeters) * cfg.heightMultiplier
+        : curHeight + 0.15;
+      const risingSlope = h1 >= curHeight ? 1 : -1;
+      const meanTide = 2.15 * cfg.heightMultiplier;
+      const amp = Math.max(0.75, Math.min(2.3, Math.abs(nextHighHeight - meanTide)));
+      const normalized = Math.max(-1, Math.min(1, (curHeight - meanTide) / amp));
+      const basePhase = Math.asin(normalized);
+      const omega = (2 * Math.PI) / 12.42;
+
+      const samples = [];
+      const altSamples = [];
+      const altRatio = altCfg.heightMultiplier / cfg.heightMultiplier;
+      for (let i = 0; i <= 12; i += 1) {
+        const hoursAgo = 6 - i * 0.5;
+        const phase = basePhase - risingSlope * omega * hoursAgo;
+        const height = i === 12
+          ? curHeight
+          : Math.max(0.25, Math.min(5.0, meanTide + amp * Math.sin(phase)));
+        samples.push({ hoursAgo, height });
+        altSamples.push({ hoursAgo, height: Math.max(0.25, Math.min(5.0, height * altRatio)) });
+      }
+
+      const width = 180;
+      const heightPx = 30;
+      const padX = 4;
+      const padY = 4;
+      const allHeights = samples.map((s) => s.height).concat(altSamples.map((s) => s.height));
+      const minH = Math.min(...allHeights, 0.4);
+      const maxH = Math.max(...allHeights, 3.8);
+      const span = Math.max(0.4, maxH - minH);
+
+      const coords = samples.map((s, idx) => {
+        const x = padX + (idx / (samples.length - 1)) * (width - padX * 2);
+        const y = heightPx - padY - ((s.height - minH) / span) * (heightPx - padY * 2);
+        return { x: Number(x.toFixed(1)), y: Number(y.toFixed(1)), h: s.height };
+      });
+      const altCoords = altSamples.map((s, idx) => {
+        const x = padX + (idx / (altSamples.length - 1)) * (width - padX * 2);
+        const y = heightPx - padY - ((s.height - minH) / span) * (heightPx - padY * 2);
+        return { x: Number(x.toFixed(1)), y: Number(y.toFixed(1)) };
+      });
+
+      const linePoints = coords.map((p) => `${p.x},${p.y}`).join(' ');
+      const altLinePoints = altCoords.map((p) => `${p.x},${p.y}`).join(' ');
+      const firstPt = coords[0];
+      const lastPt = coords[coords.length - 1];
+      const areaPath = `M ${firstPt.x},${heightPx - 1} L ${coords.map((p) => `${p.x},${p.y}`).join(' L ')} L ${lastPt.x},${heightPx - 1} Z`;
+      const delta = lastPt.h - firstPt.h;
+      const deltaLabel = `${delta >= 0 ? '+' : ''}${delta.toFixed(2)}m / 6h`;
+      const strokeColor = cfg.key === 'NEAP' ? '#0d9488' : '#0284c7';
+      const safetyWarningText = buildHighTideCoastalSafetyWarning(payload);
+
+      return `
+        <div class="tide-high-sparkline-wrap" data-testid="high-tide-6h-sparkline">
+          <div class="tide-high-sparkline-meta">
+            <span>Last 6h Curve • ${escapeText(cfg.shortBadge)}</span>
+            <span>${escapeText(deltaLabel)}</span>
+          </div>
+          <svg class="tide-high-sparkline-svg" viewBox="0 0 ${width} ${heightPx}" role="img" aria-label="Last 6-hour tidal fluctuation sparkline comparing Spring and Neap projection curves">
+            <defs>
+              <linearGradient id="highTideSparkGrad" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="${strokeColor}" stop-opacity="0.34" />
+                <stop offset="100%" stop-color="${strokeColor}" stop-opacity="0.02" />
+              </linearGradient>
+            </defs>
+            <polyline fill="none" stroke="#94a3b8" stroke-width="1.2" stroke-dasharray="3 2" points="${altLinePoints}"></polyline>
+            <path d="${areaPath}" fill="url(#highTideSparkGrad)"></path>
+            <polyline fill="none" stroke="${strokeColor}" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" points="${linePoints}"></polyline>
+            <circle cx="${lastPt.x}" cy="${lastPt.y}" r="2.8" fill="${strokeColor}" stroke="#ffffff" stroke-width="1.2"></circle>
+          </svg>
+        </div>
+        <div class="tide-high-safety-warning-pill" id="highTideCoastalSafetyWarning" data-testid="high-tide-safety-warning">
+          ⚠️ ${escapeText(safetyWarningText)}
+        </div>
+        <div class="tide-high-actions-bar">
+          <div
+            id="highTideProjectionToggleSwitch"
+            class="tide-high-toggle-switch"
+            role="switch"
+            tabindex="0"
+            aria-checked="${selectedHighTideProjectionMode === 'NEAP' ? 'true' : 'false'}"
+            aria-label="Interactive toggle switch between Spring Tide and Neap Tide projection curves"
+            data-mode="${escapeText(selectedHighTideProjectionMode)}"
+            data-testid="high-tide-projection-toggle-switch"
+          >
+            <span class="tide-high-toggle-pill${selectedHighTideProjectionMode === 'SPRING' ? ' active' : ''}" data-projection-option="SPRING">Spring</span>
+            <span class="tide-high-toggle-track" aria-hidden="true"><span class="tide-high-toggle-thumb"></span></span>
+            <span class="tide-high-toggle-pill${selectedHighTideProjectionMode === 'NEAP' ? ' active' : ''}" data-projection-option="NEAP">Neap</span>
+          </div>
+          <select
+            id="highTideProjectionSelect"
+            class="tide-high-projection-select"
+            aria-label="Switch between Spring and Neap tide projections"
+            data-testid="high-tide-projection-select"
+            hidden
+          >
+            <option value="SPRING"${selectedHighTideProjectionMode === 'SPRING' ? ' selected' : ''}>Spring Tide Projection</option>
+            <option value="NEAP"${selectedHighTideProjectionMode === 'NEAP' ? ' selected' : ''}>Neap Tide Projection</option>
+          </select>
+          <button
+            type="button"
+            id="highTideAudioSummaryBtn"
+            class="tide-high-audio-btn${isPlayingHighTideAudioAdvisory ? ' is-speaking' : ''}"
+            aria-label="Play text-to-speech coastal safety warning advisory"
+            aria-pressed="${isPlayingHighTideAudioAdvisory ? 'true' : 'false'}"
+            data-testid="high-tide-audio-btn"
+          >
+            ${isPlayingHighTideAudioAdvisory ? '⏹ Stop Warning' : '🔊 Play Safety Warning'}
+          </button>
+        </div>
+      `;
+    }
+
     function renderTideSummaryCards(payload) {
       const grid = document.getElementById('tideSummaryGrid');
       if (!grid || !payload) return;
       const cur = payload.current || {};
       const nextHigh = payload.nextHighTide;
       const nextLow = payload.nextLowTide;
+      const cfg = getActiveHighTideProjectionConfig();
+      const projectedHighMeters = nextHigh ? computeProjectedHighTideHeight(nextHigh.heightMeters) : null;
+      const sparklineHtml = buildLast6HourHighTideSparklineHtml(payload);
       const cards = [
         {
           cls: 'high',
-          label: 'Next High Tide',
-          value: nextHigh ? `${nextHigh.time12} (${nextHigh.heightMeters.toFixed(2)}m)` : '--',
-          sub: nextHigh ? `${nextHigh.dayLabel} (${nextHigh.dateShort}) • Stay on promenade` : 'Calculating…',
+          label: `Next High Tide • ${cfg.key === 'NEAP' ? 'Neap' : 'Spring'}`,
+          value: nextHigh && projectedHighMeters != null ? `${nextHigh.time12} (${projectedHighMeters.toFixed(2)}m)` : '--',
+          sub: nextHigh ? `${nextHigh.dayLabel} (${nextHigh.dateShort}) • ${cfg.advisoryNote}` : 'Calculating…',
+          extraHtml: sparklineHtml,
         },
         {
           cls: 'low',
           label: 'Next Low Tide (Vanishing Sea)',
           value: nextLow ? `${nextLow.time12} (${nextLow.heightMeters.toFixed(2)}m)` : '--',
           sub: nextLow ? `${nextLow.dayLabel} (${nextLow.dateShort}) • ~${nextLow.recessionKm.toFixed(1)} km seabed` : 'Calculating…',
+          extraHtml: '',
         },
         {
           cls: 'walk',
           label: 'Current Chandipur Status',
           value: cur.heightMeters != null ? `${cur.heightMeters.toFixed(2)}m • ${cur.recessionKm.toFixed(1)} km` : '--',
           sub: cur.safeWalkStatus || 'Live Bay of Bengal harmonic estimate',
+          extraHtml: '',
         },
       ];
       grid.innerHTML = cards.map((c) => `
-        <div class="tide-stat-card ${escapeText(c.cls)}">
+        <div class="tide-stat-card ${escapeText(c.cls)}"${c.cls === 'high' ? ' tabindex="0" data-projection-mode="' + escapeText(selectedHighTideProjectionMode) + '"' : ''}>
+          ${c.cls === 'high' ? '<span class="tide-high-peak-badge-pill" id="highTidePeakBadgePill" data-testid="high-tide-peak-badge">PEAK TIDE</span>' : ''}
           <div class="tide-stat-label">${escapeText(c.label)}</div>
           <div class="tide-stat-value">${escapeText(c.value)}</div>
           <div class="tide-stat-sub">${escapeText(c.sub)}</div>
+          ${c.extraHtml || ''}
         </div>
       `).join('');
+
+      const projectionToggle = document.getElementById('highTideProjectionToggleSwitch');
+      if (projectionToggle) {
+        projectionToggle.addEventListener('click', (ev) => {
+          ev.stopPropagation();
+          const optionEl = ev.target && typeof ev.target.closest === 'function'
+            ? ev.target.closest('[data-projection-option]')
+            : null;
+          if (optionEl && optionEl.dataset.projectionOption) {
+            setHighTideProjectionMode(optionEl.dataset.projectionOption);
+          } else {
+            toggleHighTideProjectionCurve();
+          }
+        });
+        projectionToggle.addEventListener('keydown', (ev) => {
+          if (ev.key === 'Enter' || ev.key === ' ') {
+            ev.preventDefault();
+            ev.stopPropagation();
+            toggleHighTideProjectionCurve();
+          }
+        });
+      }
+      const projectionSelect = document.getElementById('highTideProjectionSelect');
+      if (projectionSelect) {
+        projectionSelect.addEventListener('change', (ev) => {
+          ev.stopPropagation();
+          setHighTideProjectionMode(ev.target.value);
+        });
+        projectionSelect.addEventListener('click', (ev) => ev.stopPropagation());
+      }
+      const audioBtn = document.getElementById('highTideAudioSummaryBtn');
+      if (audioBtn) {
+        audioBtn.addEventListener('click', (ev) => {
+          ev.stopPropagation();
+          playHighTideAudioSummaryAdvisory();
+        });
+      }
     }
 
     function renderTideExtremaSchedule(extrema) {

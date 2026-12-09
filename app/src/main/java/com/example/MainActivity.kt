@@ -354,6 +354,7 @@ class MainActivity : ComponentActivity() {
                         SyncManager.startProactiveBatteryMonitoring(appCtx)
                         com.example.data.sync.HourlyMultiSourceNewsSyndicator.scheduleHourlyAutoPull(appCtx)
                         com.example.data.sync.BalasoreSmartHubAutoUpdateEngine.scheduleAutoUpdates(appCtx)
+                        com.example.data.sync.BalasoreSevenSuitesAutoEngine.scheduleAutoUpdates(appCtx)
                         com.example.data.sync.BalasoreCitizenPlusAutoUpdateEngine.scheduleAutoUpdates(appCtx)
                         com.example.data.sync.BalasoreDynamicBackendSyncEngine.scheduleAutoUpdates(appCtx)
                         com.example.data.sync.OdiaCalendarPanjikaAutoUpdateEngine.scheduleAutoUpdates(appCtx)
@@ -3531,6 +3532,33 @@ fun BalasoreApp(
                         com.example.ui.features.utilities.FuelGasUtilitiesDirectorySheet(
                             language = uiState.language,
                             onDismiss = { viewModel.closeFeatureSheet() }
+                        )
+                    }
+                }
+                UniqueFeatureSheetType.LIVE_MANDI_FISH_TRACKER,
+                UniqueFeatureSheetType.CHANDIPUR_SAFE_BEACH_COMPANION,
+                UniqueFeatureSheetType.TPNODL_BMC_OUTAGE_TRACKER,
+                UniqueFeatureSheetType.STUDENT_EXAM_JOB_HUB,
+                UniqueFeatureSheetType.VERIFIED_SERVICES_BLOOD_DIRECTORY,
+                UniqueFeatureSheetType.TEMPLE_DARSHAN_FESTIVAL_GUIDE,
+                UniqueFeatureSheetType.COMMUTER_CARPOOL_FARE_ESTIMATOR -> {
+                    val moduleIdx = when (uiState.activeFeatureSheet) {
+                        UniqueFeatureSheetType.LIVE_MANDI_FISH_TRACKER -> 0
+                        UniqueFeatureSheetType.CHANDIPUR_SAFE_BEACH_COMPANION -> 1
+                        UniqueFeatureSheetType.TPNODL_BMC_OUTAGE_TRACKER -> 2
+                        UniqueFeatureSheetType.STUDENT_EXAM_JOB_HUB -> 3
+                        UniqueFeatureSheetType.VERIFIED_SERVICES_BLOOD_DIRECTORY -> 4
+                        UniqueFeatureSheetType.TEMPLE_DARSHAN_FESTIVAL_GUIDE -> 5
+                        else -> 6
+                    }
+                    ModalBottomSheet(
+                        onDismissRequest = { viewModel.closeFeatureSheet() },
+                        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+                    ) {
+                        com.example.ui.features.nextgen.BalasoreSevenSuitesSheet(
+                            language = uiState.language,
+                            initialModuleIndex = moduleIdx,
+                            onClose = { viewModel.closeFeatureSheet() }
                         )
                     }
                 }
