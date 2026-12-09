@@ -476,6 +476,17 @@ fun TourismScreen(
             )
         }
 
+        // 1-WeatherAlert. Interactive IMD / OpenWeatherMap Severe Advisory Banner (#weatherAlert)
+        item {
+            com.example.ui.components.BalasoreWeatherAlertBanner(
+                weather = weather,
+                weatherAlerts = weatherAlerts,
+                isOdia = isOdia,
+                onOpenDetails = onNavigateToWeather,
+                modifier = Modifier.padding(horizontal = 16.dp)
+            )
+        }
+
         // 1-Panjika. Live Auto-Updating Odia Calendar & Multi-Edition Panjika Card
         item {
             OdiaCalendarPanjikaDashboardCard(
@@ -2524,6 +2535,15 @@ fun WeatherScreen(
                 onOpenTideAlerts = {
                     onOpenFeatureSheet(UniqueFeatureSheetType.CHANDIPUR_TIDE_REMINDER_SETTINGS)
                 }
+            )
+        }
+
+        // Interactive IMD / OpenWeatherMap Severe Advisory Banner (#weatherAlert)
+        item {
+            com.example.ui.components.BalasoreWeatherAlertBanner(
+                weather = weather,
+                weatherAlerts = weatherAlerts,
+                isOdia = isOdia
             )
         }
 

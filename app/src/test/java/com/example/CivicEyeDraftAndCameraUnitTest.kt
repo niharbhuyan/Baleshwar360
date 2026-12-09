@@ -129,7 +129,7 @@ class CivicEyeDraftAndCameraUnitTest {
             status = "DRAFT",
             urgency = "HIGH",
             hasPhotoAttached = true,
-            photoUri = "file:///data/user/0/com.aistudio.cleanbalasore.kxmpzq/files/civic_eye_1729850000.jpg",
+            photoUri = "file:///data/user/0/com.niharsales.baleshwar360/files/civic_eye_1729850000.jpg",
             latitude = 21.4925,
             longitude = 86.9312,
             geoAddress = "OT Road, Phandi Chhak, Ward 14, Balasore",
@@ -181,7 +181,7 @@ class CivicEyeDraftAndCameraUnitTest {
         // User snaps camera photo and updates draft
         val updatedDraft = initialDraft.copy(
             hasPhotoAttached = true,
-            photoUri = "file:///data/user/0/com.aistudio.cleanbalasore.kxmpzq/files/civic_eye_snapped.jpg",
+            photoUri = "file:///data/user/0/com.niharsales.baleshwar360/files/civic_eye_snapped.jpg",
             description = "Snapped camera evidence showing overflowing drain after heavy rain."
         )
         repository.saveDraft(updatedDraft)
@@ -190,7 +190,7 @@ class CivicEyeDraftAndCameraUnitTest {
         assertNotNull(fromDb)
         assertEquals("DRAFT", fromDb!!.status)
         assertTrue(fromDb.hasPhotoAttached)
-        assertEquals("file:///data/user/0/com.aistudio.cleanbalasore.kxmpzq/files/civic_eye_snapped.jpg", fromDb.photoUri)
+        assertEquals("file:///data/user/0/com.niharsales.baleshwar360/files/civic_eye_snapped.jpg", fromDb.photoUri)
         assertEquals("Snapped camera evidence showing overflowing drain after heavy rain.", fromDb.description)
     }
 
@@ -205,7 +205,7 @@ class CivicEyeDraftAndCameraUnitTest {
             status = "DRAFT",
             urgency = "CRITICAL",
             hasPhotoAttached = true,
-            photoUri = "file:///data/user/0/com.aistudio.cleanbalasore.kxmpzq/files/civic_eye_station.jpg",
+            photoUri = "file:///data/user/0/com.niharsales.baleshwar360/files/civic_eye_station.jpg",
             latitude = 21.4990,
             longitude = 86.9350,
             geoAddress = "Balasore Railway Station Road, Ward 18, Balasore",
@@ -229,7 +229,7 @@ class CivicEyeDraftAndCameraUnitTest {
         assertEquals("PENDING", inDb!!.status)
         // Geolocation and photo evidence are preserved
         assertEquals(21.4990, inDb.latitude!!, 0.0001)
-        assertEquals("file:///data/user/0/com.aistudio.cleanbalasore.kxmpzq/files/civic_eye_station.jpg", inDb.photoUri)
+        assertEquals("file:///data/user/0/com.niharsales.baleshwar360/files/civic_eye_station.jpg", inDb.photoUri)
     }
 
     @Test

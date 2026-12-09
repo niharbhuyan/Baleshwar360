@@ -13,11 +13,13 @@
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
 
+    <!-- Required on Android 13+ (API 33+) to match Play Console Advertising ID declaration for AdMob -->
+    <uses-permission android:name="com.google.android.gms.permission.AD_ID" />
+
     <!-- Prevent E/adservices: onNullBinding android.adservices.MEASUREMENT_SERVICE on emulators and devices without AdServices -->
     <uses-permission android:name="android.permission.ACCESS_ADSERVICES_ATTRIBUTION" tools:node="remove" />
     <uses-permission android:name="android.permission.ACCESS_ADSERVICES_AD_ID" tools:node="remove" />
     <uses-permission android:name="android.permission.ACCESS_ADSERVICES_TOPICS" tools:node="remove" />
-    <uses-permission android:name="com.google.android.gms.permission.AD_ID" tools:node="remove" />
 
     <!-- Telephony, Camera & GPS hardware are optional so tablets/large screen devices can install the app -->
     <uses-feature android:name="android.hardware.camera" android:required="false" />
@@ -77,9 +79,11 @@
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:largeHeap="true"
+        android:networkSecurityConfig="@xml/network_security_config"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
-        android:theme="@style/Theme.Balasore360">
+        android:theme="@style/Theme.Balasore360"
+        android:usesCleartextTraffic="false">
 
         <!-- Google Maps API Key -->
         <meta-data

@@ -18,8 +18,8 @@ android {
         applicationId = "com.niharsales.baleshwar360"
         minSdk = 24
         targetSdk = 36
-        versionCode = 2
-        versionName = "1.0.1"
+        versionCode = 4
+        versionName = "1.0.4"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
@@ -123,8 +123,9 @@ android {
         }
         release {
             signingConfig = signingConfigs.getByName("release")
-            isMinifyEnabled = true
-            isShrinkResources = true
+            isCrunchPngs = false
+            isMinifyEnabled = false
+            isShrinkResources = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
@@ -141,6 +142,10 @@ android {
     buildFeatures {
         compose = true
         buildConfig = true
+        aidl = false
+        renderScript = false
+        resValues = false
+        shaders = false
     }
     lint {
         abortOnError = false
@@ -149,6 +154,11 @@ android {
     testOptions {
         unitTests.isReturnDefaultValues = true
     }
+}
+
+composeCompiler {
+    includeSourceInformation = false
+    includeTraceMarkers = false
 }
 
 dependencies {
@@ -225,9 +235,14 @@ tasks.configureEach {
     if (
         (name.startsWith("merge") && name.contains("Dex", ignoreCase = true)) ||
         name.startsWith("dexBuilder") ||
-        name.startsWith("packageDebug")
+        name.startsWith("package") ||
+        name.startsWith("bundle") ||
+        name.startsWith("sign") ||
+        name.startsWith("minify") ||
+        name.startsWith("shrink") ||
+        name.contains("ArtProfile", ignoreCase = true)
     ) {
-        outputs.doNotCacheIf("Avoid slow tar-packing of large DEX/APK outputs into local build cache") { true }
+        outputs.doNotCacheIf("Avoid slow tar-packing of large DEX/APK/AAB outputs into local build cache") { true }
     }
 }
 

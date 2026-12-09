@@ -2033,3 +2033,55 @@ test('Dashboard UI includes #weatherAlert pulsing badge, severity counter, fade-
     await new Promise((resolve) => server.close(resolve));
   }
 });
+
+test('GET /api/v1/balasore/live-hub aggregates real-time weather alerts, daily local news, and tourism hotspots with validation', async () => {
+  const server = createServer({
+    weatherFetcher: async () => ({
+      location: 'Balasore, Odisha',
+      temperatureC: 34.5,
+      windSpeedKmh: 58.0,
+      humidityPercent: 82,
+      weatherCode: 95,
+      condition: 'Thunderstorm',
+      alert: {
+        isSevere: true,
+        level: 'CRITICAL',
+        title: 'IMD Coastal Squall Warning',
+        message: 'Gusty winds up to 60 km/h along Chandipur coast.',
+      },
+    }),
+    newsFetcher: async () => ({
+      provider: 'Balasore Live RSS + NewsAPI',
+      count: 2,
+      articles: [
+        { id: 'n1', title: 'Chandipur Beach Safety Advisory Issued', category: 'Weather', source: 'Odisha TV' },
+        { id: 'n2', title: 'Remuna Khirachora Temple Heritage Corridor Upgrade', category: 'Local News', source: 'Sambad' },
+      ],
+    }),
+  });
+
+  await new Promise((resolve) => server.listen(0, resolve));
+  const { port } = server.address();
+
+  try {
+    const res = await fetch(`http://127.0.0.1:${port}/api/v1/balasore/live-hub?category=BEACH&newsLimit=1&hotspotLimit=5`);
+    assert.equal(res.status, 200);
+    const data = await res.json();
+
+    assert.equal(data.schemaVersion, '1.0.0');
+    assert.equal(data.district.name, 'Balasore (Baleshwar)');
+    assert.equal(data.weatherAlerts.hasActiveSevereAlert, true);
+    assert.equal(data.weatherAlerts.primaryAlert.level, 'CRITICAL');
+    assert.equal(data.dailyNews.count, 1);
+    assert.equal(data.dailyNews.articles[0].id, 'n1');
+    assert.ok(Array.isArray(data.tourismHotspots.items));
+    assert.ok(data.tourismHotspots.items.length >= 1);
+    assert.ok(data.tourismHotspots.items.every((h) => h.category === 'BEACH'));
+
+    const invalidRes = await fetch(`http://127.0.0.1:${port}/api/v1/balasore/live-hub?newsLimit=999`);
+    assert.equal(invalidRes.status, 400);
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+  }
+});
+

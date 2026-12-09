@@ -3,7 +3,6 @@ package com.example.data.remote
 import com.squareup.moshi.Moshi
 import com.squareup.moshi.kotlin.reflect.KotlinJsonAdapterFactory
 import okhttp3.OkHttpClient
-import okhttp3.logging.HttpLoggingInterceptor
 import retrofit2.Retrofit
 import retrofit2.converter.moshi.MoshiConverterFactory
 import retrofit2.http.GET
@@ -47,20 +46,18 @@ interface OpenWeatherMapApiService {
         private const val BASE_URL = "https://api.openweathermap.org/"
 
         fun create(): OpenWeatherMapApiService {
-            val logging = HttpLoggingInterceptor().apply {
-                level = HttpLoggingInterceptor.Level.BASIC
-            }
-
+            // Omit HttpLoggingInterceptor so query-parameter API keys (appid) are never logged
             val client = OkHttpClient.Builder()
                 .connectTimeout(15, TimeUnit.SECONDS)
                 .readTimeout(15, TimeUnit.SECONDS)
+                .retryOnConnectionFailure(true)
                 .addInterceptor { chain ->
                     val req = chain.request().newBuilder()
                         .header("User-Agent", "Baleshwar360-Android/1.0 (com.niharsales.baleshwar360)")
+                        .header("Accept", "application/json")
                         .build()
                     chain.proceed(req)
                 }
-                .addInterceptor(logging)
                 .build()
 
             val moshi = Moshi.Builder()

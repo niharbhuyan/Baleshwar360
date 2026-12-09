@@ -1877,6 +1877,78 @@ function createServer({
         return sendJson(res, 200, getHeritageAudioWalkingPassport());
       }
 
+      // Full-Stack Unified API: Real-Time Weather Alerts + Daily Local News + Tourism Hotspots
+      if (req.method === 'GET' && reqUrl.pathname === '/api/v1/balasore/live-hub') {
+        const category = reqUrl.searchParams.get('category') || null;
+        const searchQuery = reqUrl.searchParams.get('q') || null;
+        const rawNewsLimit = reqUrl.searchParams.get('newsLimit');
+        const rawHotspotLimit = reqUrl.searchParams.get('hotspotLimit');
+        const rawLat = reqUrl.searchParams.get('lat');
+        const rawLon = reqUrl.searchParams.get('lon');
+
+        const newsLimit = rawNewsLimit !== null && rawNewsLimit !== '' ? Number(rawNewsLimit) : 15;
+        if (!Number.isFinite(newsLimit) || newsLimit < 1 || newsLimit > 50) {
+          return sendJson(res, 400, { error: 'newsLimit must be a number between 1 and 50' });
+        }
+        const hotspotLimit = rawHotspotLimit !== null && rawHotspotLimit !== '' ? Number(rawHotspotLimit) : 12;
+        if (!Number.isFinite(hotspotLimit) || hotspotLimit < 1 || hotspotLimit > 50) {
+          return sendJson(res, 400, { error: 'hotspotLimit must be a number between 1 and 50' });
+        }
+        const userLat = rawLat !== null && rawLat !== '' ? Number(rawLat) : null;
+        const userLon = rawLon !== null && rawLon !== '' ? Number(rawLon) : null;
+        if ((userLat !== null && !Number.isFinite(userLat)) || (userLon !== null && !Number.isFinite(userLon))) {
+          return sendJson(res, 400, { error: 'lat and lon must be valid numeric coordinates' });
+        }
+
+        const [mobileBundle, rawNews, rawWeather] = await Promise.all([
+          buildMobileWeatherAndTourismPayload({
+            weatherFetcher,
+            tourismStore: store,
+            category,
+            searchQuery,
+            limit: hotspotLimit,
+            userLat,
+            userLon,
+          }),
+          newsFetcher(),
+          weatherFetcher(),
+        ]);
+
+        const evaluatedWarnings = evaluateBalasoreWeatherWarnings(rawWeather);
+        const rawArticles = Array.isArray(rawNews && rawNews.articles) ? rawNews.articles : [];
+        const trimmedArticles = rawArticles.slice(0, newsLimit);
+
+        return sendJson(res, 200, {
+          schemaVersion: '1.0.0',
+          district: BALASORE_DISTRICT_META,
+          weather: mobileBundle.weather,
+          weatherAlerts: {
+            hasActiveSevereAlert: Boolean(
+              (rawWeather && rawWeather.alert && rawWeather.alert.isSevere) ||
+              (Array.isArray(evaluatedWarnings) && evaluatedWarnings.length > 0)
+            ),
+            activeWarnings: Array.isArray(evaluatedWarnings) ? evaluatedWarnings : [],
+            primaryAlert: (rawWeather && rawWeather.alert) || { isSevere: false, level: 'NORMAL' },
+            subscriptionStatus: alerts.getStatus(),
+          },
+          dailyNews: {
+            provider: (rawNews && rawNews.provider) || 'Balasore News Aggregator',
+            count: trimmedArticles.length,
+            articles: trimmedArticles,
+          },
+          tourismHotspots: mobileBundle.tourismHotspots,
+          syncMetadata: {
+            generatedAt: new Date().toISOString(),
+            cacheTtlSeconds: 180,
+            endpoints: {
+              weatherAlerts: '/api/weather/alerts',
+              dailyNews: '/api/news/daily-feed',
+              tourismHotspots: '/api/v1/mobile/balasore/tourism/hotspots',
+            },
+          },
+        });
+      }
+
       // Mobile API Integration Module: Unified Daily Weather + Top Tourism Hotspots Bundle
       if (req.method === 'GET' && reqUrl.pathname === '/api/v1/mobile/balasore/bundle') {
         const category = reqUrl.searchParams.get('category') || null;

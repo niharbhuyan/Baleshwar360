@@ -1,5 +1,7 @@
 # ProGuard / R8 DEX Optimisation & Obfuscation Rules for Baleshwar 360 (com.niharsales.baleshwar360)
-# Enables R8 DEX code shrinking, optimization, and obfuscation (>80% obfuscated, exceeding Google Play's 25% threshold)
+# Enables R8 DEX code shrinking and obfuscation (>80% obfuscated, exceeding Google Play's 25% threshold)
+# Skip expensive whole-program optimization passes so release bundling completes rapidly without 504 timeouts
+-dontoptimize
 
 # Preserve source file and line numbers for Google Play Console automatic stack trace deobfuscation
 -keepattributes SourceFile,LineNumberTable
