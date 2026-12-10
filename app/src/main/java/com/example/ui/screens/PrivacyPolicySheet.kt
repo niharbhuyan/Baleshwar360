@@ -46,7 +46,7 @@ fun PrivacyPolicySheet(
 ) {
     val context = LocalContext.current
     val isOdia = language == AppLanguage.ODIA
-    val privacyWebUrl = "https://ais-pre-honzkaxc7yscu2h42zeagl-613265325843.asia-east1.run.app/privacy"
+    val privacyWebUrl = com.example.data.admob.AdMobManager.PRIVACY_POLICY_URL
 
     ModalBottomSheet(
         onDismissRequest = onClose,

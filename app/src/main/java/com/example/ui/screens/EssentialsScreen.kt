@@ -2873,7 +2873,7 @@ fun EssentialsScreen(
 
                         OutlinedButton(
                             onClick = {
-                                val privacyUrl = "https://ais-pre-honzkaxc7yscu2h42zeagl-613265325843.asia-east1.run.app/privacy"
+                                val privacyUrl = AdMobManager.PRIVACY_POLICY_URL
                                 try {
                                     val intent = Intent(Intent.ACTION_VIEW, Uri.parse(privacyUrl))
                                     context.startActivity(intent)

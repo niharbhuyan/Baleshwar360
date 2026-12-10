@@ -1,49 +1,38 @@
-# Firebase Hosting & AdMob `app-ads.txt` Deployment Guide for Baleshwar 360
+# Developer Website & AdMob `app-ads.txt` Guide for Baleshwar 360
 
-Your workspace is pre-configured for **Firebase Hosting** (`gen-lang-client-0068979333.web.app`) so Google AdMob can crawl `/app-ads.txt` at your root domain.
-
----
-
-## 🔥 Option 1: Deploy to Firebase Hosting (`gen-lang-client-0068979333.web.app`)
-
-All required configuration files are already set up in your project root:
-- `.firebaserc` &rarr; Bound to project `gen-lang-client-0068979333`
-- `firebase.json` &rarr; Configured to serve `public/` on site `gen-lang-client-0068979333` with `text/plain` headers for `/app-ads.txt`
-- `public/app-ads.txt` &rarr; Contains `google.com, pub-4880243637225183, DIRECT, f08c47fec0942fa0`
-- `public/index.html` & `public/privacy.html` &rarr; Official app landing page and Privacy Policy
-
-### Run these 3 commands on your local machine (after exporting/cloning the project):
-```bash
-# 1. Install Firebase CLI globally (if not already installed)
-npm install -g firebase-tools
-
-# 2. Sign in to your Google account (niharbhuyan@gmail.com)
-firebase login
-
-# 3. Deploy Hosting directly (no need to run 'firebase init' — .firebaserc and firebase.json are already configured!)
-firebase deploy --only hosting --project gen-lang-client-0068979333
-```
-
-### Live URLs After Deployment:
-- **Developer Website (Enter this in Google Play Console &rarr; Store settings &rarr; Website):**  
-  `https://gen-lang-client-0068979333.web.app`
-- **Live AdMob `app-ads.txt` URL:**  
-  `https://gen-lang-client-0068979333.web.app/app-ads.txt`
-- **Live Privacy Policy URL:**  
-  `https://gen-lang-client-0068979333.web.app/privacy`
+Your official AdMob `app-ads.txt` endpoint is configured on **GitHub Pages**:
+- **Developer Website:** `https://niharbhuyan.github.io`
+- **Live `app-ads.txt` URL:** `https://niharbhuyan.github.io/app-ads.txt` (`HTTP/2 200`, `text/plain; charset=utf-8`)
+- **Privacy Policy URL:** `https://niharbhuyan.github.io/privacy.html`
+- **Account & Data Deletion URL:** `https://niharbhuyan.github.io/data-deletion.html`
 
 ---
 
-## ⚡ Option 2: Instant Shared App URL (Already Live)
+## Option 1: GitHub Pages (`https://niharbhuyan.github.io`) — Primary Live Domain
 
-- **Developer Website URL:**  
-  `https://ais-pre-honzkaxc7yscu2h42zeagl-613265325843.asia-east1.run.app`
-- **Live `app-ads.txt` URL:**  
-  `https://ais-pre-honzkaxc7yscu2h42zeagl-613265325843.asia-east1.run.app/app-ads.txt`
+Your `docs/` folder contains all static files needed for GitHub Pages:
+- `docs/app-ads.txt` -> `google.com, pub-4880243637225183, DIRECT, f08c47fec0942fa0`
+- `docs/index.html` -> Official landing page so `https://niharbhuyan.github.io/` returns `200 OK`
+- `docs/privacy.html` -> Google Play compliant Privacy Policy
+- `docs/data-deletion.html` -> Account & Data Deletion page
+
+> [!IMPORTANT]
+> Make sure `index.html`, `privacy.html`, and `data-deletion.html` from `docs/` are committed alongside `app-ads.txt` in your `niharbhuyan.github.io` repository so `https://niharbhuyan.github.io/` and `https://niharbhuyan.github.io/privacy.html` do not return `404`.
+
+### Google Play Console & AdMob Steps:
+1. Open **Google Play Console -> Store presence -> Store settings -> Developer contact details**.
+2. Set **Website** to: `https://niharbhuyan.github.io` and save changes.
+3. Verify `https://niharbhuyan.github.io/app-ads.txt` returns HTTP `200` plain text:
+   ```bash
+   curl -iL https://niharbhuyan.github.io/app-ads.txt
+   ```
+4. Open **Google AdMob -> Apps -> Baleshwar 360 (Android) -> app-ads.txt** and click **Check for updates**.
+
+> [!NOTE]
+> Never enter temporary `ais-dev-*.run.app` or `ais-pre-*.run.app` preview URLs in Play Console's Website field—`ais-dev-*` returns a `302` login cookie check that fails AdMob's crawler.
 
 ---
 
-## 📋 Exact Record in `public/app-ads.txt`:
-```text
-google.com, pub-4880243637225183, DIRECT, f08c47fec0942fa0
-```
+## Option 2: Firebase Hosting Backup (`https://gen-lang-client-0068979333.web.app`)
+
+`.firebaserc` and `firebase.json` are also pre-configured if you ever want a secondary Firebase Hosting mirror (`firebase deploy --only hosting --project gen-lang-client-0068979333`).

@@ -1,39 +1,30 @@
 # Baleshwar 360 - Official Developer Website & AdMob Verification
 
-This directory contains the ready-to-deploy static website for **Baleshwar 360** (`com.niharsales.baleshwar360`).
+This directory contains the static website for **Baleshwar 360** (`com.niharsales.baleshwar360`), hosted at **`https://niharbhuyan.github.io`**.
 
 ## Files
-- `index.html`: Official landing page, app features, download hub, privacy policy, and AdMob verification center.
-- `app-ads.txt`: Official IAB Tech Lab app-ads.txt record:
+- `index.html`: Official landing page (`https://niharbhuyan.github.io/`), app features, privacy policy, and AdMob verification center.
+- `app-ads.txt`: Official IAB Tech Lab app-ads.txt record (`https://niharbhuyan.github.io/app-ads.txt`):
   ```text
   google.com, pub-4880243637225183, DIRECT, f08c47fec0942fa0
   ```
-- `privacy.html`: Dedicated Google Play Store compliant Privacy Policy.
+- `privacy.html`: Dedicated Google Play Store compliant Privacy Policy (`https://niharbhuyan.github.io/privacy.html`).
+- `data-deletion.html`: Dedicated Account & Data Deletion instructions page (`https://niharbhuyan.github.io/data-deletion.html`).
 
-## Free 1-Click Hosting Options
+> **Important:** Never enter temporary preview URLs (`ais-dev-*.run.app` or `ais-pre-*.run.app`) as your Google Play Store Developer Website—`ais-dev-*` redirects crawlers to an auth cookie page (`302`), causing AdMob verification to fail.
 
-### 1. GitHub Pages (100% Free Forever)
-1. Push this repository to GitHub.
-   - *Best Practice:* Name your repo `<username>.github.io` (e.g., `niharbhuyan.github.io`).
-2. Go to **Settings** > **Pages**.
-3. Under **Build and deployment**, set Source to **Deploy from a branch**.
-4. Select branch `main` and folder `/docs`.
-5. Click **Save**.
-6. Your website is live at `https://<username>.github.io/` and your AdMob verification file is live at:
-   `https://<username>.github.io/app-ads.txt`
+## Deployment & Verification Checklist
 
-### 2. Netlify / Vercel / Cloudflare Pages (Free Tier)
-1. Upload or connect this folder.
-2. Publish with 1 click.
-3. Access `https://your-app.netlify.app/app-ads.txt`.
+### 1. GitHub Pages (`https://niharbhuyan.github.io`)
+1. Ensure `docs/index.html`, `docs/app-ads.txt`, `docs/privacy.html`, and `docs/data-deletion.html` are pushed to your `niharbhuyan.github.io` repository (or deployed via `.github/workflows/deploy-pages.yml`).
+2. Verify `https://niharbhuyan.github.io/app-ads.txt` returns HTTP `200 OK` plain text (`google.com, pub-4880243637225183, DIRECT, f08c47fec0942fa0`).
 
-### 3. Google Play Store Configuration
+### 2. Google Play Store Configuration
 In Google Play Console:
 - Go to **Store presence** > **Store settings** > **Developer contact details**.
-- Enter your website URL in the **Website** field.
-- Save changes.
+- Set **Website** to `https://niharbhuyan.github.io` and save changes.
 
-### 4. AdMob Verification
+### 3. AdMob Verification
 In Google AdMob Console:
-- Go to **Apps** > **Balasore 360** > **app-ads.txt**.
-- Click **Check for updates**.
+- Go to **Apps** > **Baleshwar 360 (Android)** > **app-ads.txt**.
+- Click **Check for updates** after Play Store listing changes propagate.

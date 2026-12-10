@@ -13,6 +13,9 @@ class BalasoreAdMobTest {
         assertEquals("ca-app-pub-4880243637225183~4742987253", AdMobManager.ADMOB_APP_ID)
         assertEquals("pub-4880243637225183", AdMobManager.PUBLISHER_ID)
         assertEquals("google.com, pub-4880243637225183, DIRECT, f08c47fec0942fa0", AdMobManager.APP_ADS_TXT_RECORD)
+        assertEquals("https://niharbhuyan.github.io", AdMobManager.DEVELOPER_WEBSITE_URL)
+        assertEquals("https://niharbhuyan.github.io/app-ads.txt", AdMobManager.APP_ADS_TXT_URL)
+        assertEquals("https://niharbhuyan.github.io/privacy.html", AdMobManager.PRIVACY_POLICY_URL)
     }
 
     @Test

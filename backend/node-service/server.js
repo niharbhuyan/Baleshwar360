@@ -160,6 +160,8 @@ const STATIC_PUBLIC_FILES = Object.freeze({
   '/privacy': { file: 'privacy.html', contentType: 'text/html; charset=utf-8' },
   '/privacy-policy': { file: 'privacy.html', contentType: 'text/html; charset=utf-8' },
   '/privacy.html': { file: 'privacy.html', contentType: 'text/html; charset=utf-8' },
+  '/data-deletion': { file: 'data-deletion.html', contentType: 'text/html; charset=utf-8' },
+  '/data-deletion.html': { file: 'data-deletion.html', contentType: 'text/html; charset=utf-8' },
   '/app-ads.txt': {
     file: 'app-ads.txt',
     contentType: 'text/plain; charset=utf-8',
@@ -994,11 +996,11 @@ function createServer({
     const reqUrl = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`);
 
     try {
-      if (req.method === 'GET' && (reqUrl.pathname === '/' || reqUrl.pathname === '/index.html')) {
+      if ((req.method === 'GET' || req.method === 'HEAD') && (reqUrl.pathname === '/' || reqUrl.pathname === '/index.html')) {
         const htmlPath = path.join(__dirname, 'public', 'index.html');
         const html = fs.readFileSync(htmlPath, 'utf8');
         res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
-        res.end(html);
+        res.end(req.method === 'HEAD' ? undefined : html);
         return;
       }
 

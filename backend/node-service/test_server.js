@@ -2180,4 +2180,40 @@ test('#chandipurTidesSection .tide-stat-card.high has smooth hover scale and box
   }
 });
 
+test('HTTP server serves exact AdMob /app-ads.txt record, /privacy, and /data-deletion without redirects', async () => {
+  const server = createServer();
+  await new Promise((resolve) => server.listen(0, resolve));
+  const { port } = server.address();
+
+  try {
+    const adsGetRes = await fetch(`http://127.0.0.1:${port}/app-ads.txt`, { redirect: 'manual' });
+    assert.equal(adsGetRes.status, 200);
+    assert.match(adsGetRes.headers.get('content-type') || '', /text\/plain/i);
+    assert.equal(adsGetRes.headers.get('access-control-allow-origin'), '*');
+    const adsBody = (await adsGetRes.text()).trim();
+    assert.equal(adsBody, 'google.com, pub-4880243637225183, DIRECT, f08c47fec0942fa0');
+
+    const adsHeadRes = await fetch(`http://127.0.0.1:${port}/app-ads.txt`, { method: 'HEAD', redirect: 'manual' });
+    assert.equal(adsHeadRes.status, 200);
+    assert.match(adsHeadRes.headers.get('content-type') || '', /text\/plain/i);
+
+    const rootHeadRes = await fetch(`http://127.0.0.1:${port}/`, { method: 'HEAD', redirect: 'manual' });
+    assert.equal(rootHeadRes.status, 200);
+
+    const privacyRes = await fetch(`http://127.0.0.1:${port}/privacy`, { redirect: 'manual' });
+    assert.equal(privacyRes.status, 200);
+    const privacyHtml = await privacyRes.text();
+    assert.ok(privacyHtml.includes('com.niharsales.baleshwar360'));
+    assert.ok(!privacyHtml.includes('ais-pre-'));
+
+    const deletionRes = await fetch(`http://127.0.0.1:${port}/data-deletion`, { redirect: 'manual' });
+    assert.equal(deletionRes.status, 200);
+    const deletionHtml = await deletionRes.text();
+    assert.ok(deletionHtml.includes('Account &amp; Data Deletion'));
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+  }
+});
+
+
 

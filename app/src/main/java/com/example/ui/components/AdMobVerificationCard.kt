@@ -224,6 +224,30 @@ fun AdMobVerificationCard(
                     )
                 }
 
+                Spacer(modifier = Modifier.height(6.dp))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = "app-ads.txt URL:",
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            color = BentoSlate600,
+                            fontWeight = FontWeight.Medium
+                        )
+                    )
+                    Text(
+                        text = AdMobManager.APP_ADS_TXT_URL,
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            color = OceanBlueDark,
+                            fontFamily = FontFamily.Monospace,
+                            fontSize = 9.5.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    )
+                }
+
                 Spacer(modifier = Modifier.height(8.dp))
                 HorizontalDivider(color = BentoSlate200, thickness = 0.5.dp)
                 Spacer(modifier = Modifier.height(8.dp))
@@ -443,19 +467,19 @@ fun AdMobVerificationCard(
 
                             StepItem(
                                 stepNumber = "1",
-                                text = "Check Play Console Website: In Google Play Console, go to Store presence → Store settings → Developer contact details → Website. Note the exact domain (e.g. yoursite.com)."
+                                text = "Live app-ads.txt Endpoint: Verified at https://niharbhuyan.github.io/app-ads.txt returning HTTP 200 plain text. Never use ais-dev-* or ais-pre-* preview links."
                             )
                             StepItem(
                                 stepNumber = "2",
-                                text = "Upload app-ads.txt to Root: Publish a text file at https://<your-domain>/app-ads.txt containing: google.com, pub-4880243637225183, DIRECT, f08c47fec0942fa0"
+                                text = "Update Play Console Website: In Google Play Console → Store presence → Store settings → Developer contact details → Website, enter https://niharbhuyan.github.io and save."
                             )
                             StepItem(
                                 stepNumber = "3",
-                                text = "Test in Browser: Open https://<your-domain>/app-ads.txt in Chrome or browser. Ensure the exact text appears without HTML tags or redirects."
+                                text = "Verify Content: Ensure https://niharbhuyan.github.io/app-ads.txt displays only: google.com, pub-4880243637225183, DIRECT, f08c47fec0942fa0"
                             )
                             StepItem(
                                 stepNumber = "4",
-                                text = "Check for Updates: In Google AdMob, go back to Verify app and click 'Check for updates'. AdMob's crawler will verify your app within 1-2 hours."
+                                text = "Click 'Check for updates' in AdMob: Wait for Play Store listing propagation (1–24 hours), then tap 'Check for updates' in AdMob → Verify app."
                             )
                         }
                     }
