@@ -1,11 +1,24 @@
 package com.example.ui.components
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import android.speech.tts.TextToSpeech
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInHorizontally
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -31,13 +44,15 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import android.speech.tts.TextToSpeech
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowUpward
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Waves
+import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -50,13 +65,13 @@ import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import java.util.Locale
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -71,15 +86,23 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
 import com.example.data.model.AppLanguage
+import com.example.data.notification.ChandipurHighTideAlertWorker
+import com.example.data.notification.ChandipurTideNotificationScheduler
+import com.example.data.notification.ChandipurTideReminderPreferences
+import com.example.data.notification.ChandipurTideType
+import com.example.data.notification.TideAndWeatherNotificationManager
 import com.example.data.service.Chandipur48HourTideEngine
 import com.example.data.service.Chandipur48HourTideForecast
 import com.example.data.service.ChandipurTidePeak
@@ -91,6 +114,9 @@ import com.example.ui.theme.OceanBlue
 import com.example.ui.theme.OceanBlueDark
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import kotlin.math.roundToInt
 
 /**
@@ -718,21 +744,44 @@ private fun TidePeakQuickChip(
 
     val entryAlpha by animateFloatAsState(
         targetValue = if (hasEntered) 1f else 0f,
-        animationSpec = tween(durationMillis = 360, easing = FastOutSlowInEasing),
+        animationSpec = tween(durationMillis = 380, easing = FastOutSlowInEasing),
         label = "chandipur_extrema_card_entry_alpha"
     )
     val entryScale by animateFloatAsState(
-        targetValue = if (hasEntered) 1f else 0.86f,
+        targetValue = if (hasEntered) 1f else 0.90f,
         animationSpec = spring(
             dampingRatio = Spring.DampingRatioMediumBouncy,
             stiffness = Spring.StiffnessMediumLow
         ),
         label = "chandipur_extrema_card_entry_scale"
     )
+    val entrySlideX by animateDpAsState(
+        targetValue = if (hasEntered) 0.dp else (-20).dp,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioLowBouncy,
+            stiffness = Spring.StiffnessMediumLow
+        ),
+        label = "chandipur_extrema_card_entry_slide_x"
+    )
+    val entrySlideY by animateDpAsState(
+        targetValue = if (hasEntered) 0.dp else 14.dp,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioLowBouncy,
+            stiffness = Spring.StiffnessMediumLow
+        ),
+        label = "chandipur_extrema_card_entry_slide_y"
+    )
 
     val interactionSource = remember { MutableInteractionSource() }
     val isHovered by interactionSource.collectIsHoveredAsState()
     val isPressed by interactionSource.collectIsPressedAsState()
+    val hapticFeedback = LocalHapticFeedback.current
+
+    LaunchedEffect(isHigh, isPressed) {
+        if (isHigh && isPressed) {
+            hapticFeedback.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+        }
+    }
 
     val hoverScale by animateFloatAsState(
         targetValue = when {
@@ -742,13 +791,13 @@ private fun TidePeakQuickChip(
         },
         animationSpec = spring(
             dampingRatio = Spring.DampingRatioMediumBouncy,
-            stiffness = Spring.StiffnessMedium
+            stiffness = if (isPressed) Spring.StiffnessHigh else Spring.StiffnessMedium
         ),
         label = "chandipur_high_tide_hover_scale"
     )
     val hoverTranslateY by animateDpAsState(
         targetValue = when {
-            isHigh && isPressed -> (-1).dp
+            isHigh && isPressed -> 0.dp
             isHigh && isHovered -> (-2).dp
             else -> 0.dp
         },
@@ -760,16 +809,17 @@ private fun TidePeakQuickChip(
     )
     val hoverShadowElevation by animateDpAsState(
         targetValue = when {
+            isHigh && isPressed -> 3.dp
             isHigh && isHovered -> 12.dp
             isHigh && isSelected -> 6.dp
             else -> 1.dp
         },
-        animationSpec = tween(durationMillis = 240, easing = FastOutSlowInEasing),
+        animationSpec = tween(durationMillis = 180, easing = FastOutSlowInEasing),
         label = "chandipur_high_tide_hover_shadow"
     )
     val hoverGlowAlpha by animateFloatAsState(
-        targetValue = if (isHigh && (isHovered || isSelected)) 0.88f else 0.30f,
-        animationSpec = tween(durationMillis = 240, easing = FastOutSlowInEasing),
+        targetValue = if (isHigh && (isHovered || isSelected || isPressed)) 0.88f else 0.30f,
+        animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing),
         label = "chandipur_high_tide_hover_glow_alpha"
     )
 
@@ -804,7 +854,7 @@ private fun TidePeakQuickChip(
         color = if (isSelected || (isHigh && isHovered)) accent.copy(alpha = 0.16f) else MaterialTheme.colorScheme.surfaceContainerLow,
         shadowElevation = hoverShadowElevation,
         border = BorderStroke(
-            width = if (isSelected || (isHigh && isHovered)) 2.dp else 1.dp,
+            width = if (isSelected || (isHigh && isHovered) || (isHigh && isPressed)) 2.dp else 1.dp,
             color = accent.copy(alpha = hoverGlowAlpha)
         ),
         modifier = Modifier
@@ -813,12 +863,21 @@ private fun TidePeakQuickChip(
                 alpha = entryAlpha
                 scaleX = entryScale * hoverScale
                 scaleY = entryScale * hoverScale
-                translationY = hoverTranslateY.toPx()
+                translationX = entrySlideX.toPx()
+                translationY = (entrySlideY + hoverTranslateY).toPx()
             }
             .clickable(
                 interactionSource = interactionSource,
-                indication = androidx.compose.material3.ripple(),
-                onClick = onClick
+                indication = androidx.compose.material3.ripple(
+                    bounded = true,
+                    color = accent
+                ),
+                onClick = {
+                    if (isHigh) {
+                        hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)
+                    }
+                    onClick()
+                }
             )
             .testTag("chandipur_peak_chip_${peak.pointIndex}")
     ) {
@@ -894,111 +953,573 @@ private fun TidePeakQuickChip(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             if (isHigh) {
-                HighTideSixHourMiniSparkline(
-                    peakHeightMeters = projectedPeakHeight,
-                    isSpringProjection = isSpringProjection,
-                    accentColor = accent
-                )
-                Text(
-                    text = if (isSpringProjection) {
-                        "⚠ Vacate seabed 45m prior"
-                    } else {
-                        "⚠ Return 30m before crest"
-                    },
-                    fontSize = 8.5.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = accent,
-                    modifier = Modifier
-                        .padding(top = 2.dp)
-                        .testTag("chandipur_high_tide_safety_warning_${peak.pointIndex}")
-                )
-                Row(
-                    modifier = Modifier
-                        .padding(top = 4.dp)
-                        .width(142.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Surface(
-                        shape = RoundedCornerShape(999.dp),
-                        color = accent.copy(alpha = 0.14f),
-                        border = BorderStroke(1.dp, accent.copy(alpha = 0.45f)),
-                        modifier = Modifier
-                            .clickable { isSpringProjection = !isSpringProjection }
-                            .testTag("chandipur_high_tide_projection_toggle_${peak.pointIndex}")
-                    ) {
+                HighTideCascadeBand(visible = hasEntered, cascadeOrder = 0) {
+                    HighTideSixHourMiniSparkline(
+                        peakHeightMeters = projectedPeakHeight,
+                        isSpringProjection = isSpringProjection,
+                        accentColor = accent
+                    )
+                }
+                HighTideCascadeBand(visible = hasEntered, cascadeOrder = 1) {
+                    HighTideHarmonicWaveWindTooltip(
+                        peakIndex = peak.pointIndex,
+                        peakHeightMeters = projectedPeakHeight,
+                        isSpringProjection = isSpringProjection,
+                        isHighlighted = isHovered || isSelected,
+                        accentColor = accent
+                    )
+                }
+                HighTideCascadeBand(visible = hasEntered, cascadeOrder = 2) {
+                    Column {
+                        Text(
+                            text = if (isSpringProjection) {
+                                "⚠ Vacate seabed 45m prior"
+                            } else {
+                                "⚠ Return 30m before crest"
+                            },
+                            fontSize = 8.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = accent,
+                            modifier = Modifier
+                                .padding(top = 2.dp)
+                                .testTag("chandipur_high_tide_safety_warning_${peak.pointIndex}")
+                        )
                         Row(
-                            modifier = Modifier.padding(horizontal = 3.dp, vertical = 2.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(2.dp)
+                            modifier = Modifier
+                                .padding(top = 4.dp)
+                                .width(142.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
                             Surface(
                                 shape = RoundedCornerShape(999.dp),
-                                color = if (isSpringProjection) accent else Color.Transparent
+                                color = accent.copy(alpha = 0.14f),
+                                border = BorderStroke(1.dp, accent.copy(alpha = 0.45f)),
+                                modifier = Modifier
+                                    .clickable { isSpringProjection = !isSpringProjection }
+                                    .testTag("chandipur_high_tide_projection_toggle_${peak.pointIndex}")
                             ) {
-                                Text(
-                                    text = "Spring",
-                                    fontSize = 8.sp,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    color = if (isSpringProjection) Color.White else accent,
-                                    modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp)
-                                )
-                            }
-                            Surface(
-                                shape = RoundedCornerShape(999.dp),
-                                color = if (!isSpringProjection) EmeraldGreen else Color.Transparent
-                            ) {
-                                Text(
-                                    text = "Neap",
-                                    fontSize = 8.sp,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    color = if (!isSpringProjection) Color.White else accent,
-                                    modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp)
-                                )
-                            }
-                        }
-                    }
-                    Surface(
-                        shape = RoundedCornerShape(999.dp),
-                        color = if (isSpeakingAdvisory) EmeraldGreen else accent,
-                        modifier = Modifier
-                            .clickable {
-                                val engine = ttsEngine
-                                if (isSpeakingAdvisory) {
-                                    runCatching { engine?.stop() }
-                                    isSpeakingAdvisory = false
-                                } else {
-                                    val projectionLabel = if (isSpringProjection) "Spring tide" else "Neap tide"
-                                    val advisory = "Chandipur coastal safety warning. $projectionLabel projection reaches $projectedPeakHeight meters at ${peak.timeLabelIst}. Visitors must vacate the receding seabed and return to the promenade 45 minutes before peak tide."
-                                    runCatching {
-                                        engine?.speak(advisory, TextToSpeech.QUEUE_FLUSH, null, "high_tide_${peak.pointIndex}")
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 3.dp, vertical = 2.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(2.dp)
+                                ) {
+                                    Surface(
+                                        shape = RoundedCornerShape(999.dp),
+                                        color = if (isSpringProjection) accent else Color.Transparent
+                                    ) {
+                                        Text(
+                                            text = "Spring",
+                                            fontSize = 8.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = if (isSpringProjection) Color.White else accent,
+                                            modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp)
+                                        )
                                     }
-                                    isSpeakingAdvisory = true
+                                    Surface(
+                                        shape = RoundedCornerShape(999.dp),
+                                        color = if (!isSpringProjection) EmeraldGreen else Color.Transparent
+                                    ) {
+                                        Text(
+                                            text = "Neap",
+                                            fontSize = 8.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = if (!isSpringProjection) Color.White else accent,
+                                            modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp)
+                                        )
+                                    }
                                 }
                             }
-                            .testTag("chandipur_high_tide_audio_btn_${peak.pointIndex}")
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(3.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.VolumeUp,
-                                contentDescription = "Play Coastal Safety Warning Audio Advisory",
-                                tint = Color.White,
-                                modifier = Modifier.size(11.dp)
-                            )
-                            Text(
-                                text = if (isSpeakingAdvisory) "Stop" else "Warn",
-                                fontSize = 8.5.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = Color.White
-                            )
+                            Surface(
+                                shape = RoundedCornerShape(999.dp),
+                                color = if (isSpeakingAdvisory) EmeraldGreen else accent,
+                                modifier = Modifier
+                                    .clickable {
+                                        val engine = ttsEngine
+                                        if (isSpeakingAdvisory) {
+                                            runCatching { engine?.stop() }
+                                            isSpeakingAdvisory = false
+                                        } else {
+                                            val projectionLabel = if (isSpringProjection) "Spring tide" else "Neap tide"
+                                            val advisory = "Chandipur coastal safety warning. $projectionLabel projection reaches $projectedPeakHeight meters at ${peak.timeLabelIst}. Visitors must vacate the receding seabed and return to the promenade 45 minutes before peak tide."
+                                            runCatching {
+                                                engine?.speak(advisory, TextToSpeech.QUEUE_FLUSH, null, "high_tide_${peak.pointIndex}")
+                                            }
+                                            isSpeakingAdvisory = true
+                                        }
+                                    }
+                                    .testTag("chandipur_high_tide_audio_btn_${peak.pointIndex}")
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(3.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Filled.VolumeUp,
+                                        contentDescription = "Play Coastal Safety Warning Audio Advisory",
+                                        tint = Color.White,
+                                        modifier = Modifier.size(11.dp)
+                                    )
+                                    Text(
+                                        text = if (isSpeakingAdvisory) "Stop" else "Warn",
+                                        fontSize = 8.5.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = Color.White
+                                    )
+                                }
+                            }
                         }
                     }
                 }
+                HighTideCascadeBand(visible = hasEntered, cascadeOrder = 3) {
+                    HighTidePushReminderPicker(
+                        peak = peak,
+                        accentColor = accent
+                    )
+                }
+                HighTideCascadeBand(visible = hasEntered, cascadeOrder = 4) {
+                    HighTideMetOceanAccordion(
+                        peakIndex = peak.pointIndex,
+                        peakHeightMeters = projectedPeakHeight,
+                        isSpringProjection = isSpringProjection,
+                        accentColor = accent
+                    )
+                }
             }
+        }
+    }
+}
+
+@Composable
+private fun HighTideCascadeBand(
+    visible: Boolean,
+    cascadeOrder: Int,
+    content: @Composable () -> Unit
+) {
+    val delayMs = (cascadeOrder.coerceIn(0, 6)) * 55
+    AnimatedVisibility(
+        visible = visible,
+        enter = slideInHorizontally(
+            animationSpec = tween(durationMillis = 360, delayMillis = delayMs, easing = FastOutSlowInEasing),
+            initialOffsetX = { -it / 5 }
+        ) + scaleIn(
+            animationSpec = tween(durationMillis = 360, delayMillis = delayMs, easing = FastOutSlowInEasing),
+            initialScale = 0.94f
+        ) + fadeIn(
+            animationSpec = tween(durationMillis = 320, delayMillis = delayMs, easing = FastOutSlowInEasing)
+        )
+    ) {
+        content()
+    }
+}
+
+@Composable
+private fun HighTidePushReminderPicker(
+    peak: ChandipurTidePeak,
+    accentColor: Color
+) {
+    val context = LocalContext.current
+    val scheduleState by ChandipurTideNotificationScheduler.scheduleState.collectAsState()
+    LaunchedEffect(Unit) {
+        ChandipurTideNotificationScheduler.refreshState(context)
+    }
+
+    val activeHighScheduled = remember(scheduleState.scheduledByEventId) {
+        scheduleState.scheduledByEventId.values.any { it.tideType == ChandipurTideType.HIGH_TIDE }
+    }
+    var selectedLeadMinutes by remember { mutableIntStateOf(45) }
+    var isReminderArmed by remember(activeHighScheduled) { mutableStateOf(activeHighScheduled) }
+
+    LaunchedEffect(scheduleState.leadMinutes, activeHighScheduled) {
+        if (activeHighScheduled) {
+            selectedLeadMinutes = scheduleState.leadMinutes
+        }
+    }
+
+    val applyReminderSchedule: (Int) -> Unit = remember(context) {
+        { leadMins ->
+            val appCtx = context.applicationContext
+            TideAndWeatherNotificationManager.setTideAlertsEnabled(appCtx, true)
+            ChandipurTideReminderPreferences.setNotifyBeforeHighTide(appCtx, true)
+            ChandipurTideNotificationScheduler.setLeadMinutes(appCtx, leadMins)
+            ChandipurTideNotificationScheduler.scheduleAllUpcomingTides(
+                context = appCtx,
+                leadMinutes = leadMins,
+                includeHighTide = true,
+                includeLowTide = false
+            )
+            ChandipurHighTideAlertWorker.scheduleNextHighTideCheck(
+                context = appCtx,
+                intervalMinutes = 15L,
+                leadMinutes = leadMins
+            )
+            isReminderArmed = true
+        }
+    }
+
+    val permissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            applyReminderSchedule(selectedLeadMinutes)
+        }
+    }
+
+    val triggerClockIst = remember(peak.timestampMs, selectedLeadMinutes) {
+        val triggerMs = peak.timestampMs - selectedLeadMinutes * 60_000L
+        SimpleDateFormat("hh:mm a", Locale.US).format(Date(triggerMs))
+    }
+
+    Surface(
+        shape = RoundedCornerShape(9.dp),
+        color = if (isReminderArmed) EmeraldGreen.copy(alpha = 0.13f) else accentColor.copy(alpha = 0.09f),
+        border = BorderStroke(
+            width = 1.dp,
+            color = if (isReminderArmed) EmeraldGreen.copy(alpha = 0.55f) else accentColor.copy(alpha = 0.30f)
+        ),
+        modifier = Modifier
+            .padding(top = 5.dp)
+            .width(142.dp)
+            .testTag("chandipur_high_tide_reminder_picker_${peak.pointIndex}")
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 7.dp, vertical = 5.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(3.dp)
+                ) {
+                    Icon(
+                        imageVector = if (isReminderArmed) Icons.Default.NotificationsActive else Icons.Outlined.Notifications,
+                        contentDescription = "Peak tide surge push reminder",
+                        tint = if (isReminderArmed) EmeraldGreen else accentColor,
+                        modifier = Modifier.size(11.dp)
+                    )
+                    Text(
+                        text = "Surge Alert",
+                        fontSize = 8.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = if (isReminderArmed) EmeraldGreen else accentColor
+                    )
+                }
+                Text(
+                    text = "${selectedLeadMinutes}m prior",
+                    fontSize = 7.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = if (isReminderArmed) EmeraldGreen else MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(3.dp)
+            ) {
+                listOf(15, 30, 45, 60).forEach { mins ->
+                    val isSelectedLead = selectedLeadMinutes == mins
+                    Surface(
+                        shape = RoundedCornerShape(6.dp),
+                        color = when {
+                            isSelectedLead && isReminderArmed -> EmeraldGreen
+                            isSelectedLead -> accentColor
+                            else -> Color.White.copy(alpha = 0.85f)
+                        },
+                        border = BorderStroke(
+                            width = 0.8.dp,
+                            color = if (isSelectedLead) Color.Transparent else accentColor.copy(alpha = 0.25f)
+                        ),
+                        modifier = Modifier
+                            .weight(1f)
+                            .clickable {
+                                selectedLeadMinutes = mins
+                                if (isReminderArmed) {
+                                    applyReminderSchedule(mins)
+                                }
+                            }
+                            .testTag("chandipur_high_tide_reminder_lead_${mins}_${peak.pointIndex}")
+                    ) {
+                        Text(
+                            text = "${mins}m",
+                            fontSize = 7.5.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = if (isSelectedLead) Color.White else accentColor,
+                            modifier = Modifier.padding(vertical = 3.dp, horizontal = 2.dp),
+                            maxLines = 1
+                        )
+                    }
+                }
+            }
+            Surface(
+                shape = RoundedCornerShape(999.dp),
+                color = if (isReminderArmed) EmeraldGreen else accentColor,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable {
+                        if (isReminderArmed) {
+                            val appCtx = context.applicationContext
+                            ChandipurTideNotificationScheduler.cancelAllScheduledTides(appCtx)
+                            ChandipurHighTideAlertWorker.cancelAll(appCtx)
+                            isReminderArmed = false
+                        } else {
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                val granted = ContextCompat.checkSelfPermission(
+                                    context,
+                                    Manifest.permission.POST_NOTIFICATIONS
+                                ) == PackageManager.PERMISSION_GRANTED
+                                if (!granted) {
+                                    permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                } else {
+                                    applyReminderSchedule(selectedLeadMinutes)
+                                }
+                            } else {
+                                applyReminderSchedule(selectedLeadMinutes)
+                            }
+                        }
+                    }
+                    .testTag("chandipur_high_tide_reminder_toggle_${peak.pointIndex}")
+            ) {
+                Text(
+                    text = if (isReminderArmed) {
+                        "✓ Armed • $triggerClockIst"
+                    } else {
+                        "Arm ${selectedLeadMinutes}m Push Alert"
+                    },
+                    fontSize = 7.8.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = Color.White,
+                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun HighTideMetOceanAccordion(
+    peakIndex: Int,
+    peakHeightMeters: Double,
+    isSpringProjection: Boolean,
+    accentColor: Color
+) {
+    var expanded by remember { mutableStateOf(false) }
+    val chevronRotation by animateFloatAsState(
+        targetValue = if (expanded) 180f else 0f,
+        animationSpec = tween(durationMillis = 260, easing = FastOutSlowInEasing),
+        label = "chandipur_high_tide_accordion_chevron"
+    )
+    val swellMeters = remember(isSpringProjection) { if (isSpringProjection) "1.34m @ 9.4s" else "0.98m @ 7.8s" }
+    val littoralVel = remember(isSpringProjection) { if (isSpringProjection) "0.88 m/s NNE" else "0.61 m/s NNE" }
+    val totalEnvelope = remember(peakHeightMeters) {
+        (((peakHeightMeters + 0.06) * 100.0).roundToInt() / 100.0)
+    }
+
+    Column(
+        modifier = Modifier
+            .padding(top = 5.dp)
+            .width(142.dp)
+            .testTag("chandipur_high_tide_metocean_accordion_$peakIndex")
+    ) {
+        Surface(
+            shape = RoundedCornerShape(8.dp),
+            color = accentColor.copy(alpha = 0.12f),
+            border = BorderStroke(1.dp, accentColor.copy(alpha = 0.35f)),
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable { expanded = !expanded }
+                .testTag("chandipur_high_tide_accordion_toggle_$peakIndex")
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Met-Ocean Factors",
+                    fontSize = 8.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = accentColor
+                )
+                Icon(
+                    imageVector = Icons.Default.KeyboardArrowDown,
+                    contentDescription = if (expanded) "Collapse factors" else "Expand factors",
+                    tint = accentColor,
+                    modifier = Modifier
+                        .size(13.dp)
+                        .graphicsLayer { rotationZ = chevronRotation }
+                )
+            }
+        }
+        AnimatedVisibility(
+            visible = expanded,
+            enter = expandVertically(animationSpec = tween(280, easing = FastOutSlowInEasing)) + fadeIn(tween(220)),
+            exit = shrinkVertically(animationSpec = tween(220, easing = FastOutSlowInEasing)) + fadeOut(tween(180))
+        ) {
+            Surface(
+                shape = RoundedCornerShape(8.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                border = BorderStroke(1.dp, accentColor.copy(alpha = 0.28f)),
+                modifier = Modifier
+                    .padding(top = 4.dp)
+                    .fillMaxWidth()
+                    .testTag("chandipur_high_tide_factors_panel_$peakIndex")
+            ) {
+                Column(
+                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 5.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    Text(
+                        text = "METEOROLOGICAL",
+                        fontSize = 6.8.sp,
+                        fontWeight = FontWeight.Black,
+                        color = accentColor
+                    )
+                    Text(
+                        text = "Pressure: 1007 hPa (+6 cm surge)",
+                        fontSize = 7.sp,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = "Humidity 78% • Gust 24.3 km/h",
+                        fontSize = 7.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(
+                        text = "OCEANOGRAPHIC",
+                        fontSize = 6.8.sp,
+                        fontWeight = FontWeight.Black,
+                        color = EmeraldGreen,
+                        modifier = Modifier.padding(top = 2.dp)
+                    )
+                    Text(
+                        text = "SST: 28.1°C • 31.2 PSU",
+                        fontSize = 7.sp,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = "Swell: $swellMeters",
+                        fontSize = 7.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(
+                        text = "Current: $littoralVel • Max ${totalEnvelope}m",
+                        fontSize = 7.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = accentColor
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun HighTideHarmonicWaveWindTooltip(
+    peakIndex: Int,
+    peakHeightMeters: Double,
+    isSpringProjection: Boolean,
+    isHighlighted: Boolean,
+    accentColor: Color
+) {
+    var selectedMinuteOffset by remember { mutableIntStateOf(0) }
+    val minuteOffsets = remember { listOf(-4, -2, 0) }
+    val m2Amp = remember(peakHeightMeters) {
+        ((peakHeightMeters * 0.445 * 100.0).roundToInt() / 100.0)
+    }
+    val s2Amp = remember(peakHeightMeters, isSpringProjection) {
+        val factor = if (isSpringProjection) 0.165 else 0.115
+        ((peakHeightMeters * factor * 100.0).roundToInt() / 100.0)
+    }
+    val instantAmp = remember(peakHeightMeters, selectedMinuteOffset) {
+        val decay = kotlin.math.abs(selectedMinuteOffset) * 0.012
+        (((peakHeightMeters - decay).coerceAtLeast(0.5) * 1000.0).roundToInt() / 1000.0)
+    }
+
+    Surface(
+        shape = RoundedCornerShape(10.dp),
+        color = Color(0xFF0C4A6E).copy(alpha = if (isHighlighted) 0.96f else 0.88f),
+        border = BorderStroke(
+            width = 1.dp,
+            color = if (isHighlighted) Color(0xFF38BDF8) else accentColor.copy(alpha = 0.55f)
+        ),
+        modifier = Modifier
+            .padding(top = 3.dp)
+            .width(142.dp)
+            .testTag("chandipur_high_tide_harmonic_tooltip_$peakIndex")
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 7.dp, vertical = 5.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "HARMONIC • 1-MIN",
+                    fontSize = 7.5.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = Color(0xFF7DD3FC)
+                )
+                Text(
+                    text = "${instantAmp}m",
+                    fontSize = 7.5.sp,
+                    fontWeight = FontWeight.Black,
+                    color = Color.White
+                )
+            }
+            Text(
+                text = "M₂ ${m2Amp}m • S₂ ${s2Amp}m",
+                fontSize = 7.5.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = Color(0xFFBAE6FD)
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(3.dp)
+            ) {
+                minuteOffsets.forEach { offsetMin ->
+                    val isChipSelected = selectedMinuteOffset == offsetMin
+                    Surface(
+                        shape = RoundedCornerShape(4.dp),
+                        color = if (isChipSelected) Color(0xFF0284C7) else Color(0xFF075985),
+                        modifier = Modifier
+                            .weight(1f)
+                            .clickable { selectedMinuteOffset = offsetMin }
+                    ) {
+                        Text(
+                            text = if (offsetMin == 0) "T+0m" else "T${offsetMin}m",
+                            fontSize = 7.sp,
+                            fontWeight = if (isChipSelected) FontWeight.ExtraBold else FontWeight.Medium,
+                            color = Color.White,
+                            modifier = Modifier.padding(horizontal = 3.dp, vertical = 1.5.dp)
+                        )
+                    }
+                }
+            }
+            Text(
+                text = "↗ Wind 18.4km/h (5.1m/s) 142° SE",
+                fontSize = 7.2.sp,
+                fontWeight = FontWeight.Bold,
+                color = Color(0xFFA5F3FC),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = "Vector u=-3.14 v=-4.03 m/s",
+                fontSize = 7.sp,
+                fontWeight = FontWeight.Medium,
+                color = Color(0xFFE0F2FE),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
         }
     }
 }

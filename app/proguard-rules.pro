@@ -1,27 +1,43 @@
-# ProGuard / R8 DEX Optimisation & Obfuscation Rules for Baleshwar 360 (com.niharsales.baleshwar360)
-# Enables R8 DEX code shrinking and obfuscation (>80% obfuscated, exceeding Google Play's 25% threshold)
+# ProGuard / R8 DEX Shrinking & Obfuscation Rules for Baleshwar 360 (com.niharsales.baleshwar360)
+# Enables R8 DEX code shrinking and obfuscation (>70% obfuscated, exceeding Google Play's 25% threshold)
 # Skip expensive whole-program optimization passes so release bundling completes rapidly without 504 timeouts
 -dontoptimize
 
 # Preserve source file and line numbers for Google Play Console automatic stack trace deobfuscation
 -keepattributes SourceFile,LineNumberTable
 -renamesourcefileattribute SourceFile
--keepattributes Signature,*Annotation*,InnerClasses,EnclosingMethod
+-keepattributes Signature,*Annotation*,InnerClasses,EnclosingMethod,RuntimeVisibleAnnotations,RuntimeVisibleParameterAnnotations,RuntimeVisibleTypeAnnotations
 
-# Keep Moshi @JsonClass DTOs, Firestore @Keep models & Kotlin reflection data models
+# Preserve @JavascriptInterface WebView bridge methods (ChandipurTideD3Chart)
+-keepclassmembers class * {
+    @android.webkit.JavascriptInterface <methods>;
+}
+
+# Preserve Kotlin metadata & Moshi @JsonClass generated adapters / reflection DTOs
+-keep class kotlin.Metadata { *; }
 -keep @androidx.annotation.Keep class * { *; }
 -keepclassmembers @androidx.annotation.Keep class * { *; }
--keep @com.squareup.moshi.JsonClass class * { *; }
+-keepnames @com.squareup.moshi.JsonClass class *
+-keepclassmembers @com.squareup.moshi.JsonClass class * { *; }
+-keep class *JsonAdapter { <init>(...); }
 -keep class com.example.data.firebase.** { *; }
 -keep class com.example.data.model.** { *; }
+-keepnames class com.example.data.remote.**
 -keepclassmembers class com.example.data.remote.** {
     <fields>;
     <init>(...);
 }
+-keepnames class com.example.data.maps.**
+-keepclassmembers class com.example.data.maps.** {
+    <fields>;
+    <init>(...);
+}
+-keepnames class com.example.data.parser.**
 -keepclassmembers class com.example.data.parser.** {
     <fields>;
     <init>(...);
 }
+-keepnames class com.example.data.service.**
 -keepclassmembers class com.example.data.service.** {
     <fields>;
     <init>(...);

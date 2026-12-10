@@ -2114,9 +2114,52 @@ test('#chandipurTidesSection .tide-stat-card.high has smooth hover scale and box
     assert.ok(html.includes('highTideProjectionToggleSwitch'));
     assert.ok(html.includes('toggleHighTideProjectionCurve'));
     assert.ok(html.includes('highTideCoastalSafetyWarning'));
+    assert.ok(html.includes('highTideHarmonicHoverTooltip'));
+    assert.ok(html.includes('computeHighTideMinuteHarmonicTelemetry'));
+    assert.ok(html.includes('buildHighTideHarmonicHoverTooltipHtml'));
+    assert.ok(html.includes('highTideMinuteSeries'));
+    assert.ok(html.includes('highTideWindVectorRow'));
     assert.ok(html.includes('highTideAudioSummaryBtn'));
     assert.ok(html.includes('playHighTideAudioSummaryAdvisory'));
     assert.ok(html.includes('setHighTideProjectionMode'));
+    assert.ok(html.includes('highTideFactorsAccordionBtn'));
+    assert.ok(html.includes('highTideFactorsAccordionPanel'));
+    assert.ok(html.includes('toggleHighTideFactorsAccordion'));
+    assert.ok(html.includes('buildHighTideMetOceanAccordionHtml'));
+    assert.ok(html.includes('computeRegionalMetOceanFactors'));
+    assert.ok(html.includes('tide-high-accordion-panel'));
+    assert.ok(html.includes('transform: scale(0.98)'));
+    assert.ok(html.includes('@keyframes highTideTapRipple'));
+    assert.ok(html.includes('tide-high-tap-ripple'));
+    assert.ok(html.includes('triggerHighTideTapHapticRipple'));
+    assert.ok(html.includes('@keyframes highTideCardCascadeEnter'));
+    assert.ok(html.includes('@keyframes highTideChildCascadeSlide'));
+    assert.ok(html.includes('is-cascade-enter'));
+    assert.ok(html.includes('scale(0.92)'));
+    assert.ok(html.includes('highTidePushReminderPicker'));
+    assert.ok(html.includes('highTideReminderLeadSelect'));
+    assert.ok(html.includes('highTideReminderToggleBtn'));
+    assert.ok(html.includes('setHighTidePushReminderState'));
+    assert.ok(html.includes('45 min before peak surge (Default)'));
+    assert.ok(html.includes('let selectedHighTideReminderLeadMinutes = 45;'));
+
+    // Verify backend tide reminder subscription endpoint accepts 45-minute pre-surge reminder
+    const remRes = await fetch(`http://127.0.0.1:${port}/api/alerts/tides/subscriptions`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        subscriberName: 'Chandipur High Tide Surge Reminder',
+        channel: 'SSE',
+        notifyHighTide: true,
+        notifyLowTide: false,
+        leadMinutes: 45,
+      }),
+    });
+    assert.equal(remRes.status, 201);
+    const remJson = await remRes.json();
+    assert.equal(remJson.subscription.leadMinutes, 45);
+    assert.equal(remJson.subscription.notifyHighTide, true);
+    assert.equal(remJson.subscription.notifyLowTide, false);
 
     const suitesRes = await fetch(`http://127.0.0.1:${port}/api/v1/balasore/district-suites`);
     assert.equal(suitesRes.status, 200);
