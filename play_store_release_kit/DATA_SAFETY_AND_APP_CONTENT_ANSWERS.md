@@ -5,7 +5,7 @@ Use these exact verified answers when completing the **App content** section in 
 ---
 
 ## 1. Privacy Policy
-- **Privacy Policy URL**: Host `privacy.html` from this release kit at `https://niharbhuyan.github.io/privacy.html` and paste the live URL into Play Console → *App content → Privacy policy*.
+- **Privacy Policy URL**: Host `privacy.html` from this release kit at your public HTTPS domain (e.g., `https://<your-domain>/privacy.html`) and paste the live URL into Play Console → *App content → Privacy policy*.
 - **In-app access**: Already included in-app via *Settings / Essentials → Privacy Policy* (`PrivacyPolicySheet.kt`).
 
 ---
@@ -15,7 +15,7 @@ Use these exact verified answers when completing the **App content** section in 
 - **Advertising ID Declaration**:
   - Does your app use Advertising ID? **Yes** (purposes: **Advertising or marketing**, **Fraud prevention, security, and compliance**)
   - *Why*: `AndroidManifest.xml` declares `com.google.android.gms.permission.AD_ID` as required by the Google Mobile Ads SDK (`play-services-ads`) on Android 13+, while disabling ad personalization and analytics AD_ID collection (`google_analytics_adid_collection_enabled = false`, `google_analytics_default_allow_ad_personalization_signals = false`, and `ACCESS_ADSERVICES_AD_ID` removed).
-- **`app-ads.txt` Verification**: Hosted live at `https://niharbhuyan.github.io/app-ads.txt` (with Developer Website set to `https://niharbhuyan.github.io` in Play Console; **never** use temporary `ais-dev-*.run.app` or `ais-pre-*.run.app` preview links):
+- **`app-ads.txt` Verification**: Live at `https://niharbhuyan.github.io/app-ads.txt` (with Developer Website set to `https://niharbhuyan.github.io` in Play Console; **never** use temporary `ais-dev-*.run.app` or `ais-pre-*.run.app` preview links):
   `google.com, pub-4880243637225183, DIRECT, f08c47fec0942fa0`
 
 ---

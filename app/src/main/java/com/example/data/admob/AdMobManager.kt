@@ -21,7 +21,6 @@ object AdMobManager {
     const val APP_ADS_TXT_RECORD = "google.com, pub-4880243637225183, DIRECT, f08c47fec0942fa0"
     const val DEVELOPER_WEBSITE_URL = "https://niharbhuyan.github.io"
     const val APP_ADS_TXT_URL = "https://niharbhuyan.github.io/app-ads.txt"
-    const val PRIVACY_POLICY_URL = "https://niharbhuyan.github.io/privacy.html"
 
     // Official user Ad Units (App ID: ca-app-pub-4880243637225183~4742987253)
     const val AD_UNIT_BANNER_ESSENTIALS = "ca-app-pub-4880243637225183/5617085220"
