@@ -6,9 +6,12 @@ import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import com.example.BuildConfig
+import com.example.data.fcm.FcmSevereWeatherHandler
 import com.example.data.local.AppDatabase
 import com.example.data.local.CacheSyncMetadataEntity
 import com.example.data.local.SevereWeatherAlertEntity
+import com.example.data.local.WeatherCacheEntity
+import com.example.data.notification.SevereWeatherDetection
 import com.example.data.parser.BalasoreDailyDataParser
 import com.example.data.parser.ParsedLocalNewsItem
 import com.example.data.parser.ParsedWeatherDigest
@@ -53,6 +56,7 @@ class DailyNewsWeatherSyncWorker(
             .build()
 
         try {
+            val previousWeather = runCatching { db.weatherDao().getWeatherCacheSync() }.getOrNull()
             val (weatherDigest, rssArticles, newsApiArticles) = coroutineScope {
                 val weatherJob = async { fetchParsedWeather(applicationContext) }
                 val rssJob = async { fetchParsedRssNews(httpClient) }
@@ -68,12 +72,18 @@ class DailyNewsWeatherSyncWorker(
                 if (mergedArticles.isNotEmpty()) {
                     persistNewsArticles(db, mergedArticles)
                 }
+                val latestWeatherAfterFallback = runCatching { db.weatherDao().getWeatherCacheSync() }.getOrNull()
+                val fallbackDispatched = evaluateAndDispatchFallbackSevereWeather(
+                    previous = previousWeather,
+                    current = latestWeatherAfterFallback
+                )
                 refreshHomeScreenWidgets(applicationContext)
                 return@withContext if (fallbackRes.isSuccess || mergedArticles.isNotEmpty()) {
                     Result.success(
                         workDataOf(
                             KEY_STATUS to "SUCCESS_FALLBACK",
                             KEY_NEWS_COUNT to mergedArticles.size,
+                            KEY_SEVERE_PUSH_DISPATCHED to fallbackDispatched,
                             KEY_SYNCED_AT to System.currentTimeMillis()
                         )
                     )
@@ -102,7 +112,12 @@ class DailyNewsWeatherSyncWorker(
                     brief.weather.dailyForecast.map { it.toRoomEntity(brief.generatedAtMs) }
                 )
             }
-            persistWeatherAlertIfElevated(db, brief.weather, brief.generatedAtMs)
+            val severePushDispatched = persistAndNotifySevereWeatherIfChanged(
+                db = db,
+                previous = previousWeather,
+                weather = brief.weather,
+                nowMs = brief.generatedAtMs
+            )
             if (brief.news.articles.isNotEmpty()) {
                 persistNewsArticles(db, brief.news.articles)
             }
@@ -128,6 +143,7 @@ class DailyNewsWeatherSyncWorker(
                     KEY_STATUS to "SUCCESS",
                     KEY_WEATHER_PROVIDER to brief.weather.provider,
                     KEY_NEWS_COUNT to brief.news.totalCount,
+                    KEY_SEVERE_PUSH_DISPATCHED to severePushDispatched,
                     KEY_SYNCED_AT to brief.generatedAtMs
                 )
             )
@@ -236,13 +252,16 @@ class DailyNewsWeatherSyncWorker(
         }.getOrDefault(emptyList())
     }
 
-    private suspend fun persistWeatherAlertIfElevated(
+    private suspend fun persistAndNotifySevereWeatherIfChanged(
         db: AppDatabase,
+        previous: WeatherCacheEntity?,
         weather: ParsedWeatherDigest,
         nowMs: Long
-    ) {
+    ): Boolean {
         val level = weather.alertLevel.trim().uppercase()
-        if (level !in setOf("CRITICAL", "SEVERE", "WARNING", "ADVISORY")) return
+        if (level !in setOf("CYCLONE_ALERT", "CRITICAL", "SEVERE", "URGENT", "WARNING", "ADVISORY")) {
+            return false
+        }
         runCatching {
             val dateBucket = nowMs / (6 * 60 * 60 * 1000L)
             db.severeWeatherAlertDao().insertAlert(
@@ -262,6 +281,63 @@ class DailyNewsWeatherSyncWorker(
         }.onFailure { err ->
             Log.w(TAG, "Severe alert cache persistence notice: ${err.message}")
         }
+
+        val escalated = hasSeverityEscalated(previous?.alertLevel, level)
+        if (level in setOf("CYCLONE_ALERT", "CRITICAL", "SEVERE", "URGENT", "WARNING") || escalated) {
+            val detection = SevereWeatherDetection(
+                alertLevel = level,
+                title = weather.alertTitle.ifBlank { "Severe Weather Alert — Balasore" },
+                message = weather.alertMessage.ifBlank {
+                    "${weather.conditionSummary} (${weather.temperatureC}°C, winds ${weather.windSpeedKmh} km/h)."
+                },
+                fingerprint = "DAILY_${level}_${nowMs / (6 * 60 * 60 * 1000L)}"
+            )
+            return runCatching {
+                FcmSevereWeatherHandler.handleOpenWeatherSevereAlert(
+                    context = applicationContext,
+                    detection = detection,
+                    senderName = weather.provider,
+                    validFromMillis = nowMs,
+                    validUntilMillis = nowMs + (6 * 60 * 60 * 1000L),
+                    forceNotify = escalated
+                ).dispatched
+            }.getOrDefault(false)
+        }
+        return false
+    }
+
+    private suspend fun evaluateAndDispatchFallbackSevereWeather(
+        previous: WeatherCacheEntity?,
+        current: WeatherCacheEntity?
+    ): Boolean {
+        if (current == null) return false
+        val level = current.alertLevel.trim().uppercase()
+        val isSevereReading = level in setOf("CYCLONE_ALERT", "CRITICAL", "SEVERE", "URGENT", "WARNING") ||
+            current.windSpeed >= 45.0 ||
+            current.windGusts >= 60.0 ||
+            current.temperature >= 40.0
+        if (!isSevereReading) return false
+
+        val escalated = hasSeverityEscalated(previous?.alertLevel, level)
+        val nowMs = System.currentTimeMillis()
+        val detection = SevereWeatherDetection(
+            alertLevel = if (level == "NORMAL" || level.isBlank()) "WARNING" else level,
+            title = current.alertTitle.ifBlank { "Severe Weather Alert — Balasore" },
+            message = current.alertMessage.ifBlank {
+                "${current.weatherDescription} (${current.temperature}°C, winds ${current.windSpeed} km/h) in Balasore."
+            },
+            fingerprint = "DAILY_FALLBACK_${level}_${nowMs / (6 * 60 * 60 * 1000L)}"
+        )
+        return runCatching {
+            FcmSevereWeatherHandler.handleOpenWeatherSevereAlert(
+                context = applicationContext,
+                detection = detection,
+                senderName = "Balasore Daily Weather Monitor",
+                validFromMillis = nowMs,
+                validUntilMillis = nowMs + (6 * 60 * 60 * 1000L),
+                forceNotify = escalated
+            ).dispatched
+        }.getOrDefault(false)
     }
 
     private fun refreshHomeScreenWidgets(context: Context) {
@@ -290,7 +366,22 @@ class DailyNewsWeatherSyncWorker(
         const val KEY_STATUS = "daily_sync_status"
         const val KEY_WEATHER_PROVIDER = "daily_weather_provider"
         const val KEY_NEWS_COUNT = "daily_news_count"
+        const val KEY_SEVERE_PUSH_DISPATCHED = "daily_severe_push_dispatched"
         const val KEY_SYNCED_AT = "daily_synced_at"
+
+        fun severityRank(level: String?): Int = when (level?.trim()?.uppercase()) {
+            "CYCLONE_ALERT", "CRITICAL", "SEVERE" -> 4
+            "URGENT" -> 3
+            "WARNING" -> 2
+            "ADVISORY" -> 1
+            else -> 0
+        }
+
+        fun hasSeverityEscalated(previousLevel: String?, currentLevel: String?): Boolean {
+            val prevRank = severityRank(previousLevel)
+            val currRank = severityRank(currentLevel)
+            return currRank > prevRank && currRank >= 2
+        }
 
         private const val BALASORE_LAT = 21.4934
         private const val BALASORE_LON = 86.9135

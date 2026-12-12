@@ -232,8 +232,10 @@ class BalasoreSevereWeatherAlertWorker(
     companion object {
         private const val TAG = "BalasoreWeatherWorker"
         const val PERIODIC_WORK_NAME = "balasore_owm_severe_weather_periodic"
+        const val DAILY_WORK_NAME = "balasore_owm_severe_weather_daily"
         const val IMMEDIATE_WORK_NAME = "balasore_owm_severe_weather_immediate"
         const val DEFAULT_HOURLY_INTERVAL_MINUTES = 60L
+        const val DEFAULT_DAILY_INTERVAL_HOURS = 24L
         const val KEY_FCM_MESSAGE_ID = "fcm_message_id"
         const val KEY_FORCE_NOTIFY = "force_notify"
         const val KEY_LAST_CHECK_MS = "last_check_ms"
@@ -447,6 +449,35 @@ class BalasoreSevereWeatherAlertWorker(
                     request
                 )
             Log.i(TAG, "Scheduled hourly OpenWeatherMap severe weather alert worker (${safeInterval}m interval)")
+        }
+
+        /**
+         * Schedules a dedicated 24-hour daily WorkManager background check for Balasore severe weather
+         * changes and dispatches automated push notifications when severe alerts are issued.
+         */
+        fun scheduleDailySevereWeatherCheck(context: Context) {
+            val constraints = Constraints.Builder()
+                .setRequiredNetworkType(NetworkType.CONNECTED)
+                .build()
+
+            val request = PeriodicWorkRequestBuilder<BalasoreSevereWeatherAlertWorker>(
+                DEFAULT_DAILY_INTERVAL_HOURS,
+                TimeUnit.HOURS,
+                1L,
+                TimeUnit.HOURS
+            )
+                .setConstraints(constraints)
+                .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 15, TimeUnit.MINUTES)
+                .addTag(TAG)
+                .build()
+
+            WorkManager.getInstance(context.applicationContext)
+                .enqueueUniquePeriodicWork(
+                    DAILY_WORK_NAME,
+                    ExistingPeriodicWorkPolicy.KEEP,
+                    request
+                )
+            Log.i(TAG, "Scheduled daily (24h) Balasore severe weather alert push worker")
         }
 
         /**

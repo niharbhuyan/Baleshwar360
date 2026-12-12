@@ -1,0 +1,831 @@
+package com.example.ui.components
+
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.filled.Air
+import androidx.compose.material.icons.filled.Cloud
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Thunderstorm
+import androidx.compose.material.icons.filled.Umbrella
+import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material.icons.filled.WaterDrop
+import androidx.compose.material.icons.filled.WbSunny
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ElevatedCard
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.example.R
+import com.example.data.model.AppLanguage
+import com.example.data.model.BalasoreForecastDay
+import com.example.data.model.WeatherInfo
+import com.example.data.remote.OpenWeatherDailyForecast
+import kotlinx.coroutines.delay
+import kotlin.math.roundToInt
+
+enum class CompactWeatherIconKind {
+    SUNNY,
+    BREEZE,
+    CLOUDY,
+    RAIN,
+    THUNDER
+}
+
+data class CompactForecastDayUi(
+    val id: String,
+    val shortLabel: String,
+    val odiaShortLabel: String,
+    val condition: String,
+    val odiaCondition: String,
+    val highTempC: Int,
+    val lowTempC: Int,
+    val rainChancePercent: Int,
+    val windSummary: String,
+    val humiditySummary: String,
+    val iconKind: CompactWeatherIconKind
+)
+
+object CompactWeatherForecastMapper {
+    fun celsiusToFahrenheit(tempC: Int): Int {
+        return ((tempC * 9.0 / 5.0) + 32.0).roundToInt()
+    }
+
+    fun formatTemp(tempC: Int, isFahrenheit: Boolean, includeUnit: Boolean = false): String {
+        val value = if (isFahrenheit) celsiusToFahrenheit(tempC) else tempC
+        return if (includeUnit) "$value°${if (isFahrenheit) "F" else "C"}" else "$value°"
+    }
+
+    fun classifyCondition(
+        condition: String,
+        iconCode: String = "",
+        rainChancePercent: Int = 0
+    ): CompactWeatherIconKind {
+        val text = condition.lowercase()
+        val code = iconCode.lowercase()
+        return when {
+            text.contains("thunder") || text.contains("storm") || text.contains("squall") || code.startsWith("11") ->
+                CompactWeatherIconKind.THUNDER
+            text.contains("rain") || text.contains("drizzle") || text.contains("shower") || code.startsWith("09") || code.startsWith("10") || rainChancePercent >= 55 ->
+                CompactWeatherIconKind.RAIN
+            text.contains("wind") || text.contains("breeze") || text.contains("gale") ->
+                CompactWeatherIconKind.BREEZE
+            text.contains("cloud") || text.contains("overcast") || text.contains("mist") || text.contains("haze") || code.startsWith("03") || code.startsWith("04") ->
+                CompactWeatherIconKind.CLOUDY
+            else -> CompactWeatherIconKind.SUNNY
+        }
+    }
+
+    fun shortDayLabel(rawLabel: String, index: Int): String {
+        if (index == 0) return "Today"
+        val trimmed = rawLabel.trim()
+        if (trimmed.equals("Today", ignoreCase = true)) return "Today"
+        if (trimmed.equals("Tomorrow", ignoreCase = true)) return "Tmrw"
+        return trimmed.take(3).replaceFirstChar { it.uppercase() }.ifBlank { "D+${index + 1}" }
+    }
+
+    fun buildForecastDays(
+        openWeatherForecast: List<OpenWeatherDailyForecast>,
+        fallbackForecastDays: List<BalasoreForecastDay>,
+        currentWeather: WeatherInfo,
+        maxDays: Int = 5
+    ): List<CompactForecastDayUi> {
+        val limit = maxDays.coerceIn(1, 7)
+        if (openWeatherForecast.isNotEmpty()) {
+            return openWeatherForecast.take(limit).mapIndexed { index, item ->
+                val cond = item.conditionDesc.ifBlank { item.conditionMain }.ifBlank { currentWeather.condition }
+                CompactForecastDayUi(
+                    id = "owm_${item.dayIndex}_$index",
+                    shortLabel = shortDayLabel(item.dayName, index),
+                    odiaShortLabel = if (index == 0) "ଆଜି" else item.odiaDayName.ifBlank { shortDayLabel(item.dayName, index) }.take(6),
+                    condition = cond.replaceFirstChar { it.uppercase() },
+                    odiaCondition = translateConditionOdia(cond),
+                    highTempC = item.tempMax.roundToInt(),
+                    lowTempC = item.tempMin.roundToInt(),
+                    rainChancePercent = item.popPercent.coerceIn(0, 100),
+                    windSummary = "${item.windSpeedKmh.roundToInt()} km/h",
+                    humiditySummary = "${item.avgHumidity}%",
+                    iconKind = classifyCondition(cond, item.iconCode, item.popPercent)
+                )
+            }
+        }
+
+        if (fallbackForecastDays.isNotEmpty()) {
+            return fallbackForecastDays.take(limit).mapIndexed { index, day ->
+                CompactForecastDayUi(
+                    id = day.id.ifBlank { "day_$index" },
+                    shortLabel = shortDayLabel(day.dayLabel, index),
+                    odiaShortLabel = if (index == 0) "ଆଜି" else day.odiaDayLabel.ifBlank { shortDayLabel(day.dayLabel, index) }.take(6),
+                    condition = day.condition.ifBlank { currentWeather.condition },
+                    odiaCondition = day.odiaCondition.ifBlank { translateConditionOdia(day.condition) },
+                    highTempC = day.highTempC,
+                    lowTempC = day.lowTempC,
+                    rainChancePercent = day.rainProbability.coerceIn(0, 100),
+                    windSummary = day.windSummary.ifBlank { currentWeather.windSpeedKmh },
+                    humiditySummary = day.humidity.ifBlank { currentWeather.humidity },
+                    iconKind = classifyCondition(day.condition, "", day.rainProbability)
+                )
+            }
+        }
+
+        val baseHigh = (currentWeather.tempCelsius + 2).coerceAtMost(46)
+        val baseLow = (currentWeather.tempCelsius - 4).coerceAtLeast(14)
+        return listOf(
+            CompactForecastDayUi(
+                id = "synth_0",
+                shortLabel = "Today",
+                odiaShortLabel = "ଆଜି",
+                condition = currentWeather.condition,
+                odiaCondition = translateConditionOdia(currentWeather.condition),
+                highTempC = baseHigh,
+                lowTempC = baseLow,
+                rainChancePercent = if (currentWeather.precipitationMm > 0.5) 60 else 20,
+                windSummary = currentWeather.windSpeedKmh,
+                humiditySummary = currentWeather.humidity,
+                iconKind = classifyCondition(currentWeather.condition)
+            ),
+            CompactForecastDayUi(
+                id = "synth_1",
+                shortLabel = "Tmrw",
+                odiaShortLabel = "କାଲି",
+                condition = "Coastal Breeze",
+                odiaCondition = "ଉପକୂଳ ପବନ",
+                highTempC = baseHigh,
+                lowTempC = baseLow,
+                rainChancePercent = 25,
+                windSummary = currentWeather.windSpeedKmh,
+                humiditySummary = currentWeather.humidity,
+                iconKind = CompactWeatherIconKind.BREEZE
+            ),
+            CompactForecastDayUi(
+                id = "synth_2",
+                shortLabel = "D+2",
+                odiaShortLabel = "ପରଦିନ",
+                condition = "Partly Cloudy",
+                odiaCondition = "ଆଂଶିକ ମେଘୁଆ",
+                highTempC = baseHigh - 1,
+                lowTempC = baseLow,
+                rainChancePercent = 30,
+                windSummary = currentWeather.windSpeedKmh,
+                humiditySummary = currentWeather.humidity,
+                iconKind = CompactWeatherIconKind.CLOUDY
+            )
+        ).take(limit)
+    }
+
+    private fun translateConditionOdia(condition: String): String {
+        val lower = condition.lowercase()
+        return when {
+            lower.contains("thunder") || lower.contains("storm") -> "ବଜ୍ରପାତ ଓ ବର୍ଷା"
+            lower.contains("rain") || lower.contains("shower") -> "ବର୍ଷା ସମ୍ଭାବନା"
+            lower.contains("cloud") -> "ଆଂଶିକ ମେଘୁଆ"
+            lower.contains("breeze") || lower.contains("wind") -> "ଉପକୂଳ ପବନ"
+            else -> "ସଫା ଆକାଶ"
+        }
+    }
+}
+
+private fun CompactWeatherIconKind.toVectorIcon(): ImageVector {
+    return when (this) {
+        CompactWeatherIconKind.SUNNY -> Icons.Default.WbSunny
+        CompactWeatherIconKind.BREEZE -> Icons.Default.Air
+        CompactWeatherIconKind.CLOUDY -> Icons.Default.Cloud
+        CompactWeatherIconKind.RAIN -> Icons.Default.Umbrella
+        CompactWeatherIconKind.THUNDER -> Icons.Default.Thunderstorm
+    }
+}
+
+/**
+ * Compact, glanceable Weather Forecast Widget tailored for the main Baleshwar 360 dashboard.
+ * Uses Material 3 tokens, 48.dp touch targets, and interactive day selection without vertical bloat.
+ */
+@Composable
+fun CompactWeatherForecastWidget(
+    currentWeather: WeatherInfo,
+    openWeatherForecast: List<OpenWeatherDailyForecast> = emptyList(),
+    fallbackForecastDays: List<BalasoreForecastDay> = emptyList(),
+    language: AppLanguage = LocalAppLanguage.current.currentLanguage,
+    isFahrenheit: Boolean = false,
+    isLoading: Boolean = false,
+    selectedDayIndex: Int = 0,
+    onSelectDay: ((Int) -> Unit)? = null,
+    onToggleTempUnit: () -> Unit = {},
+    onRefresh: () -> Unit = {},
+    onOpenFullWeather: () -> Unit = {},
+    modifier: Modifier = Modifier
+) {
+    val isOdia = language == AppLanguage.ODIA || LocalAppLanguage.current.isOdia
+    val days = remember(openWeatherForecast, fallbackForecastDays, currentWeather) {
+        CompactWeatherForecastMapper.buildForecastDays(
+            openWeatherForecast = openWeatherForecast,
+            fallbackForecastDays = fallbackForecastDays,
+            currentWeather = currentWeather,
+            maxDays = 5
+        )
+    }
+    var internalSelectedIdx by remember(days.size) { mutableIntStateOf(0) }
+    val activeIdx = (if (onSelectDay != null) selectedDayIndex else internalSelectedIdx)
+        .coerceIn(0, (days.size - 1).coerceAtLeast(0))
+    val selectedDay = days.getOrNull(activeIdx)
+
+    val titleText = if (isOdia) {
+        stringResource(R.string.compact_forecast_odia_title)
+    } else {
+        stringResource(R.string.compact_forecast_title)
+    }
+    val fullCtaLabel = if (isOdia) "ସମ୍ପୂର୍ଣ୍ଣ ଦେଖନ୍ତୁ" else stringResource(R.string.compact_forecast_full_cta)
+    val refreshCd = stringResource(R.string.compact_forecast_refresh_cd)
+    val unitToggleCd = stringResource(R.string.compact_forecast_unit_toggle_cd)
+    val fullCd = stringResource(R.string.compact_forecast_full_cd)
+
+    val colorScheme = MaterialTheme.colorScheme
+    val density = LocalDensity.current
+
+    // Slide-in entrance animation for the live weather forecast card
+    var hasWidgetEntered by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        hasWidgetEntered = true
+    }
+    val widgetAlpha by animateFloatAsState(
+        targetValue = if (hasWidgetEntered) 1f else 0f,
+        animationSpec = tween(durationMillis = 260, easing = FastOutSlowInEasing),
+        label = "compact_widget_alpha"
+    )
+    val widgetSlidePx by animateFloatAsState(
+        targetValue = if (hasWidgetEntered) 0f else with(density) { 18.dp.toPx() },
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioLowBouncy,
+            stiffness = Spring.StiffnessMediumLow
+        ),
+        label = "compact_widget_slide_y"
+    )
+
+    // Subtle live pulse for the live telemetry dot & hero condition badge
+    val livePulseTransition = rememberInfiniteTransition(label = "compact_forecast_live_pulse")
+    val liveHaloScale by livePulseTransition.animateFloat(
+        initialValue = 1f,
+        targetValue = 2.15f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1600, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "compact_live_halo_scale"
+    )
+    val liveHaloAlpha by livePulseTransition.animateFloat(
+        initialValue = 0.52f,
+        targetValue = 0f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1600, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "compact_live_halo_alpha"
+    )
+    val heroIconPulseScale by livePulseTransition.animateFloat(
+        initialValue = 1f,
+        targetValue = 1.055f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 2200, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "compact_hero_icon_pulse"
+    )
+
+    val cardGradient = Brush.linearGradient(
+        colors = listOf(
+            colorScheme.primaryContainer.copy(alpha = 0.55f),
+            colorScheme.surfaceContainerLow
+        )
+    )
+
+    ElevatedCard(
+        modifier = modifier
+            .fillMaxWidth()
+            .graphicsLayer {
+                alpha = widgetAlpha
+                translationY = widgetSlidePx
+            }
+            .animateContentSize()
+            .testTag("compact_weather_forecast_widget"),
+        shape = RoundedCornerShape(22.dp),
+        colors = CardDefaults.elevatedCardColors(containerColor = colorScheme.surfaceContainerLow),
+        elevation = CardDefaults.elevatedCardElevation(defaultElevation = 2.dp)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(cardGradient)
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            // 1. Compact Header Row
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(
+                    modifier = Modifier.weight(1f),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    val liveColor = if (currentWeather.isLiveApi) colorScheme.tertiary else colorScheme.secondary
+                    Box(
+                        modifier = Modifier
+                            .size(16.dp)
+                            .testTag("compact_weather_live_pulse_dot"),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(8.dp)
+                                .graphicsLayer {
+                                    scaleX = liveHaloScale
+                                    scaleY = liveHaloScale
+                                    alpha = liveHaloAlpha
+                                }
+                                .clip(CircleShape)
+                                .background(liveColor)
+                        )
+                        Box(
+                            modifier = Modifier
+                                .size(8.dp)
+                                .clip(CircleShape)
+                                .background(liveColor)
+                        )
+                    }
+                    Column {
+                        Text(
+                            text = titleText,
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = currentWeather.lastUpdatedTime,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    Surface(
+                        onClick = onToggleTempUnit,
+                        shape = RoundedCornerShape(10.dp),
+                        color = colorScheme.surface,
+                        border = BorderStroke(1.dp, colorScheme.outlineVariant),
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .semantics { contentDescription = unitToggleCd }
+                            .testTag("compact_weather_unit_toggle")
+                    ) {
+                        Text(
+                            text = if (isFahrenheit) "°F" else "°C",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = colorScheme.primary,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                        )
+                    }
+
+                    IconButton(
+                        onClick = onRefresh,
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .testTag("compact_weather_refresh_button")
+                    ) {
+                        if (isLoading) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(16.dp),
+                                strokeWidth = 2.dp,
+                                color = colorScheme.primary
+                            )
+                        } else {
+                            Icon(
+                                imageVector = Icons.Default.Refresh,
+                                contentDescription = refreshCd,
+                                tint = colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
+
+                    TextButton(
+                        onClick = onOpenFullWeather,
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .semantics { contentDescription = fullCd }
+                            .testTag("compact_weather_full_button")
+                    ) {
+                        Text(
+                            text = fullCtaLabel,
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = colorScheme.primary
+                        )
+                        Spacer(modifier = Modifier.width(2.dp))
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                            contentDescription = null,
+                            tint = colorScheme.primary,
+                            modifier = Modifier.size(14.dp)
+                        )
+                    }
+                }
+            }
+
+            // 2. Current Snapshot + Micro-Metrics Strip
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(colorScheme.surface.copy(alpha = 0.85f))
+                    .clickable(onClick = onOpenFullWeather)
+                    .padding(horizontal = 12.dp, vertical = 10.dp)
+                    .testTag("compact_weather_current_summary"),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    val heroIconKind = CompactWeatherForecastMapper.classifyCondition(
+                        currentWeather.condition
+                    )
+                    Surface(
+                        shape = CircleShape,
+                        color = colorScheme.primaryContainer,
+                        modifier = Modifier
+                            .size(40.dp)
+                            .graphicsLayer {
+                                scaleX = heroIconPulseScale
+                                scaleY = heroIconPulseScale
+                            }
+                            .testTag("compact_weather_hero_badge")
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = heroIconKind.toVectorIcon(),
+                                contentDescription = currentWeather.condition,
+                                tint = colorScheme.onPrimaryContainer,
+                                modifier = Modifier.size(22.dp)
+                            )
+                        }
+                    }
+
+                    Column {
+                        Row(
+                            verticalAlignment = Alignment.Bottom,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text(
+                                text = CompactWeatherForecastMapper.formatTemp(
+                                    currentWeather.tempCelsius,
+                                    isFahrenheit = isFahrenheit,
+                                    includeUnit = true
+                                ),
+                                style = MaterialTheme.typography.headlineSmall,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = colorScheme.onSurface
+                            )
+                            Text(
+                                text = currentWeather.condition,
+                                style = MaterialTheme.typography.bodySmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.padding(bottom = 3.dp)
+                            )
+                        }
+                        if (!currentWeather.cycloneAlert.isNullOrBlank()) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Warning,
+                                    contentDescription = stringResource(R.string.compact_forecast_alert_badge),
+                                    tint = colorScheme.error,
+                                    modifier = Modifier.size(12.dp)
+                                )
+                                Text(
+                                    text = currentWeather.cycloneAlert,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = colorScheme.error,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                    }
+                }
+
+                Column(
+                    horizontalAlignment = Alignment.End,
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    CompactMicroMetricPill(
+                        icon = Icons.Default.WaterDrop,
+                        label = currentWeather.humidity,
+                        contentDesc = stringResource(R.string.compact_forecast_humidity)
+                    )
+                    CompactMicroMetricPill(
+                        icon = Icons.Default.Air,
+                        label = currentWeather.windSpeedKmh,
+                        contentDesc = stringResource(R.string.compact_forecast_wind)
+                    )
+                }
+            }
+
+            // 3. Compact 5-Day Interactive Strip with Staggered Slide-In
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("compact_weather_days_row"),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                days.forEachIndexed { index, day ->
+                    val isSelected = index == activeIdx
+                    var hasDayEntered by remember(day.id) { mutableStateOf(false) }
+                    LaunchedEffect(day.id) {
+                        if (index > 0) {
+                            delay(index * 42L)
+                        }
+                        hasDayEntered = true
+                    }
+                    val dayAlpha by animateFloatAsState(
+                        targetValue = if (hasDayEntered) 1f else 0f,
+                        animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing),
+                        label = "compact_day_alpha_$index"
+                    )
+                    val daySlideY by animateFloatAsState(
+                        targetValue = if (hasDayEntered) 0f else with(density) { 12.dp.toPx() },
+                        animationSpec = spring(
+                            dampingRatio = Spring.DampingRatioLowBouncy,
+                            stiffness = Spring.StiffnessMedium
+                        ),
+                        label = "compact_day_slide_y_$index"
+                    )
+                    val daySlideX by animateFloatAsState(
+                        targetValue = if (hasDayEntered) 0f else with(density) { 8.dp.toPx() },
+                        animationSpec = spring(
+                            dampingRatio = Spring.DampingRatioLowBouncy,
+                            stiffness = Spring.StiffnessMedium
+                        ),
+                        label = "compact_day_slide_x_$index"
+                    )
+                    val selectionScale by animateFloatAsState(
+                        targetValue = if (isSelected) 1.03f else 1f,
+                        animationSpec = spring(
+                            dampingRatio = Spring.DampingRatioMediumBouncy,
+                            stiffness = Spring.StiffnessMedium
+                        ),
+                        label = "compact_day_select_scale_$index"
+                    )
+
+                    val containerColor = if (isSelected) {
+                        colorScheme.primaryContainer
+                    } else {
+                        colorScheme.surface.copy(alpha = 0.72f)
+                    }
+                    val borderColor = if (isSelected) {
+                        colorScheme.primary
+                    } else {
+                        colorScheme.outlineVariant.copy(alpha = 0.65f)
+                    }
+
+                    Surface(
+                        onClick = {
+                            if (onSelectDay != null) {
+                                onSelectDay(index)
+                            } else {
+                                internalSelectedIdx = index
+                            }
+                        },
+                        shape = RoundedCornerShape(12.dp),
+                        color = containerColor,
+                        border = BorderStroke(if (isSelected) 1.5.dp else 1.dp, borderColor),
+                        modifier = Modifier
+                            .weight(1f)
+                            .graphicsLayer {
+                                alpha = dayAlpha
+                                translationY = daySlideY
+                                translationX = daySlideX
+                                scaleX = selectionScale
+                                scaleY = selectionScale
+                            }
+                            .minimumInteractiveComponentSize()
+                            .testTag("compact_weather_day_chip_$index")
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 8.dp, horizontal = 4.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Text(
+                                text = if (isOdia) day.odiaShortLabel else day.shortLabel,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.SemiBold,
+                                color = if (isSelected) colorScheme.onPrimaryContainer else colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+
+                            Icon(
+                                imageVector = day.iconKind.toVectorIcon(),
+                                contentDescription = day.condition,
+                                tint = if (isSelected) colorScheme.primary else colorScheme.onSurfaceVariant,
+                                modifier = Modifier
+                                    .size(18.dp)
+                                    .graphicsLayer {
+                                        if (index == 0 || isSelected) {
+                                            scaleX = heroIconPulseScale
+                                            scaleY = heroIconPulseScale
+                                        }
+                                    }
+                            )
+
+                            Text(
+                                text = "${CompactWeatherForecastMapper.formatTemp(day.highTempC, isFahrenheit)}/${CompactWeatherForecastMapper.formatTemp(day.lowTempC, isFahrenheit)}",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 11.sp,
+                                color = if (isSelected) colorScheme.onPrimaryContainer else colorScheme.onSurface,
+                                maxLines = 1
+                            )
+
+                            Text(
+                                text = "${day.rainChancePercent}%",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontSize = 10.sp,
+                                color = if (day.rainChancePercent >= 50) colorScheme.primary else colorScheme.onSurfaceVariant,
+                                maxLines = 1
+                            )
+                        }
+                    }
+                }
+            }
+
+            // 4. Selected Day Quick Summary Strip with Smooth Slide-In
+            AnimatedVisibility(
+                visible = selectedDay != null,
+                enter = fadeIn(tween(220)) + slideInVertically(tween(220)) { it / 3 } + expandVertically(),
+                exit = fadeOut(tween(150)) + shrinkVertically()
+            ) {
+                selectedDay?.let { currentDay ->
+                    AnimatedContent(
+                        targetState = currentDay,
+                        transitionSpec = {
+                            (fadeIn(tween(200)) + slideInVertically(tween(200)) { it / 4 }) togetherWith
+                                fadeOut(tween(120))
+                        },
+                        label = "compact_selected_day_content"
+                    ) { day ->
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            HorizontalDivider(color = colorScheme.outlineVariant.copy(alpha = 0.5f))
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("compact_weather_selected_summary"),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text(
+                                    text = "${if (isOdia) day.odiaShortLabel else day.shortLabel}: ${if (isOdia) day.odiaCondition else day.condition}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = colorScheme.onSurface,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    CompactMicroMetricPill(
+                                        icon = Icons.Default.Umbrella,
+                                        label = "${day.rainChancePercent}%",
+                                        contentDesc = stringResource(R.string.compact_forecast_rain)
+                                    )
+                                    CompactMicroMetricPill(
+                                        icon = Icons.Default.Air,
+                                        label = day.windSummary,
+                                        contentDesc = stringResource(R.string.compact_forecast_wind)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CompactMicroMetricPill(
+    icon: ImageVector,
+    label: String,
+    contentDesc: String
+) {
+    val colorScheme = MaterialTheme.colorScheme
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        modifier = Modifier
+            .clip(RoundedCornerShape(8.dp))
+            .background(colorScheme.surfaceContainerHigh.copy(alpha = 0.75f))
+            .padding(horizontal = 6.dp, vertical = 3.dp)
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = contentDesc,
+            tint = colorScheme.primary,
+            modifier = Modifier.size(12.dp)
+        )
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.SemiBold,
+            color = colorScheme.onSurface,
+            maxLines = 1
+        )
+    }
+}

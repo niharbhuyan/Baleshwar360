@@ -21,11 +21,12 @@ type Props = NativeStackScreenProps<NewsStackParamList, 'NewsFeedHome'>;
 const NEWS_CATEGORIES: NewsCategory[] = [
   'All',
   'Local News',
-  'Weather',
   'Politics',
+  'Events',
+  'Community Updates',
+  'Weather',
   'Sports',
   'Tourism',
-  'Community Updates',
 ];
 
 export function NewsFeedScreen({ navigation }: Props) {

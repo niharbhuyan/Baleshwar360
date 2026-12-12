@@ -241,4 +241,15 @@
     <string name="auto_update_checking_msg">Checking Google Play for updates…</string>
     <string name="auto_update_downloading_msg">Downloading latest Baleshwar 360 update…</string>
     <string name="auto_update_restart_cta">Restart &amp; Update</string>
+    <string name="compact_forecast_title">Baleshwar Forecast</string>
+    <string name="compact_forecast_odia_title">ବାଲେଶ୍ୱର ପାଣିପାଗ ପୂର୍ବାନୁମାନ</string>
+    <string name="compact_forecast_full_cta">Full View</string>
+    <string name="compact_forecast_full_cd">Open full weather and radar details</string>
+    <string name="compact_forecast_refresh_cd">Refresh compact weather forecast</string>
+    <string name="compact_forecast_unit_toggle_cd">Switch between Celsius and Fahrenheit</string>
+    <string name="compact_forecast_humidity">Humidity</string>
+    <string name="compact_forecast_wind">Wind</string>
+    <string name="compact_forecast_rain">Rain</string>
+    <string name="compact_forecast_today">Today</string>
+    <string name="compact_forecast_alert_badge">Weather Watch</string>
 </resources>

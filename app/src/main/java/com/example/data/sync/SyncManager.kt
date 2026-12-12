@@ -772,6 +772,8 @@ class SyncManager(private val context: Context) {
                 ExistingPeriodicWorkPolicy.KEEP,
                 request
             )
+            com.example.data.notification.BalasoreSevereWeatherAlertWorker
+                .scheduleDailySevereWeatherCheck(context)
         } catch (_: Throwable) {}
     }
 

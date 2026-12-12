@@ -4,6 +4,15 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -2063,13 +2072,49 @@ fun BalasoreSevenDayWeatherForecastCard(
 
             Spacer(modifier = Modifier.height(10.dp))
 
+            val sevenDayPulse = rememberInfiniteTransition(label = "seven_day_owm_pulse")
+            val todayPulseScale by sevenDayPulse.animateFloat(
+                initialValue = 1f,
+                targetValue = 1.08f,
+                animationSpec = infiniteRepeatable(
+                    animation = tween(1900, easing = FastOutSlowInEasing),
+                    repeatMode = RepeatMode.Reverse
+                ),
+                label = "seven_day_today_icon_pulse"
+            )
+            val density = androidx.compose.ui.platform.LocalDensity.current
+
             forecastDays.forEachIndexed { index, item ->
+                var rowEntered by remember(item.dayEn) { mutableStateOf(false) }
+                androidx.compose.runtime.LaunchedEffect(item.dayEn) {
+                    if (index > 0) {
+                        kotlinx.coroutines.delay(index * 40L)
+                    }
+                    rowEntered = true
+                }
+                val rowAlpha by animateFloatAsState(
+                    targetValue = if (rowEntered) 1f else 0f,
+                    animationSpec = tween(220, easing = FastOutSlowInEasing),
+                    label = "seven_day_row_alpha_$index"
+                )
+                val rowSlideX by animateFloatAsState(
+                    targetValue = if (rowEntered) 0f else with(density) { 16.dp.toPx() },
+                    animationSpec = spring(
+                        dampingRatio = Spring.DampingRatioLowBouncy,
+                        stiffness = Spring.StiffnessMedium
+                    ),
+                    label = "seven_day_row_slide_x_$index"
+                )
                 Surface(
                     shape = RoundedCornerShape(10.dp),
                     color = if (index == 0) OceanBlue.copy(alpha = 0.08f) else Color(0xFFF8FAFC),
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(vertical = 3.dp)
+                        .graphicsLayer {
+                            alpha = rowAlpha
+                            translationX = rowSlideX
+                        }
                         .testTag("seven_day_forecast_row_$index")
                 ) {
                     Row(
@@ -2083,7 +2128,16 @@ fun BalasoreSevenDayWeatherForecastCard(
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier.weight(1.2f)
                         ) {
-                            Text(text = item.emoji, fontSize = 16.sp)
+                            Text(
+                                text = item.emoji,
+                                fontSize = 16.sp,
+                                modifier = Modifier.graphicsLayer {
+                                    if (index == 0) {
+                                        scaleX = todayPulseScale
+                                        scaleY = todayPulseScale
+                                    }
+                                }
+                            )
                             Spacer(modifier = Modifier.width(8.dp))
                             Column {
                                 Text(

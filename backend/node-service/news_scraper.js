@@ -103,6 +103,7 @@ const BREAKING_URGENCY_PATTERN =
 const NEWS_SECTIONS = Object.freeze([
   'Local News',
   'Politics',
+  'Events',
   'Community Updates',
   'Weather',
   'Sports',
@@ -167,7 +168,10 @@ function classifyBalasoreNewsSection(title, summary = '') {
   if (/\b(community|blood\s+donation|health\s+camp|vaccination|ngo|volunteer|shg|self[-\s]help|farmers?\s+meet|school|college|university|student|exam|scholarship|power\s+outage|water\s+supply|cleanliness\s+drive|swachh|civic\s+drive|public\s+notice|awareness\s+camp|welfare|plantation)\b/i.test(combined)) {
     return 'Community Updates';
   }
-  if (/\b(chandipur|temple|tourism|tourist|kuldiha|talasari|panchalingeswar|heritage|beach|festival|mahotsav|sanctuary|mela)\b/i.test(combined)) {
+  if (/\b(events?|exhibition|expo|book\s+fair|trade\s+fair|job\s+fair|science\s+fair|cultural\s+(?:program|programme|fest|night|evening|show)|concert|seminar|workshop|summit|conference|carnival|utsav|mahotsav|mela|puja\s+pandal|ratha\s+yatra|boita\s+bandana|raja\s+parba|literary\s+fest)\b/i.test(combined)) {
+    return 'Events';
+  }
+  if (/\b(chandipur|temple|tourism|tourist|kuldiha|talasari|panchalingeswar|heritage|beach|festival|sanctuary)\b/i.test(combined)) {
     return 'Tourism';
   }
   return 'Local News';
@@ -252,6 +256,7 @@ function normalizeNewsSectionKey(categoryParam) {
   if (!raw || raw === 'ALL') return 'ALL';
   if (raw === 'LOCAL' || raw === 'LOCAL NEWS' || raw === 'LOCAL_NEWS') return 'LOCAL';
   if (raw === 'COMMUNITY' || raw === 'COMMUNITY UPDATES' || raw === 'COMMUNITY_UPDATES') return 'COMMUNITY';
+  if (raw === 'EVENTS' || raw === 'EVENT' || raw === 'LOCAL EVENTS' || raw === 'LOCAL_EVENTS') return 'EVENTS';
   if (raw === 'POLITICS') return 'POLITICS';
   if (raw === 'WEATHER') return 'WEATHER';
   if (raw === 'SPORTS') return 'SPORTS';
@@ -475,6 +480,7 @@ function summarizeSectionCounts(articles) {
     ALL: articles.length,
     LOCAL: 0,
     POLITICS: 0,
+    EVENTS: 0,
     COMMUNITY: 0,
     WEATHER: 0,
     SPORTS: 0,

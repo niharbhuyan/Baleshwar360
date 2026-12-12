@@ -3,11 +3,15 @@ package com.example.ui.components
 import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -67,9 +71,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -297,7 +303,7 @@ fun BalasoreOpenWeatherSummaryWidget(
         }
     }
 
-    // Refresh animation spin
+    // Refresh animation spin + subtle live pulse
     val infiniteTransition = rememberInfiniteTransition(label = "owm_summary_spin")
     val spinAngle by infiniteTransition.animateFloat(
         initialValue = 0f,
@@ -307,6 +313,50 @@ fun BalasoreOpenWeatherSummaryWidget(
             repeatMode = RepeatMode.Restart
         ),
         label = "owm_summary_spin_angle"
+    )
+    val livePulseScale by infiniteTransition.animateFloat(
+        initialValue = 1f,
+        targetValue = 2.05f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(1600, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "owm_live_dot_pulse_scale"
+    )
+    val livePulseAlpha by infiniteTransition.animateFloat(
+        initialValue = 0.55f,
+        targetValue = 0f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(1600, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "owm_live_dot_pulse_alpha"
+    )
+    val heroIconPulseScale by infiniteTransition.animateFloat(
+        initialValue = 1f,
+        targetValue = 1.05f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(2200, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "owm_hero_icon_pulse_scale"
+    )
+
+    val density = LocalDensity.current
+    var cardEntered by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { cardEntered = true }
+    val cardAlpha by animateFloatAsState(
+        targetValue = if (cardEntered) 1f else 0f,
+        animationSpec = tween(260, easing = FastOutSlowInEasing),
+        label = "owm_card_alpha"
+    )
+    val cardSlideY by animateFloatAsState(
+        targetValue = if (cardEntered) 0f else with(density) { 18.dp.toPx() },
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioLowBouncy,
+            stiffness = Spring.StiffnessMediumLow
+        ),
+        label = "owm_card_slide_y"
     )
 
     // Helper functions for formatting temperature and weather condition
@@ -394,6 +444,10 @@ fun BalasoreOpenWeatherSummaryWidget(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 6.dp)
+            .graphicsLayer {
+                alpha = cardAlpha
+                translationY = cardSlideY
+            }
             .clip(RoundedCornerShape(22.dp))
             .clickable { onOpenDetails() }
             .testTag("open_weather_summary_widget"),
@@ -457,11 +511,27 @@ fun BalasoreOpenWeatherSummaryWidget(
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Box(
-                                        modifier = Modifier
-                                            .size(5.dp)
-                                            .clip(CircleShape)
-                                            .background(Color(0xFF16A34A))
-                                    )
+                                        modifier = Modifier.size(10.dp),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(5.dp)
+                                                .graphicsLayer {
+                                                    scaleX = livePulseScale
+                                                    scaleY = livePulseScale
+                                                    alpha = livePulseAlpha
+                                                }
+                                                .clip(CircleShape)
+                                                .background(Color(0xFF16A34A))
+                                        )
+                                        Box(
+                                            modifier = Modifier
+                                                .size(5.dp)
+                                                .clip(CircleShape)
+                                                .background(Color(0xFF16A34A))
+                                        )
+                                    }
                                     Spacer(modifier = Modifier.width(3.dp))
                                     Text(
                                         text = "OWM API",
@@ -735,6 +805,10 @@ fun BalasoreOpenWeatherSummaryWidget(
                     Box(
                         modifier = Modifier
                             .size(68.dp)
+                            .graphicsLayer {
+                                scaleX = heroIconPulseScale
+                                scaleY = heroIconPulseScale
+                            }
                             .clip(CircleShape)
                             .background(Color.White.copy(alpha = 0.15f))
                             .border(1.dp, Color.White.copy(alpha = 0.3f), CircleShape)

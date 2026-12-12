@@ -353,3 +353,180 @@ test('Daily update service and HTTP API endpoints persist, serve, and refresh da
     dailyService.close();
   }
 });
+
+test('Daily news aggregation categorizes Politics, Events, and Community into SQLite DB and daily severe weather worker dispatches push alerts', async () => {
+  const { createWeatherAlertService, evaluateBalasoreWeatherWarnings } = require('./weather_alerts');
+  const { classifyBalasoreNewsSection } = require('./news_scraper');
+
+  assert.equal(
+    classifyBalasoreNewsSection('Balasore MLA Raises Coastal Highway Bill in Odisha Assembly'),
+    'Politics'
+  );
+  assert.equal(
+    classifyBalasoreNewsSection('Chandipur Bela Mahotsav and Balasore Book Fair Opens This Weekend'),
+    'Events'
+  );
+  assert.equal(
+    classifyBalasoreNewsSection('Balasore Youth NGO Organizes Mega Blood Donation & Health Camp'),
+    'Community Updates'
+  );
+
+  let weatherStage = 0;
+  const mockWeatherFetcher = async () => {
+    weatherStage += 1;
+    if (weatherStage === 1) {
+      return {
+        location: 'Balasore, Odisha',
+        provider: 'OpenWeatherMap Live API',
+        temperatureC: 29.0,
+        windSpeedKmh: 14.0,
+        windGustsKmh: 18.0,
+        rainfall1hMm: 0.0,
+        weatherCode: 1,
+        owmWeatherId: 801,
+        condition: 'Few Clouds',
+        alert: evaluateBalasoreWeatherWarnings({ temperatureC: 29, windSpeedKmh: 14, owmWeatherId: 801 }),
+        fetchedAt: new Date().toISOString(),
+      };
+    }
+    return {
+      location: 'Balasore, Odisha',
+      provider: 'OpenWeatherMap Live API',
+      temperatureC: 26.5,
+      windSpeedKmh: 68.0,
+      windGustsKmh: 84.0,
+      rainfall1hMm: 42.0,
+      weatherCode: 95,
+      owmWeatherId: 212,
+      condition: 'Heavy Thunderstorm',
+      alert: evaluateBalasoreWeatherWarnings({
+        temperatureC: 26.5,
+        windSpeedKmh: 68.0,
+        windGustsKmh: 84.0,
+        rainfall1hMm: 42.0,
+        owmWeatherId: 212,
+      }),
+      fetchedAt: new Date().toISOString(),
+    };
+  };
+
+  const mockNewsFetcher = async () => ({
+    provider: 'Balasore Regional RSS & Web Scraper',
+    articles: [
+      {
+        id: 'agg_pol_1',
+        title: 'Balasore MP Announces Panchayat Poll Review & Coastal Infrastructure Grant',
+        summary: 'Political leaders met in Balasore town to discuss Assembly budget allocations.',
+        source: 'Sambad English',
+        url: 'https://sambadenglish.com/balasore-politics',
+        publishedAt: '2026-12-11T05:30:00.000Z',
+      },
+      {
+        id: 'agg_evt_1',
+        title: 'Baleshwar Book Fair and Chandipur Bela Mahotsav Cultural Program Begins',
+        summary: 'Five-day local exhibition and cultural evening opens at Gandhi Smruti Bhawan in Balasore.',
+        source: 'OdishaTV Balasore',
+        url: 'https://odishatv.in/balasore-book-fair-event',
+        publishedAt: '2026-12-11T05:45:00.000Z',
+      },
+      {
+        id: 'agg_com_1',
+        title: 'Balasore Volunteer NGO Holds Free Health Camp & Blood Donation Drive',
+        summary: 'Community residents across Remuna and Balasore town joined the morning welfare camp.',
+        source: 'Pragativadi Odisha',
+        url: 'https://pragativadi.com/balasore-health-camp',
+        publishedAt: '2026-12-11T06:00:00.000Z',
+      },
+    ],
+    fetchedAt: new Date().toISOString(),
+  });
+
+  const pushedPayloads = [];
+  const alertService = createWeatherAlertService({
+    dbPath: ':memory:',
+    weatherFetcher: mockWeatherFetcher,
+    fcmServerKey: () => 'test-fcm-server-key-balasore',
+    fetchImpl: async (url, opts) => {
+      pushedPayloads.push({ url, body: JSON.parse(opts.body) });
+      return { ok: true, status: 200 };
+    },
+  });
+  alertService.addSubscription({
+    subscriberName: 'Balasore Mobile User',
+    channel: 'FCM',
+    deviceToken: 'fcm_balasore_device_token_1234567890',
+    minSeverity: 'WARNING',
+  });
+
+  const dailyService = createDailyUpdateService({
+    dbPath: ':memory:',
+    weatherFetcher: mockWeatherFetcher,
+    newsFetcher: mockNewsFetcher,
+    weatherAlertService: alertService,
+  });
+
+  const server = createServer({
+    weatherFetcher: mockWeatherFetcher,
+    newsFetcher: mockNewsFetcher,
+    weatherAlertService: alertService,
+    dailyUpdateService: dailyService,
+  });
+
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const { port } = server.address();
+  const baseUrl = `http://127.0.0.1:${port}`;
+
+  try {
+    // 1. Trigger automated daily news aggregation sync and store categorized articles in SQLite DB
+    const syncRes = await fetch(`${baseUrl}/api/news/aggregated/sync`, { method: 'POST' });
+    assert.equal(syncRes.status, 200);
+    const syncJson = await syncRes.json();
+    assert.equal(syncJson.synced, true);
+    assert.equal(syncJson.totalStored, 3);
+    assert.equal(syncJson.sectionCounts.POLITICS, 1);
+    assert.equal(syncJson.sectionCounts.EVENTS, 1);
+    assert.equal(syncJson.sectionCounts.COMMUNITY, 1);
+
+    // 2. Filter DB-stored articles by Politics, Events, and Community sections
+    const polRes = await fetch(`${baseUrl}/api/news/aggregated?section=politics`);
+    assert.equal(polRes.status, 200);
+    const polJson = await polRes.json();
+    assert.equal(polJson.count, 1);
+    assert.equal(polJson.articles[0].category, 'Politics');
+
+    const evtRes = await fetch(`${baseUrl}/api/news/aggregated?section=events`);
+    assert.equal(evtRes.status, 200);
+    const evtJson = await evtRes.json();
+    assert.equal(evtJson.count, 1);
+    assert.equal(evtJson.articles[0].category, 'Events');
+
+    const comRes = await fetch(`${baseUrl}/api/news/aggregated?section=community`);
+    assert.equal(comRes.status, 200);
+    const comJson = await comRes.json();
+    assert.equal(comJson.count, 1);
+    assert.equal(comJson.articles[0].category, 'Community Updates');
+
+    // 3. First daily sync sees NORMAL weather (no push sent)
+    const firstDaily = await dailyService.runDailySync({ trigger: 'TEST_DAY_1' });
+    assert.equal(firstDaily.severeWeatherWorker.pushNotificationDispatched, false);
+    assert.equal(pushedPayloads.length, 0);
+
+    // 4. Daily severe weather background check sees escalation (NORMAL -> CRITICAL) and triggers FCM push notification
+    const checkRes = await fetch(`${baseUrl}/api/weather/daily-severe-check`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({}),
+    });
+    assert.equal(checkRes.status, 200);
+    const checkJson = await checkRes.json();
+    assert.equal(checkJson.changeAnalysis.escalated, true);
+    assert.equal(checkJson.pushNotificationDispatched, true);
+    assert.equal(pushedPayloads.length, 1);
+    assert.ok(pushedPayloads[0].url.includes('fcm.googleapis.com'));
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+    dailyService.close();
+    alertService.close();
+  }
+});
+

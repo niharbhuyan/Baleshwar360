@@ -923,6 +923,7 @@ function createServer({
     weatherFetcher: (opts) => weatherFetcher(fetch, opts),
     newsFetcher: (opts) => newsFetcher(fetch, opts),
     mongoStore: mongo,
+    weatherAlertService: alerts,
   });
   const hourlyPipeline = hourlyPipelineService || createHourlyDataPipeline({
     weatherFetcher: (opts) => weatherFetcher(fetch, opts),
@@ -1481,6 +1482,22 @@ function createServer({
         });
       }
 
+      // Automated Daily Severe Weather Change Worker Check + Push Notification Trigger
+      if (
+        req.method === 'POST' &&
+        (reqUrl.pathname === '/api/weather/daily-severe-check' || reqUrl.pathname === '/api/alerts/weather/daily-check')
+      ) {
+        const payload = await readJsonBody(req);
+        const result = await dailyUpdates.runDailySevereWeatherCheck({
+          trigger: 'API_DAILY_SEVERE_WEATHER_CHECK',
+          forceNotify: Boolean(payload && payload.forceNotify),
+        });
+        return sendJson(res, 200, {
+          ...result,
+          scheduler: dailyUpdates.getSchedulerStatus(),
+        });
+      }
+
       if (reqUrl.pathname === '/api/alerts/subscriptions') {
         if (req.method === 'GET') {
           const list = alerts.listSubscriptions();
@@ -1566,6 +1583,7 @@ function createServer({
         const grouped = {
           'Local News': [],
           Politics: [],
+          Events: [],
           'Community Updates': [],
           Weather: [],
           Sports: [],
@@ -1581,6 +1599,53 @@ function createServer({
           sectionCounts: summarizeSectionCounts(allArticles),
           sections: grouped,
           fetchedAt: news.fetchedAt || new Date().toISOString(),
+        });
+      }
+
+      // Database-Backed Automated Daily News Aggregation Service (Politics, Events, Community Updates, etc.)
+      if (req.method === 'GET' && reqUrl.pathname === '/api/news/aggregated') {
+        const sectionParam = reqUrl.searchParams.get('section') ?? reqUrl.searchParams.get('category') ?? 'ALL';
+        const qParam = reqUrl.searchParams.get('q') ?? '';
+        const rawLimit = reqUrl.searchParams.get('limit');
+        const limit = rawLimit !== null ? Number(rawLimit) : 30;
+        if (!Number.isFinite(limit) || limit < 1 || limit > 100) {
+          return sendJson(res, 400, { error: 'limit must be a number between 1 and 100' });
+        }
+        const forceRefresh = reqUrl.searchParams.get('refresh') === 'true';
+        let dbResult = dailyUpdates.queryAggregatedNews({ section: sectionParam, query: qParam, limit });
+        if (forceRefresh || dbResult.totalStored === 0) {
+          await dailyUpdates.runDailyCuratedNewsJob({
+            trigger: forceRefresh ? 'MANUAL_AGGREGATED_REFRESH' : 'ON_DEMAND_AGGREGATED_INIT',
+            bypassCache: forceRefresh,
+          });
+          dbResult = dailyUpdates.queryAggregatedNews({ section: sectionParam, query: qParam, limit });
+        }
+        return sendJson(res, 200, {
+          region: 'Balasore, Odisha',
+          sqliteTable: 'aggregated_news_articles',
+          collection: 'NewsArticles',
+          ...dbResult,
+          scheduler: dailyUpdates.getSchedulerStatus(),
+        });
+      }
+
+      if (req.method === 'POST' && reqUrl.pathname === '/api/news/aggregated/sync') {
+        const batch = await dailyUpdates.runDailyCuratedNewsJob({
+          trigger: 'MANUAL_DAILY_NEWS_AGGREGATION',
+          bypassCache: true,
+        });
+        const dbSummary = dailyUpdates.queryAggregatedNews({ section: 'ALL', limit: 30 });
+        return sendJson(res, 200, {
+          synced: true,
+          region: 'Balasore, Odisha',
+          sqliteTable: 'aggregated_news_articles',
+          collection: 'NewsArticles',
+          upsertedCount: batch.sqliteUpsertedCount,
+          totalStored: dbSummary.totalStored,
+          sectionCounts: dbSummary.sectionCounts,
+          sections: NEWS_SECTIONS,
+          articles: dbSummary.articles,
+          scheduler: dailyUpdates.getSchedulerStatus(),
         });
       }
 
@@ -2299,6 +2364,7 @@ if (require.main === module) {
     weatherFetcher: (opts) => fetchLiveBalasoreWeather(fetch, opts || { bypassCache: true }),
     newsFetcher: (opts) => fetchLiveBalasoreNews(fetch, opts || { bypassCache: true }),
     mongoStore: persistentMongo,
+    weatherAlertService: persistentAlerts,
   });
   const persistentUpdatesDb = createNewsAndWeatherDbStore({ dbPath: updatesSqlDbPath });
   const persistentFourHourRunner = createFourHourTaskRunner({

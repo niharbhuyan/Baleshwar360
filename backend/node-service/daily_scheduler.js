@@ -9,7 +9,10 @@ const {
 } = require('./data_parser');
 const {
   BALASORE_NEWS_SOURCES,
+  NEWS_SECTIONS,
+  classifyBalasoreNewsSection,
   curateRegionalBalasoreNews,
+  normalizeNewsSectionKey,
   summarizeSectionCounts,
 } = require('./news_scraper');
 const {
@@ -73,6 +76,7 @@ function createDailyUpdateService({
   weatherFetcher,
   newsFetcher,
   mongoStore = null,
+  weatherAlertService = null,
   cronExpression = process.env.DAILY_CRON_SCHEDULE || DEFAULT_DAILY_CRON_EXPRESSION,
   dailyHourIst = process.env.DAILY_UPDATE_HOUR_IST !== undefined ? Number(process.env.DAILY_UPDATE_HOUR_IST) : null,
   dailyMinuteIst = process.env.DAILY_UPDATE_MINUTE_IST !== undefined ? Number(process.env.DAILY_UPDATE_MINUTE_IST) : null,
@@ -96,12 +100,59 @@ function createDailyUpdateService({
     );
     CREATE INDEX IF NOT EXISTS idx_daily_updates_generated_at
       ON daily_updates (generated_at DESC);
+
+    CREATE TABLE IF NOT EXISTS aggregated_news_articles (
+      id TEXT PRIMARY KEY,
+      title TEXT NOT NULL,
+      summary TEXT NOT NULL DEFAULT '',
+      source TEXT NOT NULL DEFAULT 'Balasore News Desk',
+      category TEXT NOT NULL,
+      section_key TEXT NOT NULL,
+      region TEXT NOT NULL DEFAULT 'BALASORE_DISTRICT',
+      article_url TEXT NOT NULL DEFAULT '',
+      image_url TEXT,
+      published_at TEXT NOT NULL,
+      fetched_at TEXT NOT NULL,
+      date_key TEXT NOT NULL,
+      is_breaking INTEGER NOT NULL DEFAULT 0,
+      curation_score INTEGER NOT NULL DEFAULT 60
+    );
+    CREATE INDEX IF NOT EXISTS idx_agg_news_section_pub
+      ON aggregated_news_articles (section_key, published_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_agg_news_date_pub
+      ON aggregated_news_articles (date_key, published_at DESC);
   `);
 
   const upsertStmt = db.prepare(`
     INSERT OR REPLACE INTO daily_updates (
       date_key, generated_at, trigger_source, weather_provider, news_count, payload_json
     ) VALUES (?, ?, ?, ?, ?, ?)
+  `);
+  const upsertAggregatedNewsStmt = db.prepare(`
+    INSERT OR REPLACE INTO aggregated_news_articles (
+      id, title, summary, source, category, section_key, region,
+      article_url, image_url, published_at, fetched_at, date_key,
+      is_breaking, curation_score
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `);
+  const countAggregatedNewsStmt = db.prepare(`
+    SELECT COUNT(*) AS cnt FROM aggregated_news_articles
+  `);
+  const listAggregatedNewsAllStmt = db.prepare(`
+    SELECT * FROM aggregated_news_articles
+    ORDER BY is_breaking DESC, published_at DESC, curation_score DESC
+    LIMIT ?
+  `);
+  const listAggregatedNewsBySectionStmt = db.prepare(`
+    SELECT * FROM aggregated_news_articles
+    WHERE section_key = ?
+    ORDER BY is_breaking DESC, published_at DESC, curation_score DESC
+    LIMIT ?
+  `);
+  const sectionCountsAggregatedStmt = db.prepare(`
+    SELECT section_key, COUNT(*) AS cnt
+    FROM aggregated_news_articles
+    GROUP BY section_key
   `);
   const getByDateStmt = db.prepare(`
     SELECT * FROM daily_updates WHERE date_key = ? LIMIT 1
@@ -121,7 +172,71 @@ function createDailyUpdateService({
   let nextRunIso = null;
   let lastRunStatus = null;
   let lastCuratedBatch = null;
+  let lastWeatherAlertCheck = null;
   let totalRuns = 0;
+
+  function persistAggregatedNewsToSqlite(articles = [], { dateKey, fetchedAt }) {
+    let upserted = 0;
+    for (const art of Array.isArray(articles) ? articles : []) {
+      if (!art || !art.title) continue;
+      const category = art.category && NEWS_SECTIONS.includes(art.category)
+        ? art.category
+        : classifyBalasoreNewsSection(art.title, art.summary || '');
+      const sectionKey = normalizeNewsSectionKey(category);
+      const id = String(art.id || `agg_${Date.now()}_${upserted}`);
+      upsertAggregatedNewsStmt.run(
+        id,
+        String(art.title).trim(),
+        String(art.summary || art.title).trim().slice(0, 320),
+        String(art.source || 'Balasore News Desk').trim(),
+        category,
+        sectionKey,
+        String(art.region || 'BALASORE_DISTRICT'),
+        String(art.url || '').trim(),
+        art.imageUrl || null,
+        String(art.publishedAt || fetchedAt),
+        String(fetchedAt),
+        String(dateKey),
+        art.isBreaking ? 1 : 0,
+        Number.isFinite(Number(art.curationScore)) ? Math.round(Number(art.curationScore)) : 65
+      );
+      upserted += 1;
+    }
+    const totalStored = Number(countAggregatedNewsStmt.get()?.cnt || 0);
+    return { upsertedCount: upserted, totalStored };
+  }
+
+  function detectDailySevereWeatherChange(previousDaily, currentWeather) {
+    if (!currentWeather) {
+      return { changed: false, escalated: false, summary: 'No current weather available' };
+    }
+    const prevWeather = previousDaily?.weather || null;
+    const prevLevel = String(prevWeather?.alert?.level || 'NORMAL').toUpperCase();
+    const currLevel = String(currentWeather?.alert?.level || 'NORMAL').toUpperCase();
+    const rank = { NORMAL: 0, ADVISORY: 1, WARNING: 2, URGENT: 3, CRITICAL: 4, CYCLONE_ALERT: 4, SEVERE: 4 };
+    const prevRank = rank[prevLevel] ?? 0;
+    const currRank = rank[currLevel] ?? 0;
+    const tempDelta = prevWeather && Number.isFinite(Number(prevWeather.temperatureC)) && Number.isFinite(Number(currentWeather.temperatureC))
+      ? Number((Number(currentWeather.temperatureC) - Number(prevWeather.temperatureC)).toFixed(1))
+      : 0;
+    const windDelta = prevWeather && Number.isFinite(Number(prevWeather.windSpeedKmh)) && Number.isFinite(Number(currentWeather.windSpeedKmh))
+      ? Number((Number(currentWeather.windSpeedKmh) - Number(prevWeather.windSpeedKmh)).toFixed(1))
+      : 0;
+    const escalated = currRank > prevRank && currRank >= 2;
+    const severeActive = Boolean(currentWeather?.alert?.isSevere) || currRank >= 2;
+    return {
+      changed: escalated || Math.abs(tempDelta) >= 4 || Math.abs(windDelta) >= 15,
+      escalated,
+      severeActive,
+      previousLevel: prevLevel,
+      currentLevel: currLevel,
+      temperatureDeltaC: tempDelta,
+      windSpeedDeltaKmh: windDelta,
+      summary: severeActive
+        ? `Severe weather change (${prevLevel} -> ${currLevel}): ${currentWeather?.alert?.title || currentWeather?.condition || 'Alert active'}`
+        : `Normal coastal trend (ΔT ${tempDelta >= 0 ? '+' : ''}${tempDelta}°C, ΔWind ${windDelta >= 0 ? '+' : ''}${windDelta} km/h)`,
+    };
+  }
 
   function hydrateRow(row) {
     if (!row) return null;
@@ -157,6 +272,11 @@ function createDailyUpdateService({
     const rawArticles = Array.isArray(newsResult?.articles) ? newsResult.articles : [];
     const curatedArticles = curateRegionalBalasoreNews(rawArticles, { maxArticles: 30 });
 
+    const sqliteNewsResult = persistAggregatedNewsToSqlite(curatedArticles, {
+      dateKey,
+      fetchedAt: newsResult?.fetchedAt || safeNow.toISOString(),
+    });
+
     let mongoResult = {
       upsertedCount: curatedArticles.length,
       totalStored: curatedArticles.length,
@@ -180,6 +300,9 @@ function createDailyUpdateService({
       trigger,
       provider: newsResult?.provider || 'Balasore Regional RSS & Web Scraper',
       collection: 'NewsArticles',
+      sqliteTable: 'aggregated_news_articles',
+      sqliteUpsertedCount: sqliteNewsResult.upsertedCount,
+      sqliteTotalStored: sqliteNewsResult.totalStored,
       upsertedCount: mongoResult.upsertedCount,
       totalStoredInMongo: mongoResult.totalStored,
       curatedCount: curatedArticles.length,
@@ -192,6 +315,102 @@ function createDailyUpdateService({
     };
 
     return lastCuratedBatch;
+  }
+
+  /**
+   * Dedicated daily severe weather change check worker.
+   * Compares live Balasore weather with the previous stored snapshot and triggers
+   * automated push notifications via weatherAlertService when severe weather alerts are issued.
+   */
+  async function runDailySevereWeatherCheck({
+    trigger = 'DAILY_WEATHER_CHANGE_WORKER',
+    weatherOverride = null,
+    forceNotify = false,
+  } = {}) {
+    const previousDaily = getLatestDailyUpdate();
+    const weather = weatherOverride || (typeof weatherFetcher === 'function' ? await weatherFetcher({ bypassCache: true }) : null);
+    if (!weather) {
+      throw new Error('weatherFetcher is not configured for daily severe weather checks');
+    }
+    const changeAnalysis = detectDailySevereWeatherChange(previousDaily, weather);
+    let dispatchResult = null;
+    if (weatherAlertService && typeof weatherAlertService.evaluateAndDispatch === 'function') {
+      dispatchResult = await weatherAlertService.evaluateAndDispatch({
+        weatherOverride: weather,
+        forceNotify: Boolean(forceNotify || changeAnalysis.escalated),
+      });
+      if (dispatchResult?.alert && mongoStore && typeof mongoStore.upsertWeatherAlert === 'function') {
+        await mongoStore.upsertWeatherAlert(dispatchResult.alert).catch(() => {});
+      }
+    }
+    lastWeatherAlertCheck = {
+      trigger,
+      checkedAt: new Date().toISOString(),
+      location: weather.location || 'Balasore, Odisha',
+      provider: weather.provider || 'OpenWeatherMap Live API',
+      changeAnalysis,
+      pushNotificationDispatched: Boolean(dispatchResult?.dispatched),
+      dispatchResult,
+    };
+    return lastWeatherAlertCheck;
+  }
+
+  function queryAggregatedNews({ section = 'ALL', query = '', limit = 30 } = {}) {
+    const safeLimit = Math.max(1, Math.min(100, Math.round(Number(limit) || 30)));
+    const normalizedSection = normalizeNewsSectionKey(section);
+    const q = String(query || '').trim().toLowerCase();
+    const rawRows = normalizedSection === 'ALL'
+      ? listAggregatedNewsAllStmt.all(q ? 100 : safeLimit)
+      : listAggregatedNewsBySectionStmt.all(normalizedSection, q ? 100 : safeLimit);
+
+    const mapped = rawRows.map((row) => ({
+      id: row.id,
+      title: row.title,
+      summary: row.summary,
+      source: row.source,
+      category: row.category,
+      sectionKey: row.section_key,
+      region: row.region,
+      url: row.article_url,
+      imageUrl: row.image_url,
+      publishedAt: row.published_at,
+      fetchedAt: row.fetched_at,
+      dateKey: row.date_key,
+      isBreaking: Boolean(row.is_breaking),
+      curationScore: row.curation_score,
+    }));
+
+    const filtered = q
+      ? mapped.filter((art) =>
+          `${art.title} ${art.summary} ${art.source} ${art.category} ${art.region}`.toLowerCase().includes(q)
+        ).slice(0, safeLimit)
+      : mapped;
+
+    const counts = {
+      ALL: Number(countAggregatedNewsStmt.get()?.cnt || 0),
+      LOCAL: 0,
+      POLITICS: 0,
+      EVENTS: 0,
+      COMMUNITY: 0,
+      WEATHER: 0,
+      SPORTS: 0,
+      TOURISM: 0,
+    };
+    for (const r of sectionCountsAggregatedStmt.all()) {
+      if (Object.prototype.hasOwnProperty.call(counts, r.section_key)) {
+        counts[r.section_key] = Number(r.cnt || 0);
+      }
+    }
+
+    return {
+      section: normalizedSection,
+      query: q,
+      sections: NEWS_SECTIONS,
+      sectionCounts: counts,
+      totalStored: counts.ALL,
+      count: filtered.length,
+      articles: filtered,
+    };
   }
 
   async function runDailySync({
@@ -234,9 +453,17 @@ function createDailyUpdateService({
       throw new Error('Daily sync failed: both weather and RSS news feeds were unreachable');
     }
 
+    const previousDaily = getLatestDailyUpdate();
     const parsedWeather = weatherResult ? parseOpenWeatherMapPayload(weatherResult) : null;
     const rawArticles = Array.isArray(newsResult?.articles) ? newsResult.articles : [];
     const curatedArticles = curateRegionalBalasoreNews(rawArticles, { maxArticles: 30 });
+
+    const sqliteNewsSaved = curatedArticles.length > 0
+      ? persistAggregatedNewsToSqlite(curatedArticles, {
+          dateKey,
+          fetchedAt: newsResult?.fetchedAt || safeNow.toISOString(),
+        })
+      : { upsertedCount: 0, totalStored: Number(countAggregatedNewsStmt.get()?.cnt || 0) };
 
     let mongoNewsUpserted = 0;
     let mongoNewsTotalStored = 0;
@@ -246,6 +473,32 @@ function createDailyUpdateService({
       });
       mongoNewsUpserted = savedNews.upsertedCount || 0;
       mongoNewsTotalStored = savedNews.totalStored || 0;
+    }
+
+    // Evaluate severe weather changes on every daily sync and dispatch push alerts automatically
+    const weatherChangeAnalysis = detectDailySevereWeatherChange(previousDaily, weatherResult);
+    let dailySeverePushDispatch = null;
+    if (weatherResult && weatherAlertService && typeof weatherAlertService.evaluateAndDispatch === 'function') {
+      try {
+        dailySeverePushDispatch = await weatherAlertService.evaluateAndDispatch({
+          weatherOverride: weatherResult,
+          forceNotify: weatherChangeAnalysis.escalated,
+        });
+        if (dailySeverePushDispatch?.alert && mongoStore && typeof mongoStore.upsertWeatherAlert === 'function') {
+          await mongoStore.upsertWeatherAlert(dailySeverePushDispatch.alert).catch(() => {});
+        }
+        lastWeatherAlertCheck = {
+          trigger,
+          checkedAt: safeNow.toISOString(),
+          location: weatherResult.location || 'Balasore, Odisha',
+          provider: weatherResult.provider || 'OpenWeatherMap Live API',
+          changeAnalysis: weatherChangeAnalysis,
+          pushNotificationDispatched: Boolean(dailySeverePushDispatch?.dispatched),
+          dispatchResult: dailySeverePushDispatch,
+        };
+      } catch (err) {
+        errors.push({ source: 'weather_alert_dispatch', message: err.message });
+      }
     }
 
     const sourceAudit = [
@@ -277,6 +530,19 @@ function createDailyUpdateService({
       trigger,
       generatedAt: safeNow.toISOString(),
     });
+
+    organized.severeWeatherWorker = {
+      changeAnalysis: weatherChangeAnalysis,
+      pushNotificationDispatched: Boolean(dailySeverePushDispatch?.dispatched),
+      dispatchReason: dailySeverePushDispatch?.reason || (dailySeverePushDispatch?.dispatched ? 'DISPATCHED' : 'NO_ALERT_SERVICE'),
+      recipientsNotified: dailySeverePushDispatch?.recipientsNotified || 0,
+    };
+
+    organized.sqliteNewsPersistence = {
+      table: 'aggregated_news_articles',
+      upsertedCount: sqliteNewsSaved.upsertedCount,
+      totalStored: sqliteNewsSaved.totalStored,
+    };
 
     organized.mongoPersistence = {
       collectionsUpdated: ['DailyNewsWeatherUpdates', 'NewsArticles'],
@@ -434,6 +700,8 @@ function createDailyUpdateService({
       nextScheduledAt: schedulerRunning ? (nextRunIso || next.nextRunIso) : next.nextRunIso,
       totalRuns,
       lastRunStatus,
+      lastWeatherAlertCheck,
+      sqliteAggregatedNewsCount: Number(countAggregatedNewsStmt.get()?.cnt || 0),
     };
   }
 
@@ -445,6 +713,8 @@ function createDailyUpdateService({
   return {
     runDailySync,
     runDailyCuratedNewsJob,
+    runDailySevereWeatherCheck,
+    queryAggregatedNews,
     getLatestDailyUpdate,
     getLatestCuratedNewsBatch,
     getDailyUpdateByDate,

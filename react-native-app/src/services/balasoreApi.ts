@@ -3,6 +3,7 @@ import { Platform } from 'react-native';
 import {
   BalasoreDashboardBundle,
   BalasoreWeatherSnapshot,
+  CompactForecastDay,
   GpsCoordinate,
   NewsArticle,
   TouristHotspot,
@@ -155,6 +156,13 @@ export const FALLBACK_WEATHER: BalasoreWeatherSnapshot = {
   nextLowTideTime: '10:05 AM IST',
   nextLowTideAlertTime: '09:35 AM IST',
   upcomingTides: buildFallbackUpcomingTides(),
+  dailyForecast: [
+    { id: 'bls-f-0', dayName: 'Today', condition: 'Coastal Breeze', tempMaxC: 32, tempMinC: 25, precipProbabilityPercent: 30, windSpeedKmh: 24 },
+    { id: 'bls-f-1', dayName: 'Tmrw', condition: 'Partly Cloudy', tempMaxC: 31, tempMinC: 25, precipProbabilityPercent: 40, windSpeedKmh: 20 },
+    { id: 'bls-f-2', dayName: 'Day 3', condition: 'Passing Showers', tempMaxC: 30, tempMinC: 24, precipProbabilityPercent: 65, windSpeedKmh: 26 },
+    { id: 'bls-f-3', dayName: 'Day 4', condition: 'Sunny & Humid', tempMaxC: 33, tempMinC: 25, precipProbabilityPercent: 15, windSpeedKmh: 16 },
+    { id: 'bls-f-4', dayName: 'Day 5', condition: 'Sea Breeze', tempMaxC: 32, tempMinC: 24, precipProbabilityPercent: 20, windSpeedKmh: 18 },
+  ],
   alerts: [
     {
       id: 'owm-bls-coastal-1',
@@ -972,10 +980,16 @@ async function fetchJsonWithTimeout<T>(url: string, timeoutMs = 4500): Promise<T
   }
 }
 
-export async function fetchBalasoreNews(): Promise<{ articles: NewsArticle[]; isLive: boolean }> {
-  const rssPayload = await fetchJsonWithTimeout<{ articles?: Array<Record<string, unknown>> }>(
-    `${API_BASE_URL}/api/rss/balasore?limit=20`
+export async function fetchBalasoreNews(section = 'ALL'): Promise<{ articles: NewsArticle[]; isLive: boolean }> {
+  const sectionQuery = section && section !== 'ALL' ? `&section=${encodeURIComponent(section)}` : '';
+  const aggregatedPayload = await fetchJsonWithTimeout<{ articles?: Array<Record<string, unknown>> }>(
+    `${API_BASE_URL}/api/news/aggregated?limit=25${sectionQuery}`
   );
+  const rssPayload = aggregatedPayload?.articles?.length
+    ? aggregatedPayload
+    : await fetchJsonWithTimeout<{ articles?: Array<Record<string, unknown>> }>(
+        `${API_BASE_URL}/api/rss/balasore?limit=20`
+      );
   const newsPayload =
     rssPayload?.articles?.length
       ? rssPayload
@@ -996,7 +1010,7 @@ export async function fetchBalasoreNews(): Promise<{ articles: NewsArticle[]; is
     title: String(item.title || 'Baleshwar 360 Update'),
     summary: String(item.summary || item.description || 'Latest verified district news from Baleshwar.'),
     source: String(item.source || 'Baleshwar 360 Desk'),
-    category: (['Local News', 'Weather', 'Politics', 'Sports', 'Tourism', 'Community Updates'].includes(
+    category: (['Local News', 'Weather', 'Politics', 'Events', 'Sports', 'Tourism', 'Community Updates'].includes(
       String(item.category || '')
     )
       ? String(item.category)
@@ -1006,6 +1020,36 @@ export async function fetchBalasoreNews(): Promise<{ articles: NewsArticle[]; is
     isBreaking: Boolean(item.isBreaking),
   }));
   return { articles: normalized, isLive: true };
+}
+
+export async function triggerDailySevereWeatherCheck(forceNotify = false): Promise<{
+  checked: boolean;
+  pushNotificationDispatched: boolean;
+  summary: string;
+}> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 5000);
+  try {
+    const res = await fetch(`${API_BASE_URL}/api/weather/daily-severe-check`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ forceNotify }),
+      signal: controller.signal,
+    });
+    if (!res.ok) {
+      return { checked: false, pushNotificationDispatched: false, summary: 'Weather alert worker unavailable' };
+    }
+    const json = (await res.json()) as Record<string, any>;
+    return {
+      checked: true,
+      pushNotificationDispatched: Boolean(json.pushNotificationDispatched),
+      summary: String(json.changeAnalysis?.summary || 'Daily severe weather check completed'),
+    };
+  } catch {
+    return { checked: false, pushNotificationDispatched: false, summary: 'Offline — cached alerts active' };
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 export async function fetchBalasoreWeatherSnapshot(): Promise<{
@@ -1077,6 +1121,17 @@ export async function fetchBalasoreWeatherSnapshot(): Promise<{
       };
     });
 
+  const rawDaily: Array<Record<string, any>> = Array.isArray(w.dailyForecast) ? w.dailyForecast : [];
+  const parsedDailyForecast: CompactForecastDay[] = rawDaily.slice(0, 5).map((item, idx) => ({
+    id: String(item.date || `daily-${idx}`),
+    dayName: idx === 0 ? 'Today' : String(item.dayName || `D+${idx}`).slice(0, 5),
+    condition: String(item.condition || 'Coastal Breeze'),
+    tempMaxC: Math.round(Number(item.tempMaxC ?? item.tempMax ?? 32)),
+    tempMinC: Math.round(Number(item.tempMinC ?? item.tempMin ?? 25)),
+    precipProbabilityPercent: Math.round(Number(item.precipProbabilityPercent ?? item.popPercent ?? 20)),
+    windSpeedKmh: Math.round(Number(item.windSpeedKmh ?? 18)),
+  }));
+
   return {
     isLive: true,
     weather: {
@@ -1107,6 +1162,7 @@ export async function fetchBalasoreWeatherSnapshot(): Promise<{
           FALLBACK_WEATHER.nextLowTideAlertTime
       ),
       upcomingTides: parsedUpcoming.length > 0 ? parsedUpcoming : buildFallbackUpcomingTides(),
+      dailyForecast: parsedDailyForecast.length > 0 ? parsedDailyForecast : FALLBACK_WEATHER.dailyForecast,
       alerts,
       updatedAt: new Date().toISOString(),
     },

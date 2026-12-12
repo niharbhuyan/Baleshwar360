@@ -1,5 +1,7 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Animated,
+  Easing,
   Image,
   Pressable,
   RefreshControl,
@@ -70,7 +72,10 @@ export function BalasoreDashboardScreen({ navigation }: Props) {
   const [userCoord, setUserCoord] = useState<GpsCoordinate | null>(null);
   const [gpsLabel, setGpsLabel] = useState('Tap for GPS');
   const [selectedCategory, setSelectedCategory] = useState<HotspotCategory>('All');
+  const [selectedForecastDayIdx, setSelectedForecastDayIdx] = useState(0);
   const [refreshing, setRefreshing] = useState(false);
+  const liveDotPulse = useRef(new Animated.Value(1)).current;
+  const forecastSlideAnim = useRef(new Animated.Value(0)).current;
   const [bundle, setBundle] = useState<BalasoreDashboardBundle>(() => ({
     weather: FALLBACK_WEATHER,
     topHotspots: FALLBACK_HOTSPOTS.slice(0, 6).map(enrichHotspotWithHistory),
@@ -80,6 +85,35 @@ export function BalasoreDashboardScreen({ navigation }: Props) {
     firebaseSyncActive: false,
     lastSyncedAt: new Date().toISOString(),
   }));
+
+  useEffect(() => {
+    const pulseLoop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(liveDotPulse, {
+          toValue: 1.45,
+          duration: 900,
+          easing: Easing.inOut(Easing.ease),
+          useNativeDriver: true,
+        }),
+        Animated.timing(liveDotPulse, {
+          toValue: 1,
+          duration: 900,
+          easing: Easing.inOut(Easing.ease),
+          useNativeDriver: true,
+        }),
+      ])
+    );
+    pulseLoop.start();
+    Animated.timing(forecastSlideAnim, {
+      toValue: 1,
+      duration: 280,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: true,
+    }).start();
+    return () => {
+      pulseLoop.stop();
+    };
+  }, [forecastSlideAnim, liveDotPulse]);
 
   const loadDashboard = useCallback(async (coordOverride?: GpsCoordinate | null) => {
     setRefreshing(true);
@@ -169,10 +203,13 @@ export function BalasoreDashboardScreen({ navigation }: Props) {
       {/* Status & GPS Header Strip */}
       <View style={styles.topStatusRow}>
         <View style={styles.liveStatusPill}>
-          <View
+          <Animated.View
             style={[
               styles.statusDot,
-              { backgroundColor: bundle.isWeatherLive ? CoastalColors.emerald : CoastalColors.amber },
+              {
+                backgroundColor: bundle.isWeatherLive ? CoastalColors.emerald : CoastalColors.amber,
+                transform: [{ scale: liveDotPulse }],
+              },
             ]}
           />
           <Text style={styles.liveStatusText}>
@@ -241,6 +278,78 @@ export function BalasoreDashboardScreen({ navigation }: Props) {
             <Text style={styles.statVal}>{weather.nextLowTideTime}</Text>
           </View>
         </View>
+
+        {/* Compact 5-Day Forecast Strip */}
+        {weather.dailyForecast && weather.dailyForecast.length > 0 && (
+          <Animated.View
+            style={[
+              styles.compactForecastWrap,
+              {
+                opacity: forecastSlideAnim,
+                transform: [
+                  {
+                    translateY: forecastSlideAnim.interpolate({
+                      inputRange: [0, 1],
+                      outputRange: [12, 0],
+                    }),
+                  },
+                ],
+              },
+            ]}
+            testID="dashboard_compact_forecast_strip"
+          >
+            <View style={styles.compactForecastRow}>
+              {weather.dailyForecast.slice(0, 5).map((day, idx) => {
+                const isSelected = idx === Math.min(selectedForecastDayIdx, weather.dailyForecast!.length - 1);
+                const condLower = day.condition.toLowerCase();
+                const iconName =
+                  condLower.includes('thunder') || condLower.includes('storm')
+                    ? 'thunderstorm-outline'
+                    : condLower.includes('rain') || condLower.includes('shower') || day.precipProbabilityPercent >= 55
+                      ? 'rainy-outline'
+                      : condLower.includes('cloud')
+                        ? 'partly-sunny-outline'
+                        : 'sunny-outline';
+                return (
+                  <Pressable
+                    key={day.id}
+                    onPress={() => setSelectedForecastDayIdx(idx)}
+                    style={[
+                      styles.compactForecastChip,
+                      isSelected && styles.compactForecastChipActive,
+                    ]}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${day.dayName} forecast ${day.condition}, high ${day.tempMaxC} low ${day.tempMinC}`}
+                    testID={`dashboard_forecast_day_${idx}`}
+                  >
+                    <Text style={styles.compactForecastDay}>{day.dayName}</Text>
+                    <Ionicons
+                      name={iconName}
+                      size={16}
+                      color={isSelected ? '#7DD3FC' : '#E0F2FE'}
+                    />
+                    <Text style={styles.compactForecastTemp}>
+                      {day.tempMaxC}°/{day.tempMinC}°
+                    </Text>
+                    <Text style={styles.compactForecastRain}>
+                      {day.precipProbabilityPercent}%
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+            {(() => {
+              const activeDay = weather.dailyForecast[
+                Math.min(selectedForecastDayIdx, weather.dailyForecast.length - 1)
+              ];
+              return activeDay ? (
+                <Text style={styles.compactForecastNote} numberOfLines={1}>
+                  {activeDay.dayName}: {activeDay.condition} • Rain {activeDay.precipProbabilityPercent}% • Wind {activeDay.windSpeedKmh} km/h
+                </Text>
+              ) : null;
+            })()}
+          </Animated.View>
+        )}
 
         {/* Coastal Tide Window Progress Strip */}
         <View style={styles.tideWindowStrip}>
@@ -607,6 +716,55 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     color: CoastalColors.white,
     marginTop: 2,
+  },
+  compactForecastWrap: {
+    backgroundColor: 'rgba(255,255,255,0.09)',
+    borderRadius: Radii.md,
+    padding: Spacing.sm,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.16)',
+    gap: 6,
+  },
+  compactForecastRow: {
+    flexDirection: 'row',
+    gap: 6,
+  },
+  compactForecastChip: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 7,
+    paddingHorizontal: 3,
+    borderRadius: Radii.sm,
+    backgroundColor: 'rgba(255,255,255,0.08)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.12)',
+    gap: 3,
+  },
+  compactForecastChipActive: {
+    backgroundColor: 'rgba(125,211,252,0.22)',
+    borderColor: '#7DD3FC',
+  },
+  compactForecastDay: {
+    fontSize: 10.5,
+    fontWeight: '700',
+    color: '#E0F2FE',
+  },
+  compactForecastTemp: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: CoastalColors.white,
+  },
+  compactForecastRain: {
+    fontSize: 9.5,
+    fontWeight: '700',
+    color: '#BAE6FD',
+  },
+  compactForecastNote: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: '#E0F2FE',
+    textAlign: 'center',
   },
   sectionBlock: {
     gap: Spacing.sm,

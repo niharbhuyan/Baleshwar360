@@ -161,6 +161,7 @@ import com.example.ui.components.BalasoreExploreMapSection
 import com.example.ui.components.BalasoreFiveDayForecastWeatherWidget
 import com.example.ui.components.BalasoreOpenWeatherSummaryWidget
 import com.example.ui.components.BalasoreSevenDayWeatherTrendsRechartsCard
+import com.example.ui.components.CompactWeatherForecastWidget
 import com.example.ui.components.BaleshwarEventCalendarCard
 import com.example.ui.components.ChandipurTidalAnalyticsDashboard
 import com.example.ui.components.ChandipurTideScheduleCard
@@ -484,6 +485,29 @@ fun TourismScreen(
                 isOdia = isOdia,
                 onOpenDetails = onNavigateToWeather,
                 modifier = Modifier.padding(horizontal = 16.dp)
+            )
+        }
+
+        // 1-CompactForecast. Compact At-a-Glance Dashboard Weather Forecast Widget
+        item {
+            CompactWeatherForecastWidget(
+                currentWeather = weather,
+                openWeatherForecast = openWeatherSevenDayForecast,
+                fallbackForecastDays = forecastDays,
+                language = language,
+                isFahrenheit = isFahrenheit,
+                isLoading = isOpenWeatherLoading,
+                selectedDayIndex = selectedForecastIndex,
+                onSelectDay = onSelectForecastDay,
+                onToggleTempUnit = onToggleTempUnit,
+                onRefresh = {
+                    onRefreshOpenWeather()
+                    onRefreshWeather()
+                },
+                onOpenFullWeather = onNavigateToWeather,
+                modifier = Modifier
+                    .padding(horizontal = 16.dp)
+                    .testTag("home_compact_weather_forecast_widget")
             )
         }
 

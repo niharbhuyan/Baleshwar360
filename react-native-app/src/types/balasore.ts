@@ -3,6 +3,7 @@ export type NewsCategory =
   | 'Local News'
   | 'Weather'
   | 'Politics'
+  | 'Events'
   | 'Sports'
   | 'Tourism'
   | 'Community Updates';
@@ -44,6 +45,16 @@ export interface UpcomingTideEvent {
   safeWalkNote: string;
 }
 
+export interface CompactForecastDay {
+  id: string;
+  dayName: string;
+  condition: string;
+  tempMaxC: number;
+  tempMinC: number;
+  precipProbabilityPercent: number;
+  windSpeedKmh: number;
+}
+
 export interface BalasoreWeatherSnapshot {
   location: string;
   temperatureC: number;
@@ -58,6 +69,7 @@ export interface BalasoreWeatherSnapshot {
   nextLowTideTime: string;
   nextLowTideAlertTime: string;
   upcomingTides: UpcomingTideEvent[];
+  dailyForecast?: CompactForecastDay[];
   alerts: SevereWeatherAlert[];
   updatedAt: string;
 }

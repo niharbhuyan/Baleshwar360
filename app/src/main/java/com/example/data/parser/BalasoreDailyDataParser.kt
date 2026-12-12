@@ -626,6 +626,12 @@ object BalasoreDailyDataParser {
                 .any { lowered.contains(it) } -> {
                 "Defense" to (lowered.contains("test") || lowered.contains("alert"))
             }
+            listOf("election", "mla", "mp ", "minister", "assembly", "parliament", "bjd", "bjp", "congress", "politics", "political", "cabinet", "panchayat poll")
+                .any { lowered.contains(it) } -> "Politics" to false
+            listOf("exhibition", "book fair", "trade fair", "job fair", "cultural program", "concert", "seminar", "workshop", "mahotsav", "mela", "ratha yatra", "boita bandana", "raja parba", "utsav", "carnival", "local event")
+                .any { lowered.contains(it) } -> "Events" to false
+            listOf("community", "blood donation", "health camp", "vaccination", "ngo", "volunteer", "self-help", "farmers meet", "cleanliness drive", "swachh", "awareness camp", "welfare", "plantation", "scholarship")
+                .any { lowered.contains(it) } -> "Community" to false
             listOf("chandipur", "temple", "tourism", "kuldiha", "talasari", "panchalingeswar", "festival", "heritage")
                 .any { lowered.contains(it) } -> "Tourism" to false
             listOf("pothole", "drainage", "municipality", "road", "water supply", "electricity", "hospital", "railway", "train")

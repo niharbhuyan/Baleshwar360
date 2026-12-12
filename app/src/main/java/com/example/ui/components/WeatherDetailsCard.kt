@@ -1,7 +1,19 @@
 package com.example.ui.components
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -36,8 +48,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -51,12 +65,15 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
 import com.example.data.model.AppLanguage
 import com.example.data.model.BalasoreForecastDay
 import com.example.data.model.WeatherInfo
@@ -255,9 +272,50 @@ fun WeatherDetailsCard(
         else -> EmeraldGreen
     }
 
+    val density = LocalDensity.current
+    var cardEntered by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { cardEntered = true }
+    val cardAlpha by animateFloatAsState(
+        targetValue = if (cardEntered) 1f else 0f,
+        animationSpec = tween(260, easing = FastOutSlowInEasing),
+        label = "weather_details_card_alpha"
+    )
+    val cardSlideY by animateFloatAsState(
+        targetValue = if (cardEntered) 0f else with(density) { 18.dp.toPx() },
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioLowBouncy,
+            stiffness = Spring.StiffnessMediumLow
+        ),
+        label = "weather_details_card_slide_y"
+    )
+
+    val gridPulseTransition = rememberInfiniteTransition(label = "weather_details_grid_pulse")
+    val tileIconPulse by gridPulseTransition.animateFloat(
+        initialValue = 1f,
+        targetValue = 1.07f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(1900, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "weather_details_tile_icon_pulse"
+    )
+    val todayGlowAlpha by gridPulseTransition.animateFloat(
+        initialValue = 0.25f,
+        targetValue = 0.65f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(1800, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "weather_details_today_glow_alpha"
+    )
+
     Card(
         modifier = modifier
             .fillMaxWidth()
+            .graphicsLayer {
+                alpha = cardAlpha
+                translationY = cardSlideY
+            }
             .testTag("weather_details_card"),
         shape = RoundedCornerShape(22.dp),
         border = BorderStroke(1.2.dp, OceanBlue.copy(alpha = 0.25f)),
@@ -556,8 +614,11 @@ fun WeatherDetailsCard(
                     firstRow.forEachIndexed { idx, day ->
                         ForecastGridDayTile(
                             day = day,
+                            staggerIndex = idx,
                             isSelected = safeSelectedIdx == idx,
                             isToday = idx == 0,
+                            pulseScale = tileIconPulse,
+                            todayGlowAlpha = todayGlowAlpha,
                             weekMin = weekMin,
                             tempSpan = tempSpan,
                             isFahrenheit = isFahrenheit,
@@ -580,8 +641,11 @@ fun WeatherDetailsCard(
                             val idx = offset + 4
                             ForecastGridDayTile(
                                 day = day,
+                                staggerIndex = idx,
                                 isSelected = safeSelectedIdx == idx,
                                 isToday = false,
+                                pulseScale = tileIconPulse,
+                                todayGlowAlpha = todayGlowAlpha,
                                 weekMin = weekMin,
                                 tempSpan = tempSpan,
                                 isFahrenheit = isFahrenheit,
@@ -594,44 +658,53 @@ fun WeatherDetailsCard(
                     }
                 }
 
-                // Selected Day Summary Strip
+                // Selected Day Summary Strip with smooth slide-in
                 forecastGrid.getOrNull(safeSelectedIdx)?.let { active ->
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = OceanBlue.copy(alpha = 0.09f),
-                        border = BorderStroke(1.dp, OceanBlue.copy(alpha = 0.22f)),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("weather_details_selected_day_summary")
-                    ) {
-                        Row(
+                    AnimatedContent(
+                        targetState = active,
+                        transitionSpec = {
+                            (fadeIn(tween(200)) + slideInVertically(tween(200)) { it / 3 }) togetherWith
+                                fadeOut(tween(120))
+                        },
+                        label = "weather_details_selected_day_transition"
+                    ) { dayCell ->
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = OceanBlue.copy(alpha = 0.09f),
+                            border = BorderStroke(1.dp, OceanBlue.copy(alpha = 0.22f)),
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 12.dp, vertical = 10.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
+                                .testTag("weather_details_selected_day_summary")
                         ) {
-                            Column(modifier = Modifier.weight(1f)) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = "${dayCell.dayName} (${dayCell.dateLabel}) • ${dayCell.condition}",
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 12.sp,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        text = "Humidity ${dayCell.humidityPct}% • Wind ${dayCell.windKmh.roundToInt()} km/h ${dayCell.windCardinal} • Rain ${dayCell.rainChancePct}%",
+                                        fontSize = 11.sp,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
                                 Text(
-                                    text = "${active.dayName} (${active.dateLabel}) • ${active.condition}",
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 12.sp,
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                Text(
-                                    text = "Humidity ${active.humidityPct}% • Wind ${active.windKmh.roundToInt()} km/h ${active.windCardinal} • Rain ${active.rainChancePct}%",
-                                    fontSize = 11.sp,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    text = "${formatDisplayTemp(dayCell.highC, isFahrenheit)} / ${formatDisplayTemp(dayCell.lowC, isFahrenheit)}",
+                                    fontWeight = FontWeight.ExtraBold,
+                                    fontSize = 13.sp,
+                                    color = OceanBlueDark
                                 )
                             }
-                            Text(
-                                text = "${formatDisplayTemp(active.highC, isFahrenheit)} / ${formatDisplayTemp(active.lowC, isFahrenheit)}",
-                                fontWeight = FontWeight.ExtraBold,
-                                fontSize = 13.sp,
-                                color = OceanBlueDark
-                            )
                         }
                     }
                 }
@@ -643,17 +716,64 @@ fun WeatherDetailsCard(
 @Composable
 private fun ForecastGridDayTile(
     day: WeatherDetailsDayCell,
+    staggerIndex: Int,
     isSelected: Boolean,
     isToday: Boolean,
+    pulseScale: Float,
+    todayGlowAlpha: Float,
     weekMin: Double,
     tempSpan: Double,
     isFahrenheit: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val density = LocalDensity.current
+    var hasEntered by remember(staggerIndex) { mutableStateOf(false) }
+    LaunchedEffect(staggerIndex) {
+        if (staggerIndex > 0) {
+            delay(staggerIndex * 40L)
+        }
+        hasEntered = true
+    }
+
+    val tileAlpha by animateFloatAsState(
+        targetValue = if (hasEntered) 1f else 0f,
+        animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing),
+        label = "grid_tile_alpha_$staggerIndex"
+    )
+    val tileSlideY by animateFloatAsState(
+        targetValue = if (hasEntered) 0f else with(density) { 14.dp.toPx() },
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioLowBouncy,
+            stiffness = Spring.StiffnessMedium
+        ),
+        label = "grid_tile_slide_y_$staggerIndex"
+    )
+    val tileSlideX by animateFloatAsState(
+        targetValue = if (hasEntered) 0f else with(density) { 8.dp.toPx() },
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioLowBouncy,
+            stiffness = Spring.StiffnessMedium
+        ),
+        label = "grid_tile_slide_x_$staggerIndex"
+    )
+    val selectionScale by animateFloatAsState(
+        targetValue = if (isSelected) 1.03f else 1f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMedium
+        ),
+        label = "grid_tile_select_scale_$staggerIndex"
+    )
+    val thermalBarReveal by animateFloatAsState(
+        targetValue = if (hasEntered) 1f else 0.05f,
+        animationSpec = tween(durationMillis = 360, easing = FastOutSlowInEasing),
+        label = "grid_tile_bar_reveal_$staggerIndex"
+    )
+
     val borderColor = when {
         isSelected -> OceanBlue
-        isToday -> OceanBlue.copy(alpha = 0.45f)
+        isToday -> OceanBlue.copy(alpha = todayGlowAlpha)
         else -> MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)
     }
     val bgColor = when {
@@ -662,10 +782,18 @@ private fun ForecastGridDayTile(
         else -> MaterialTheme.colorScheme.surface
     }
     val startFraction = ((day.lowC - weekMin) / tempSpan).toFloat().coerceIn(0f, 0.85f)
-    val rangeFraction = ((day.highC - day.lowC) / tempSpan).toFloat().coerceIn(0.15f, 1f - startFraction)
+    val rangeFraction = (((day.highC - day.lowC) / tempSpan).toFloat() * thermalBarReveal)
+        .coerceIn(0.08f, 1f - startFraction)
 
     Surface(
         modifier = modifier
+            .graphicsLayer {
+                alpha = tileAlpha
+                translationY = tileSlideY
+                translationX = tileSlideX
+                scaleX = selectionScale
+                scaleY = selectionScale
+            }
             .minimumInteractiveComponentSize()
             .clip(RoundedCornerShape(14.dp))
             .clickable(onClick = onClick),
@@ -695,7 +823,14 @@ private fun ForecastGridDayTile(
                 imageVector = conditionToIcon(day.condition),
                 contentDescription = day.condition,
                 tint = if (day.rainChancePct >= 50) OceanBlue else AmberGold,
-                modifier = Modifier.size(22.dp)
+                modifier = Modifier
+                    .size(22.dp)
+                    .graphicsLayer {
+                        if (isToday || isSelected) {
+                            scaleX = pulseScale
+                            scaleY = pulseScale
+                        }
+                    }
             )
             Text(
                 text = formatDisplayTemp(day.highC, isFahrenheit),
