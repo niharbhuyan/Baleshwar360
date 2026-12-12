@@ -269,8 +269,8 @@ object BalasoreCommunityForumRepository {
         _postsFlow.value = updatedList
         persistToPrefs(context, updatedList)
 
-        if (isOnline && updatedPost != null) {
-            pushPostToFirestore(context, updatedPost!!)
+        if (isOnline) {
+            updatedPost?.let { pushPostToFirestore(context, it) }
         }
         reply
     }

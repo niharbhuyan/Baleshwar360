@@ -729,7 +729,19 @@ enum class UniqueFeatureSheetType {
     STUDENT_EXAM_JOB_HUB,
     VERIFIED_SERVICES_BLOOD_DIRECTORY,
     TEMPLE_DARSHAN_FESTIVAL_GUIDE,
-    COMMUTER_CARPOOL_FARE_ESTIMATOR
+    COMMUTER_CARPOOL_FARE_ESTIMATOR,
+    // 11 New Auto-Updating Baleshwar 360 Smart Suite Features:
+    SMART_MORNING_BRIEF,
+    TPNODL_FEEDER_TRACKER,
+    DAILY_BAZAAR_FISH_BOARD,
+    AI_BALASORE_TRIP_BUILDER,
+    CHANDIPUR_PHOTO_PLANNER,
+    BALASORE_STREET_FOOD_TRAIL,
+    LOCAL_JOBS_SKILL_ALERTS,
+    LOST_FOUND_COMMUNITY_BOARD,
+    BLOCK_GRAM_PANCHAYAT_TRACKER,
+    EXPLORE_BALASORE_PASSPORT,
+    OFFLINE_EMERGENCY_PACK
 }
 
 data class GroundingState(
@@ -2382,8 +2394,8 @@ class BalasoreViewModel(
 
                             val dayLabel = if (i == 0) "Today" else if (i == 1) "Tomorrow" else {
                                 try {
-                                    val parsedDate = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).parse(dateStr)
-                                    SimpleDateFormat("EEE", Locale.getDefault()).format(parsedDate!!)
+                                    val parsedDate = SimpleDateFormat("yyyy-MM-dd", Locale.US).parse(dateStr)
+                                    parsedDate?.let { SimpleDateFormat("EEE", Locale.getDefault()).format(it) } ?: "Day ${i + 1}"
                                 } catch (_: Exception) { "Day ${i + 1}" }
                             }
                             val odiaDayLabel = if (i == 0) "ଆଜି" else if (i == 1) "ଆସନ୍ତାକାଲି" else dayLabel

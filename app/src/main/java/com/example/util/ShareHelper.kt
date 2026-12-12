@@ -106,7 +106,7 @@ object ShareHelper {
             val chooser = Intent.createChooser(fallbackIntent, "Share via WhatsApp").apply {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
-            context.startActivity(chooser)
+            runCatching { context.startActivity(chooser) }
         }
     }
 
@@ -171,7 +171,7 @@ object ShareHelper {
         val chooser = Intent.createChooser(sendIntent, "Share Baleshwar 360 Feature").apply {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
-        context.startActivity(chooser)
+        runCatching { context.startActivity(chooser) }
     }
 
     /**
@@ -195,7 +195,7 @@ object ShareHelper {
         val chooser = Intent.createChooser(sendIntent, "Share Baleshwar News").apply {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
-        context.startActivity(chooser)
+        runCatching { context.startActivity(chooser) }
     }
 
     /**
@@ -271,7 +271,7 @@ object ShareHelper {
         val chooser = Intent.createChooser(sendIntent, "Share Emergency Alert").apply {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
-        context.startActivity(chooser)
+        runCatching { context.startActivity(chooser) }
     }
 
     /**
@@ -334,7 +334,7 @@ object ShareHelper {
         val chooser = Intent.createChooser(sendIntent, "Share Weather Alert").apply {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
-        context.startActivity(chooser)
+        runCatching { context.startActivity(chooser) }
     }
 
     /**
@@ -378,7 +378,7 @@ object ShareHelper {
         val chooser = Intent.createChooser(sendIntent, "Share Coastal Defense Advisory").apply {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
-        context.startActivity(chooser)
+        runCatching { context.startActivity(chooser) }
     }
 
     /**
@@ -409,7 +409,7 @@ object ShareHelper {
         val chooser = Intent.createChooser(sendIntent, "Share Chandipur Tide Alert").apply {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
-        context.startActivity(chooser)
+        runCatching { context.startActivity(chooser) }
     }
 
     /**
@@ -442,7 +442,7 @@ object ShareHelper {
         val chooser = Intent.createChooser(sendIntent, "Share Emergency Helpline").apply {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
-        context.startActivity(chooser)
+        runCatching { context.startActivity(chooser) }
     }
 
     /**
@@ -478,7 +478,7 @@ object ShareHelper {
         val chooser = Intent.createChooser(sendIntent, "Share River Flood Advisory").apply {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
-        context.startActivity(chooser)
+        runCatching { context.startActivity(chooser) }
     }
 
     /**

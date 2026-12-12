@@ -511,6 +511,18 @@ fun TourismScreen(
             )
         }
 
+        // 1-SmartMorningBrief. 6:30 AM Audio & Digest Card + 11 Auto-Updating Smart Suite Launcher
+        item {
+            com.example.ui.components.SmartMorningBriefCard(
+                language = language,
+                onOpenFeatureSheet = { targetSheet ->
+                    BalasoreHapticHelper.vibrateButtonClick(context)
+                    onOpenFeatureSheet(targetSheet)
+                },
+                modifier = Modifier.padding(horizontal = 16.dp)
+            )
+        }
+
         // 1-Panjika. Live Auto-Updating Odia Calendar & Multi-Edition Panjika Card
         item {
             OdiaCalendarPanjikaDashboardCard(
@@ -952,7 +964,12 @@ fun TourismScreen(
                                             putExtra(Intent.EXTRA_SUBJECT, "Visit ${spot.name} in Baleshwar")
                                             putExtra(Intent.EXTRA_TEXT, shareText)
                                         }
-                                        context.startActivity(Intent.createChooser(sendIntent, "Share ${spot.name}"))
+                                        runCatching {
+                                            context.startActivity(
+                                                Intent.createChooser(sendIntent, "Share ${spot.name}")
+                                                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                            )
+                                        }
                                     },
                                     modifier = Modifier
                                         .minimumInteractiveComponentSize()
@@ -1977,10 +1994,12 @@ fun TourismScreen(
                             putExtra(Intent.EXTRA_SUBJECT, detailSpot.name)
                             putExtra(Intent.EXTRA_TEXT, shareText)
                         }
-                        context.startActivity(
-                            Intent.createChooser(sendIntent, "Share ${detailSpot.name}")
-                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                        )
+                        runCatching {
+                            context.startActivity(
+                                Intent.createChooser(sendIntent, "Share ${detailSpot.name}")
+                                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            )
+                        }
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = OceanBlue),
                     modifier = Modifier.testTag("hotspot_details_share_action_btn")
@@ -2991,7 +3010,12 @@ fun NewsDetailScreen(
                                     putExtra(Intent.EXTRA_SUBJECT, article.title)
                                     putExtra(Intent.EXTRA_TEXT, "📰 ${article.title}\n${article.snippet}\n🔗 Read more: $articleLink\n— Shared via Baleshwar 360")
                                 }
-                                context.startActivity(Intent.createChooser(sendIntent, "Share News Article"))
+                                runCatching {
+                                    context.startActivity(
+                                        Intent.createChooser(sendIntent, "Share News Article")
+                                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                    )
+                                }
                             },
                             modifier = Modifier.testTag("news_detail_share_button")
                         ) {
@@ -3065,7 +3089,12 @@ fun NewsDetailScreen(
                             "📰 ${article.title}\n${article.snippet}\n🔗 Link: $articleLink\n— Shared via Baleshwar 360"
                         )
                     }
-                    context.startActivity(Intent.createChooser(sendIntent, "Share Article Headline & Link"))
+                    runCatching {
+                        context.startActivity(
+                            Intent.createChooser(sendIntent, "Share Article Headline & Link")
+                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        )
+                    }
                 },
                 colors = ButtonDefaults.buttonColors(containerColor = OceanBlue),
                 shape = RoundedCornerShape(12.dp),

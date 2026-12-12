@@ -2215,5 +2215,34 @@ test('HTTP server serves exact AdMob /app-ads.txt record, /privacy, and /data-de
   }
 });
 
+test('GET /api/v1/balasore/pulse-pro-suite returns all 11 auto-updating features and 12 Balasore blocks', async () => {
+  const server = createServer({
+    weatherFetcher: async () => ({ temperatureC: 29.5, windSpeedKmh: 14.0 }),
+  });
+  await new Promise((resolve) => server.listen(0, resolve));
+  const { port } = server.address();
+
+  try {
+    const res = await fetch(`http://127.0.0.1:${port}/api/v1/balasore/pulse-pro-suite?block=remuna`);
+    assert.equal(res.status, 200);
+    const body = await res.json();
+    assert.equal(body.autoUpdateIntervalSeconds, 3600);
+    assert.equal(body.activeBlock.id, 'remuna');
+    assert.equal(body.modules.blocks.length, 12);
+    assert.ok(body.modules.morningBrief.headlines.length === 3);
+    assert.ok(body.modules.tpnodlFeeders.length >= 6);
+    assert.ok(body.modules.bazaarPrices.length >= 5);
+    assert.ok(body.modules.sunsetPhotoPlan.overlapScorePercent > 0);
+    assert.ok(body.modules.streetFoodTrail.length >= 4);
+    assert.ok(body.modules.localJobs.length >= 3);
+    assert.ok(body.modules.communityBoard.length >= 2);
+    assert.equal(body.modules.heritagePassport.totalStamps, 8);
+    assert.equal(body.modules.offlineEmergencyPack.ready, true);
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+  }
+});
+
+
 
 

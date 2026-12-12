@@ -113,7 +113,7 @@ import kotlin.math.roundToInt
 data class HighlightPhoto4kAsset(
     val id: String,
     val url4k: String,
-    @DrawableRes val fallbackDrawableRes: Int,
+    @param:DrawableRes val fallbackDrawableRes: Int,
     val captionEn: String,
     val captionOr: String,
     val resolutionLabel: String = "3840×2160 4K UHD"

@@ -359,6 +359,7 @@ class MainActivity : ComponentActivity() {
                         com.example.data.sync.BalasoreDynamicBackendSyncEngine.scheduleAutoUpdates(appCtx)
                         com.example.data.sync.OdiaCalendarPanjikaAutoUpdateEngine.scheduleAutoUpdates(appCtx)
                         com.example.data.sync.EnglishHindiCalendarAutoUpdateEngine.scheduleAutoUpdates(appCtx)
+                        com.example.data.sync.BalasorePulseProAutoEngine.scheduleAutoUpdates(appCtx)
                     } catch (t: Throwable) {
                         Log.w("MainActivity", "SyncManager schedulePeriodicSync fallback: ${t.message}")
                     }
@@ -3558,6 +3559,41 @@ fun BalasoreApp(
                         com.example.ui.features.nextgen.BalasoreSevenSuitesSheet(
                             language = uiState.language,
                             initialModuleIndex = moduleIdx,
+                            onClose = { viewModel.closeFeatureSheet() }
+                        )
+                    }
+                }
+                UniqueFeatureSheetType.SMART_MORNING_BRIEF,
+                UniqueFeatureSheetType.TPNODL_FEEDER_TRACKER,
+                UniqueFeatureSheetType.DAILY_BAZAAR_FISH_BOARD,
+                UniqueFeatureSheetType.AI_BALASORE_TRIP_BUILDER,
+                UniqueFeatureSheetType.CHANDIPUR_PHOTO_PLANNER,
+                UniqueFeatureSheetType.BALASORE_STREET_FOOD_TRAIL,
+                UniqueFeatureSheetType.LOCAL_JOBS_SKILL_ALERTS,
+                UniqueFeatureSheetType.LOST_FOUND_COMMUNITY_BOARD,
+                UniqueFeatureSheetType.BLOCK_GRAM_PANCHAYAT_TRACKER,
+                UniqueFeatureSheetType.EXPLORE_BALASORE_PASSPORT,
+                UniqueFeatureSheetType.OFFLINE_EMERGENCY_PACK -> {
+                    val pulseProIdx = when (uiState.activeFeatureSheet) {
+                        UniqueFeatureSheetType.SMART_MORNING_BRIEF -> 0
+                        UniqueFeatureSheetType.TPNODL_FEEDER_TRACKER -> 1
+                        UniqueFeatureSheetType.DAILY_BAZAAR_FISH_BOARD -> 2
+                        UniqueFeatureSheetType.AI_BALASORE_TRIP_BUILDER -> 3
+                        UniqueFeatureSheetType.CHANDIPUR_PHOTO_PLANNER -> 4
+                        UniqueFeatureSheetType.BALASORE_STREET_FOOD_TRAIL -> 5
+                        UniqueFeatureSheetType.LOCAL_JOBS_SKILL_ALERTS -> 6
+                        UniqueFeatureSheetType.LOST_FOUND_COMMUNITY_BOARD -> 7
+                        UniqueFeatureSheetType.BLOCK_GRAM_PANCHAYAT_TRACKER -> 8
+                        UniqueFeatureSheetType.EXPLORE_BALASORE_PASSPORT -> 9
+                        else -> 10
+                    }
+                    ModalBottomSheet(
+                        onDismissRequest = { viewModel.closeFeatureSheet() },
+                        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+                    ) {
+                        com.example.ui.features.nextgen.BalasorePulseProSuiteSheet(
+                            language = uiState.language,
+                            initialModuleIndex = pulseProIdx,
                             onClose = { viewModel.closeFeatureSheet() }
                         )
                     }

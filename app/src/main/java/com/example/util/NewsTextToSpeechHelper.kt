@@ -247,9 +247,10 @@ class NewsTextToSpeechHelper private constructor(context: Context) :
         applyLanguageSettings(newLanguage)
 
         // If currently speaking, re-trigger with the updated language text
-        if (_isSpeaking.value && _currentArticleId.value != null) {
+        val activeArticleId = _currentArticleId.value
+        if (_isSpeaking.value && activeArticleId != null) {
             speakArticle(
-                articleId = _currentArticleId.value!!,
+                articleId = activeArticleId,
                 title = title,
                 content = content,
                 language = newLanguage

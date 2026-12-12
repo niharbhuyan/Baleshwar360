@@ -231,7 +231,7 @@ object BalasoreOfflineTileCacheManager {
             val osmConfig = Configuration.getInstance()
             val osmPrefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             osmConfig.load(context, osmPrefs)
-            osmConfig.userAgentValue = context.packageName.ifBlank { "com.example.balasore360" }
+            osmConfig.userAgentValue = context.packageName.ifBlank { "com.niharsales.baleshwar360" }
 
             val baseDir = File(context.cacheDir, "osmdroid").apply { if (!exists()) mkdirs() }
             val tileCacheDir = File(baseDir, "tiles").apply { if (!exists()) mkdirs() }

@@ -11,6 +11,7 @@ import com.google.android.gms.common.GoogleApiAvailability
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import java.util.concurrent.atomic.AtomicBoolean
 
 object AdMobManager {
     private const val TAG = "AdMobManager"
@@ -78,9 +79,14 @@ object AdMobManager {
                 putExtra(android.content.Intent.EXTRA_SUBJECT, "Baleshwar 360 app-ads.txt record")
                 putExtra(android.content.Intent.EXTRA_TEXT, APP_ADS_TXT_RECORD)
             }
-            context.startActivity(android.content.Intent.createChooser(intent, "Share app-ads.txt snippet"))
+            val chooser = android.content.Intent.createChooser(intent, "Share app-ads.txt snippet").apply {
+                addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            context.startActivity(chooser)
         } catch (_: Throwable) {}
     }
+
+    private val initStarted = AtomicBoolean(false)
 
     @Volatile
     var isInitialized: Boolean = false
@@ -91,7 +97,7 @@ object AdMobManager {
         private set
 
     fun initialize(context: Context) {
-        if (isInitialized) return
+        if (isInitialized || !initStarted.compareAndSet(false, true)) return
 
         val appContext = context.applicationContext ?: context
 

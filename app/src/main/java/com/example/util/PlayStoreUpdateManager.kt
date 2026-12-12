@@ -1,7 +1,6 @@
 package com.example.util
 
 import android.app.Activity
-import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -222,19 +221,25 @@ class PlayStoreUpdateManager(private val context: Context) {
 
         fun openPlayStore(context: Context) {
             val pkg = PLAY_STORE_PACKAGE_NAME
-            try {
+            val launchedMarket = runCatching {
                 val intent = Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=$pkg")).apply {
                     addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 }
                 context.startActivity(intent)
-            } catch (_: ActivityNotFoundException) {
-                val webIntent = Intent(
-                    Intent.ACTION_VIEW,
-                    Uri.parse(PLAY_STORE_WEB_URL)
-                ).apply {
-                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }.isSuccess
+
+            if (!launchedMarket) {
+                runCatching {
+                    val webIntent = Intent(
+                        Intent.ACTION_VIEW,
+                        Uri.parse(PLAY_STORE_WEB_URL)
+                    ).apply {
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    }
+                    context.startActivity(webIntent)
+                }.onFailure { err ->
+                    Log.w("PlayStoreUpdateMgr", "Unable to open Play Store link: ${err.message}")
                 }
-                context.startActivity(webIntent)
             }
         }
     }

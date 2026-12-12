@@ -124,8 +124,8 @@ android {
         release {
             signingConfig = signingConfigs.getByName("release")
             isCrunchPngs = false
-            isMinifyEnabled = true
-            isShrinkResources = true
+            isMinifyEnabled = false
+            isShrinkResources = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
@@ -143,7 +143,6 @@ android {
         compose = true
         buildConfig = true
         aidl = false
-        renderScript = false
         resValues = false
         shaders = false
     }

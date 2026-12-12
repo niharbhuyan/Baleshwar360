@@ -103,6 +103,79 @@ fun BalasoreQuickHubSheet(
 
     val allSubMenuItems = remember(isOdia) {
         listOf(
+            // --- NEW 11-HUB AUTO-UPDATING SMART SUITE ---
+            QuickHubSubMenuItem(
+                id = "smart_morning_brief",
+                category = QuickHubMenuCategory.CIVIC_NEWS,
+                titleEn = "6:30 AM Smart Morning Brief",
+                titleOd = "୬:୩୦ ସକାଳ ସ୍ମାର୍ଟ ବ୍ରିଫ୍",
+                subtitleEn = "45s Audio Brief, Weather, Tides & Power",
+                subtitleOd = "ଅଡିଓ ବ୍ରିଫ୍, ପାଣିପାଗ ଓ ଭଟ୍ଟା ସମୟ",
+                badgeEn = "AUTO-SYNC",
+                icon = Icons.Default.WbSunny,
+                iconTint = Color(0xFF0284C7),
+                lightBg = Color(0xFFE0F2FE),
+                lightBorder = Color(0xFF7DD3FC),
+                testTag = "quick_hub_smart_morning_brief_btn",
+                onClickAction = {
+                    onDismiss()
+                    onOpenFeatureSheet(UniqueFeatureSheetType.SMART_MORNING_BRIEF)
+                }
+            ),
+            QuickHubSubMenuItem(
+                id = "ai_balasore_trip_builder",
+                category = QuickHubMenuCategory.COASTAL_WEATHER,
+                titleEn = "AI Balasore Trip Builder",
+                titleOd = "AI ବାଲେଶ୍ୱର ଭ୍ରମଣ ପ୍ଲାନର୍",
+                subtitleEn = "Tide-Timed & Temple-Darshan Plans",
+                subtitleOd = "ଭଟ୍ଟା ଓ ଦର୍ଶନ ଅନୁସାରେ ଭ୍ରମଣ ଯୋଜନା",
+                badgeEn = "GEMINI AI",
+                icon = Icons.Default.AutoAwesome,
+                iconTint = Color(0xFF7C3AED),
+                lightBg = Color(0xFFF3E8FF),
+                lightBorder = Color(0xFFD8B4FE),
+                testTag = "quick_hub_ai_trip_builder_btn",
+                onClickAction = {
+                    onDismiss()
+                    onOpenFeatureSheet(UniqueFeatureSheetType.AI_BALASORE_TRIP_BUILDER)
+                }
+            ),
+            QuickHubSubMenuItem(
+                id = "block_gram_panchayat_tracker",
+                category = QuickHubMenuCategory.CIVIC_NEWS,
+                titleEn = "12-Block & GP Tracker",
+                titleOd = "୧୨ ବ୍ଲକ୍ ଓ ଗ୍ରାମ ପଞ୍ଚାୟତ",
+                subtitleEn = "Pin Home Block for Local Alerts",
+                subtitleOd = "ନିଜ ବ୍ଲକ୍ ପିନ୍ କରି ଖବର ପାଆନ୍ତୁ",
+                badgeEn = "12 BLOCKS",
+                icon = Icons.Default.LocationCity,
+                iconTint = Color(0xFF0D9488),
+                lightBg = Color(0xFFCCFBF1),
+                lightBorder = Color(0xFF5EEAD4),
+                testTag = "quick_hub_block_tracker_btn",
+                onClickAction = {
+                    onDismiss()
+                    onOpenFeatureSheet(UniqueFeatureSheetType.BLOCK_GRAM_PANCHAYAT_TRACKER)
+                }
+            ),
+            QuickHubSubMenuItem(
+                id = "offline_emergency_pack",
+                category = QuickHubMenuCategory.TRANSIT_SOS,
+                titleEn = "1-Tap Offline Cyclone Pack",
+                titleOd = "୧-ଟ୍ୟାପ୍ ଅଫଲାଇନ୍ ପ୍ୟାକ୍",
+                subtitleEn = "Cache Shelters, Maps & Helplines",
+                subtitleOd = "ଆଶ୍ରୟସ୍ଥଳ, ମ୍ୟାପ୍ ଓ ହେଲ୍ପଲାଇନ୍ ସେଭ୍",
+                badgeEn = "OFFLINE SOS",
+                icon = Icons.Default.CloudDownload,
+                iconTint = Color(0xFFB91C1C),
+                lightBg = Color(0xFFFEE2E2),
+                lightBorder = Color(0xFFFCA5A5),
+                testTag = "quick_hub_offline_emergency_pack_btn",
+                onClickAction = {
+                    onDismiss()
+                    onOpenFeatureSheet(UniqueFeatureSheetType.OFFLINE_EMERGENCY_PACK)
+                }
+            ),
             // --- CIVIC & NEWS SUB-MENUS ---
             QuickHubSubMenuItem(
                 id = "civic_eye",
@@ -110,7 +183,7 @@ fun BalasoreQuickHubSheet(
                 titleEn = "Report Civic Issue",
                 titleOd = "ନାଗରିକ ସମସ୍ୟା ଜଣାନ୍ତୁ",
                 subtitleEn = "Multi-Category Picker & Geo-Tag",
-                subtitleOd = "ୱାର୍ଡ ସମସ୍ୟା ଓ ଫଟୋ ଅپଲୋଡ୍",
+                subtitleOd = "ୱାର୍ଡ ସମସ୍ୟା ଓ ଫଟୋ ଅପଲୋଡ୍",
                 badgeEn = "CIVIC EYE",
                 icon = Icons.Default.ReportProblem,
                 iconTint = Color(0xFFEA580C),
