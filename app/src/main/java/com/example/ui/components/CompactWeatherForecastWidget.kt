@@ -68,6 +68,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import android.appwidget.AppWidgetManager
+import android.content.ComponentName
+import android.os.Build
+import android.widget.Toast
+import androidx.compose.material.icons.automirrored.filled.AddToHomeScreen
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -80,8 +86,10 @@ import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.data.model.AppLanguage
 import com.example.data.model.BalasoreForecastDay
+import com.example.data.model.BalasoreForecastHour
 import com.example.data.model.WeatherInfo
 import com.example.data.remote.OpenWeatherDailyForecast
+import com.example.widget.BalasoreQuickRainTempWidgetProvider
 import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 
@@ -265,6 +273,7 @@ fun CompactWeatherForecastWidget(
     currentWeather: WeatherInfo,
     openWeatherForecast: List<OpenWeatherDailyForecast> = emptyList(),
     fallbackForecastDays: List<BalasoreForecastDay> = emptyList(),
+    hourlyForecast: List<BalasoreForecastHour> = emptyList(),
     language: AppLanguage = LocalAppLanguage.current.currentLanguage,
     isFahrenheit: Boolean = false,
     isLoading: Boolean = false,
@@ -273,8 +282,10 @@ fun CompactWeatherForecastWidget(
     onToggleTempUnit: () -> Unit = {},
     onRefresh: () -> Unit = {},
     onOpenFullWeather: () -> Unit = {},
+    onOpenWidgetStudio: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
     val isOdia = language == AppLanguage.ODIA || LocalAppLanguage.current.isOdia
     val days = remember(openWeatherForecast, fallbackForecastDays, currentWeather) {
         CompactWeatherForecastMapper.buildForecastDays(
@@ -284,6 +295,25 @@ fun CompactWeatherForecastWidget(
             maxDays = 5
         )
     }
+    val hourlySlots = remember(hourlyForecast, currentWeather) {
+        if (hourlyForecast.isNotEmpty()) {
+            hourlyForecast.filterIndexed { index, _ -> index % 2 == 0 }.take(5)
+        } else {
+            val base = currentWeather.tempCelsius
+            listOf(
+                BalasoreForecastHour("Now", base, "⛅", 15, 14),
+                BalasoreForecastHour("+3h", base + 1, "⛅", 25, 16),
+                BalasoreForecastHour("+6h", (base - 2).coerceAtLeast(18), "🌧️", 55, 18),
+                BalasoreForecastHour("+9h", (base - 4).coerceAtLeast(17), "🌙", 30, 12),
+                BalasoreForecastHour("+12h", (base - 5).coerceAtLeast(16), "🌙", 20, 10)
+            )
+        }
+    }
+    var showHourlyRainMode by remember { mutableStateOf(false) }
+    var selectedHourIndex by remember(hourlySlots.size) { mutableIntStateOf(0) }
+    val safeHourIdx = selectedHourIndex.coerceIn(0, (hourlySlots.size - 1).coerceAtLeast(0))
+    val selectedHour = hourlySlots.getOrNull(safeHourIdx)
+
     var internalSelectedIdx by remember(days.size) { mutableIntStateOf(0) }
     val activeIdx = (if (onSelectDay != null) selectedDayIndex else internalSelectedIdx)
         .coerceIn(0, (days.size - 1).coerceAtLeast(0))
@@ -610,6 +640,183 @@ fun CompactWeatherForecastWidget(
                 }
             }
 
+            // 2b. Interactive Forecast Mode Switcher (5-Day vs Hourly Rain) + Pin Home Widget CTA
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Surface(
+                        onClick = { showHourlyRainMode = false },
+                        shape = RoundedCornerShape(10.dp),
+                        color = if (!showHourlyRainMode) colorScheme.primary else colorScheme.surfaceContainerHigh,
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .testTag("compact_weather_mode_daily_btn")
+                    ) {
+                        Text(
+                            text = if (isOdia) "୫ ଦିନ" else stringResource(R.string.compact_forecast_mode_daily),
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = if (!showHourlyRainMode) colorScheme.onPrimary else colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                        )
+                    }
+
+                    Surface(
+                        onClick = { showHourlyRainMode = true },
+                        shape = RoundedCornerShape(10.dp),
+                        color = if (showHourlyRainMode) colorScheme.primary else colorScheme.surfaceContainerHigh,
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .testTag("compact_weather_mode_hourly_btn")
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Umbrella,
+                                contentDescription = null,
+                                tint = if (showHourlyRainMode) colorScheme.onPrimary else colorScheme.primary,
+                                modifier = Modifier.size(13.dp)
+                            )
+                            Text(
+                                text = if (isOdia) "ଘଣ୍ଟାୱାରୀ ବର୍ଷା" else stringResource(R.string.compact_forecast_mode_hourly),
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = if (showHourlyRainMode) colorScheme.onPrimary else colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+
+                Surface(
+                    onClick = {
+                        if (onOpenWidgetStudio != null) {
+                            onOpenWidgetStudio()
+                        } else {
+                            val appWidgetManager = AppWidgetManager.getInstance(context)
+                            val provider = ComponentName(context, BalasoreQuickRainTempWidgetProvider::class.java)
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && appWidgetManager.isRequestPinAppWidgetSupported) {
+                                appWidgetManager.requestPinAppWidget(provider, null, null)
+                                Toast.makeText(
+                                    context,
+                                    if (isOdia) "ହୋମ୍ ସ୍କ୍ରିନ୍ ରେ ୱିଜେଟ୍ ଯୋଡ଼ିବାକୁ ନିଶ୍ଚିତ କରନ୍ତୁ" else "Confirm adding Baleshwar Temp & Rain widget to Home Screen",
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                            } else {
+                                Toast.makeText(
+                                    context,
+                                    if (isOdia) "ହୋମ୍ ସ୍କ୍ରିନ୍ ଦବାଇ ରଖନ୍ତୁ -> Widgets -> Baleshwar Quick Temp & Rain"
+                                    else "Long-press Home Screen -> Widgets -> Baleshwar Quick Temp & Rain",
+                                    Toast.LENGTH_LONG
+                                ).show()
+                            }
+                        }
+                    },
+                    shape = RoundedCornerShape(10.dp),
+                    color = colorScheme.secondaryContainer.copy(alpha = 0.75f),
+                    border = BorderStroke(1.dp, colorScheme.outlineVariant),
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .testTag("compact_weather_pin_home_widget_btn")
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.AddToHomeScreen,
+                            contentDescription = stringResource(R.string.compact_forecast_pin_widget),
+                            tint = colorScheme.onSecondaryContainer,
+                            modifier = Modifier.size(14.dp)
+                        )
+                        Text(
+                            text = if (isOdia) "ହୋମ୍ ୱିଜେଟ୍" else "Home Widget",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = colorScheme.onSecondaryContainer,
+                            maxLines = 1
+                        )
+                    }
+                }
+            }
+
+            // 3. Interactive Strip: Hourly Rain & Temp Forecast OR 5-Day Forecast
+            if (showHourlyRainMode) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("compact_weather_hourly_row"),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    hourlySlots.forEachIndexed { index, slot ->
+                        val isSelected = index == safeHourIdx
+                        val containerColor = if (isSelected) {
+                            colorScheme.primaryContainer
+                        } else {
+                            colorScheme.surface.copy(alpha = 0.72f)
+                        }
+                        val borderColor = if (isSelected) {
+                            colorScheme.primary
+                        } else {
+                            colorScheme.outlineVariant.copy(alpha = 0.65f)
+                        }
+                        Surface(
+                            onClick = { selectedHourIndex = index },
+                            shape = RoundedCornerShape(12.dp),
+                            color = containerColor,
+                            border = BorderStroke(if (isSelected) 1.5.dp else 1.dp, borderColor),
+                            modifier = Modifier
+                                .weight(1f)
+                                .minimumInteractiveComponentSize()
+                                .testTag("compact_weather_hour_chip_$index")
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 8.dp, horizontal = 4.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Text(
+                                    text = slot.timeLabel,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.SemiBold,
+                                    color = if (isSelected) colorScheme.onPrimaryContainer else colorScheme.onSurfaceVariant,
+                                    maxLines = 1
+                                )
+                                Text(
+                                    text = slot.conditionEmoji,
+                                    fontSize = 15.sp
+                                )
+                                Text(
+                                    text = CompactWeatherForecastMapper.formatTemp(slot.tempC, isFahrenheit),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (isSelected) colorScheme.onPrimaryContainer else colorScheme.onSurface,
+                                    maxLines = 1
+                                )
+                                Text(
+                                    text = "💧${slot.popPercentage}%",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontSize = 10.sp,
+                                    fontWeight = if (slot.popPercentage >= 45) FontWeight.Bold else FontWeight.Medium,
+                                    color = if (slot.popPercentage >= 45) colorScheme.primary else colorScheme.onSurfaceVariant,
+                                    maxLines = 1
+                                )
+                            }
+                        }
+                    }
+                }
+            } else {
             // 3. Compact 5-Day Interactive Strip with Staggered Slide-In
             Row(
                 modifier = Modifier
@@ -740,13 +947,57 @@ fun CompactWeatherForecastWidget(
                     }
                 }
             }
+            }
 
-            // 4. Selected Day Quick Summary Strip with Smooth Slide-In
+            // 4. Selected Day or Selected Hour Quick Summary Strip with Smooth Slide-In
             AnimatedVisibility(
-                visible = selectedDay != null,
+                visible = if (showHourlyRainMode) selectedHour != null else selectedDay != null,
                 enter = fadeIn(tween(220)) + slideInVertically(tween(220)) { it / 3 } + expandVertically(),
                 exit = fadeOut(tween(150)) + shrinkVertically()
             ) {
+                if (showHourlyRainMode && selectedHour != null) {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        HorizontalDivider(color = colorScheme.outlineVariant.copy(alpha = 0.5f))
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("compact_weather_selected_hour_summary"),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            val rainAdvice = when {
+                                selectedHour.popPercentage >= 60 -> if (isOdia) "ବର୍ଷା ସମ୍ଭାବନା ଅଧିକ • ଛତା ରଖନ୍ତୁ" else "Rain likely • Carry umbrella"
+                                selectedHour.popPercentage >= 35 -> if (isOdia) "ହାଲୁକା ବର୍ଷା ସମ୍ଭାବନା" else "Isolated coastal showers possible"
+                                else -> if (isOdia) "ଶୁଖିଲା ଓ ସୁହାବଣା ପାଗ" else "Mostly dry & pleasant"
+                            }
+                            Text(
+                                text = "${selectedHour.timeLabel}: $rainAdvice",
+                                style = MaterialTheme.typography.bodySmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = colorScheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                CompactMicroMetricPill(
+                                    icon = Icons.Default.Umbrella,
+                                    label = "${selectedHour.popPercentage}%",
+                                    contentDesc = stringResource(R.string.compact_forecast_rain)
+                                )
+                                CompactMicroMetricPill(
+                                    icon = Icons.Default.Air,
+                                    label = "${selectedHour.windKmh} km/h",
+                                    contentDesc = stringResource(R.string.compact_forecast_wind)
+                                )
+                            }
+                        }
+                    }
+                } else {
                 selectedDay?.let { currentDay ->
                     AnimatedContent(
                         targetState = currentDay,
@@ -793,6 +1044,7 @@ fun CompactWeatherForecastWidget(
                             }
                         }
                     }
+                }
                 }
             }
         }

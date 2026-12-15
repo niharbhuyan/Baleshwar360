@@ -147,6 +147,7 @@ test('HTTP server serves /api/dashboard/balasore and /api/tourism/locations?cate
     assert.ok(uiHtml.includes('id="addLocationForm"'));
     assert.ok(uiHtml.includes('leaflet@1.9.4/dist/leaflet.js'));
     assert.ok(uiHtml.includes('id="langToggleGroup"'));
+    assert.ok(uiHtml.includes('id="headerThemeToggleBtn"'));
     assert.ok(uiHtml.includes('id="walkPlannerBanner"'));
     assert.ok(uiHtml.includes('id="nearbyRadarSection"'));
     assert.ok(uiHtml.includes('id="itineraryBuilderSection"'));
@@ -164,11 +165,15 @@ test('HTTP server serves /api/dashboard/balasore and /api/tourism/locations?cate
     assert.equal(i18nRes.status, 200);
     const i18nText = await i18nRes.text();
     assert.ok(i18nText.includes('BaleshwarI18n') && i18nText.includes('ବାଲେଶ୍ୱର ୩୬୦'));
+    assert.ok(i18nText.includes('themeDarkBtn') && i18nText.includes('themeLightBtn'));
 
     const featuresJsRes = await fetch(`http://127.0.0.1:${port}/features.js`);
     assert.equal(featuresJsRes.status, 200);
     const featuresCssRes = await fetch(`http://127.0.0.1:${port}/features.css`);
     assert.equal(featuresCssRes.status, 200);
+    const featuresCssText = await featuresCssRes.text();
+    assert.ok(featuresCssText.includes('.theme-toggle-btn'));
+    assert.ok(featuresCssText.includes('[data-theme="dark"]'));
   } finally {
     await new Promise((resolve) => server.close(resolve));
   }
@@ -846,8 +851,8 @@ test('Node.js Balasore news scraper parses RSS + HTML and categorizes Local News
   const aggregated = await aggregateBalasoreRealTimeNews({
     newsApiKey: '',
     sources: [
-      { id: 'rss_mock', name: 'Sambad', type: 'RSS', url: 'https://mock.local/rss', alwaysDistrictRelevant: true },
-      { id: 'html_mock', name: 'OdishaTV', type: 'HTML', url: 'https://mock.local/html', baseOrigin: 'https://odishatv.in', alwaysDistrictRelevant: false },
+      { id: 'rss_mock', name: 'Sambad', type: 'RSS', url: 'https://sambadenglish.com/rss', alwaysDistrictRelevant: true },
+      { id: 'html_mock', name: 'OdishaTV', type: 'HTML', url: 'https://odishatv.in/html', baseOrigin: 'https://odishatv.in', alwaysDistrictRelevant: false },
     ],
     fetchImpl: async (url) => ({
       ok: true,

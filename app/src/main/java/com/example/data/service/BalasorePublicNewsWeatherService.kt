@@ -2,6 +2,7 @@ package com.example.data.service
 
 import android.content.Context
 import android.util.Log
+import com.example.BuildConfig
 import com.example.data.local.AppDatabase
 import com.example.data.local.CacheMetadataDao
 import com.example.data.local.CacheSyncMetadataEntity
@@ -11,7 +12,9 @@ import com.example.data.local.NewsArticleEntity
 import com.example.data.local.NewsDao
 import com.example.data.local.WeatherCacheEntity
 import com.example.data.local.WeatherDao
+import com.example.data.parser.BalasoreDailyDataParser
 import com.example.data.remote.OpenMeteoResponse
+import com.example.data.remote.OpenWeatherMapApiService
 import com.example.data.remote.WeatherApiService
 import com.squareup.moshi.JsonClass
 import com.squareup.moshi.Moshi
@@ -25,9 +28,6 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
-import org.xmlpull.v1.XmlPullParser
-import org.xmlpull.v1.XmlPullParserFactory
-import java.io.StringReader
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -67,9 +67,30 @@ data class DailyNewsWeatherFeed(
     val isFromOfflineCache: Boolean = false
 )
 
+internal data class UnifiedWeatherSnapshot(
+    val temperatureC: Double,
+    val feelsLikeC: Double,
+    val maxTempC: Double,
+    val minTempC: Double,
+    val humidityPct: Int,
+    val windSpeedKmh: Double,
+    val windGustsKmh: Double,
+    val precipitationMm: Double,
+    val weatherCode: Int,
+    val weatherSummary: String,
+    val alertLevel: String,
+    val alertTitle: String,
+    val alertMessage: String,
+    val sunrise: String?,
+    val sunset: String?,
+    val uvIndex: Double?,
+    val sourceLabel: String
+)
+
 /**
- * Unified service layer for Balasore integrating public Weather (Open-Meteo API) and
- * public Regional News (Google News RSS for Balasore / Chandipur / Baleshwar) APIs.
+ * Unified service layer for Balasore integrating public Weather (Open-Meteo + OpenWeatherMap
+ * failover) and multi-source Regional News RSS feeds (Google News Balasore, Sambad English,
+ * Odisha Bytes, Pragativadi) plus optional NewsAPI.
  *
  * Persists daily updates idempotently in Room ([DailyNewsWeatherUpdateDao]) while also
  * refreshing [WeatherDao] and [NewsDao] so the frontend dashboard stays fast and offline-ready.
@@ -81,7 +102,8 @@ class BalasorePublicNewsWeatherService(
     private val cacheMetadataDao: CacheMetadataDao,
     private val weatherApiService: WeatherApiService = WeatherApiService.create(),
     private val httpClient: OkHttpClient = defaultHttpClient(),
-    private val newsApiOrgClient: com.example.data.repository.NewsApiOrgClient = com.example.data.repository.NewsApiOrgClient()
+    private val newsApiOrgClient: com.example.data.repository.NewsApiOrgClient = com.example.data.repository.NewsApiOrgClient(),
+    private val openWeatherApiKey: String = BuildConfig.OPENWEATHERMAP_API_KEY
 ) {
     private val moshi: Moshi = Moshi.Builder()
         .addLast(KotlinJsonAdapterFactory())
@@ -101,9 +123,14 @@ class BalasorePublicNewsWeatherService(
             "https://sambadenglish.com/tag/balasore/feed/"
         private const val ODISHA_BYTES_BALASORE_RSS =
             "https://odishabytes.com/tag/balasore/feed/"
+        private const val PRAGATIVADI_ODISHA_RSS =
+            "https://pragativadi.com/feed/"
+        private const val SAMBAD_ODISHA_RSS =
+            "https://sambadenglish.com/feed/"
         const val HOURLY_REFRESH_INTERVAL_MS = 1 * 60 * 60 * 1000L // Refresh live news & weather every 1 hour
         private const val STALE_THRESHOLD_MS = HOURLY_REFRESH_INTERVAL_MS
-        private const val MAX_STORED_HEADLINES = 8
+        private const val MAX_STORED_HEADLINES = 10
+        private const val MAX_RSS_BYTES = 1_500_000
 
         fun fromContext(context: Context): BalasorePublicNewsWeatherService {
             val db = AppDatabase.getInstance(context.applicationContext)
@@ -136,6 +163,23 @@ class BalasorePublicNewsWeatherService(
             }
             return sdf.format(cal.time)
         }
+
+        internal fun parseRssFeedForBalasore(
+            xml: String,
+            defaultSourceName: String,
+            requireBalasoreRelevance: Boolean,
+            maxItems: Int = MAX_STORED_HEADLINES
+        ): List<DailyPublicNewsItem> {
+            return BalasoreDailyDataParser.parseRssFeedXml(
+                rawXml = xml,
+                defaultSource = defaultSourceName,
+                requireBalasoreRelevance = requireBalasoreRelevance,
+                maxItems = maxItems
+            ).map { parsed ->
+                val cleanedTitle = parsed.title.substringBeforeLast(" - ").trim().ifBlank { parsed.title }
+                parsed.toDailyPublicNewsItem().copy(title = cleanedTitle.take(180))
+            }
+        }
     }
 
     /**
@@ -153,7 +197,8 @@ class BalasorePublicNewsWeatherService(
         }
 
     /**
-     * Fetches fresh public weather (Open-Meteo) and Balasore regional news (Google News RSS),
+     * Fetches fresh public weather (Open-Meteo with OpenWeatherMap failover) and Balasore
+     * regional news (Google News RSS + Sambad + Odisha Bytes + Pragativadi + optional NewsAPI),
      * merges them into today's [DailyNewsWeatherUpdateEntity], persists to Room, and returns
      * the live [DailyNewsWeatherFeed]. Falls back cleanly to cached Room data when offline.
      */
@@ -164,13 +209,13 @@ class BalasorePublicNewsWeatherService(
             val isFreshToday = existingToday != null &&
                 (System.currentTimeMillis() - existingToday.fetchedAtMs) < STALE_THRESHOLD_MS
 
-            if (!forceRefresh && isFreshToday && existingToday != null) {
-                return@withContext Result.success(existingToday.toFeed(isOffline = false))
+            if (!forceRefresh && isFreshToday) {
+                return@withContext Result.success(existingToday!!.toFeed(isOffline = false))
             }
 
             try {
                 val (weatherResult, newsResult) = coroutineScope {
-                    val weatherDeferred = async { runCatching { fetchPublicOpenMeteoWeather() } }
+                    val weatherDeferred = async { runCatching { fetchWeatherWithFailover() } }
                     val newsDeferred = async { runCatching { fetchBalasoreNewsWithAutoKey() } }
                     weatherDeferred.await() to newsDeferred.await()
                 }
@@ -192,17 +237,21 @@ class BalasorePublicNewsWeatherService(
                 }
 
                 val fallbackWeather = weatherDao.getWeatherCacheSync()
-                val tempC = liveWeather?.current?.temperature ?: fallbackWeather?.temperature ?: 29.5
-                val feelsLikeC = liveWeather?.current?.apparentTemperature ?: fallbackWeather?.apparentTemperature ?: (tempC + 2.0)
-                val maxTempC = liveWeather?.daily?.temperatureMax?.firstOrNull() ?: fallbackWeather?.maxTemp ?: (tempC + 3.5)
-                val minTempC = liveWeather?.daily?.temperatureMin?.firstOrNull() ?: fallbackWeather?.minTemp ?: (tempC - 5.0)
-                val humidityPct = liveWeather?.current?.relativeHumidity ?: fallbackWeather?.humidity ?: 72
-                val windKmh = liveWeather?.current?.windSpeed ?: fallbackWeather?.windSpeed ?: 14.0
-                val gustsKmh = liveWeather?.current?.windGusts ?: fallbackWeather?.windGusts ?: (windKmh + 6.0)
-                val precipMm = liveWeather?.current?.precipitation ?: 0.0
-                val wmoCode = liveWeather?.current?.weatherCode ?: fallbackWeather?.weatherCode ?: 1
-                val weatherSummary = describeWmoCode(wmoCode)
-                val (alertLevel, alertMessage) = deriveCoastalAlert(tempC, windKmh, gustsKmh, precipMm, wmoCode)
+                val tempC = liveWeather?.temperatureC ?: fallbackWeather?.temperature ?: 29.5
+                val feelsLikeC = liveWeather?.feelsLikeC ?: fallbackWeather?.apparentTemperature ?: (tempC + 2.0)
+                val maxTempC = liveWeather?.maxTempC ?: fallbackWeather?.maxTemp ?: (tempC + 3.5)
+                val minTempC = liveWeather?.minTempC ?: fallbackWeather?.minTemp ?: (tempC - 5.0)
+                val humidityPct = liveWeather?.humidityPct ?: fallbackWeather?.humidity ?: 72
+                val windKmh = liveWeather?.windSpeedKmh ?: fallbackWeather?.windSpeed ?: 14.0
+                val gustsKmh = liveWeather?.windGustsKmh ?: fallbackWeather?.windGusts ?: (windKmh + 6.0)
+                val precipMm = liveWeather?.precipitationMm ?: 0.0
+                val wmoCode = liveWeather?.weatherCode ?: fallbackWeather?.weatherCode ?: 1
+                val weatherSummary = liveWeather?.weatherSummary ?: describeWmoCode(wmoCode)
+                val (alertLevel, alertMessage) = if (liveWeather != null) {
+                    liveWeather.alertLevel to liveWeather.alertMessage
+                } else {
+                    deriveCoastalAlert(tempC, windKmh, gustsKmh, precipMm, wmoCode)
+                }
 
                 val effectiveNews = if (liveNews.isNotEmpty()) {
                     liveNews.take(MAX_STORED_HEADLINES)
@@ -229,7 +278,7 @@ class BalasorePublicNewsWeatherService(
                     weatherSummary = weatherSummary,
                     weatherAlertLevel = alertLevel,
                     weatherAlertMessage = alertMessage,
-                    weatherSource = if (liveWeather != null) "Open-Meteo Public API" else "Cached Telemetry",
+                    weatherSource = liveWeather?.sourceLabel ?: "Cached Telemetry",
                     headlineCount = effectiveNews.size,
                     topNewsJson = encodeNewsJson(effectiveNews),
                     newsSource = if (liveNews.isNotEmpty()) liveNewsSourceLabel else "Local Room News Cache",
@@ -253,18 +302,13 @@ class BalasorePublicNewsWeatherService(
                             windGusts = gustsKmh,
                             humidity = humidityPct,
                             alertLevel = alertLevel,
-                            alertTitle = when (alertLevel) {
-                                "CYCLONE_ALERT" -> "Balasore Coastal Gale Alert"
-                                "WARNING" -> "Balasore Severe Weather Warning"
-                                "ADVISORY" -> "Balasore Coastal Weather Advisory"
-                                else -> "Balasore Weather Normal"
-                            },
+                            alertTitle = liveWeather.alertTitle,
                             alertMessage = alertMessage,
                             tideState = existingCache?.tideState ?: "RECEDING",
                             tideDescription = existingCache?.tideDescription ?: "Check Chandipur Tide Clock before seabed walk.",
-                            sunrise = liveWeather.daily?.sunrise?.firstOrNull()?.substringAfter("T") ?: (existingCache?.sunrise ?: "05:52"),
-                            sunset = liveWeather.daily?.sunset?.firstOrNull()?.substringAfter("T") ?: (existingCache?.sunset ?: "17:12"),
-                            uvIndex = liveWeather.daily?.uvIndexMax?.firstOrNull() ?: (existingCache?.uvIndex ?: 6.0),
+                            sunrise = liveWeather.sunrise ?: (existingCache?.sunrise ?: "05:52"),
+                            sunset = liveWeather.sunset ?: (existingCache?.sunset ?: "17:12"),
+                            uvIndex = liveWeather.uvIndex ?: (existingCache?.uvIndex ?: 6.0),
                             maxTemp = maxTempC,
                             minTemp = minTempC,
                             lastUpdated = nowMs
@@ -319,6 +363,80 @@ class BalasorePublicNewsWeatherService(
             }
         }
 
+    private suspend fun fetchWeatherWithFailover(): UnifiedWeatherSnapshot? {
+        val openMeteo = runCatching { fetchPublicOpenMeteoWeather() }.getOrNull()
+        if (openMeteo?.current != null) {
+            val current = openMeteo.current
+            val tempC = current.temperature ?: 29.5
+            val windKmh = current.windSpeed ?: 14.0
+            val gustsKmh = current.windGusts ?: (windKmh + 6.0)
+            val precipMm = current.precipitation ?: 0.0
+            val wmoCode = current.weatherCode ?: 1
+            val (alertLevel, alertMessage) = deriveCoastalAlert(tempC, windKmh, gustsKmh, precipMm, wmoCode)
+            return UnifiedWeatherSnapshot(
+                temperatureC = tempC,
+                feelsLikeC = current.apparentTemperature ?: (tempC + 2.0),
+                maxTempC = openMeteo.daily?.temperatureMax?.firstOrNull() ?: (tempC + 3.5),
+                minTempC = openMeteo.daily?.temperatureMin?.firstOrNull() ?: (tempC - 5.0),
+                humidityPct = current.relativeHumidity ?: 72,
+                windSpeedKmh = windKmh,
+                windGustsKmh = gustsKmh,
+                precipitationMm = precipMm,
+                weatherCode = wmoCode,
+                weatherSummary = describeWmoCode(wmoCode),
+                alertLevel = alertLevel,
+                alertTitle = when (alertLevel) {
+                    "CYCLONE_ALERT" -> "Balasore Coastal Gale Alert"
+                    "WARNING" -> "Balasore Severe Weather Warning"
+                    "ADVISORY" -> "Balasore Coastal Weather Advisory"
+                    else -> "Balasore Weather Normal"
+                },
+                alertMessage = alertMessage,
+                sunrise = openMeteo.daily?.sunrise?.firstOrNull()?.substringAfter("T"),
+                sunset = openMeteo.daily?.sunset?.firstOrNull()?.substringAfter("T"),
+                uvIndex = openMeteo.daily?.uvIndexMax?.firstOrNull(),
+                sourceLabel = "Open-Meteo Public API"
+            )
+        }
+
+        // Secondary live failover: OpenWeatherMap when configured in AI Studio Secrets
+        val rawOwmKey = openWeatherApiKey.trim()
+        val hasValidOwmKey = rawOwmKey.length >= 16 &&
+            !rawOwmKey.uppercase(Locale.US).startsWith("YOUR_") &&
+            !rawOwmKey.uppercase(Locale.US).contains("PLACEHOLDER")
+        if (!hasValidOwmKey) return null
+
+        return runCatching {
+            val owm = OpenWeatherMapApiService.create()
+            val current = owm.getCurrentWeather(
+                lat = BALASORE_LAT,
+                lon = BALASORE_LON,
+                units = "metric",
+                apiKey = rawOwmKey
+            )
+            val parsed = BalasoreDailyDataParser.parseOpenWeatherMapResponses(current = current)
+            UnifiedWeatherSnapshot(
+                temperatureC = parsed.temperatureC,
+                feelsLikeC = parsed.feelsLikeC,
+                maxTempC = parsed.maxTempC,
+                minTempC = parsed.minTempC,
+                humidityPct = parsed.humidityPct,
+                windSpeedKmh = parsed.windSpeedKmh,
+                windGustsKmh = parsed.windGustsKmh,
+                precipitationMm = parsed.rainfallMm,
+                weatherCode = parsed.weatherCode,
+                weatherSummary = parsed.conditionSummary,
+                alertLevel = parsed.alertLevel,
+                alertTitle = parsed.alertTitle,
+                alertMessage = parsed.alertMessage,
+                sunrise = parsed.sunriseLabel,
+                sunset = parsed.sunsetLabel,
+                uvIndex = null,
+                sourceLabel = "OpenWeatherMap Live API"
+            )
+        }.getOrNull()
+    }
+
     private suspend fun fetchPublicOpenMeteoWeather(): OpenMeteoResponse {
         return weatherApiService.getBalasoreForecast(
             latitude = BALASORE_LAT,
@@ -327,32 +445,51 @@ class BalasorePublicNewsWeatherService(
     }
 
     /**
-     * Automatically uses NewsAPI when `NEWS_API_KEY` is configured via AI Studio Secrets
-     * (injected into `BuildConfig.NEWS_API_KEY`), and merges or falls back seamlessly to
-     * keyless Google News Public RSS so Balasore headlines always load automatically.
+     * Concurrently fetches Balasore-focused news from Google News RSS, Sambad English,
+     * Odisha Bytes, Pragativadi (filtered strictly for Balasore district keywords), and
+     * NewsAPI (when `NEWS_API_KEY` is configured via AI Studio Secrets).
      */
-    private suspend fun fetchBalasoreNewsWithAutoKey(): Pair<List<DailyPublicNewsItem>, String> {
-        val apiItems = if (newsApiOrgClient.isConfigured()) {
-            newsApiOrgClient.fetchBalasoreDailyNews(pageSize = MAX_STORED_HEADLINES)
-                .getOrDefault(emptyList())
-        } else {
-            emptyList()
+    private suspend fun fetchBalasoreNewsWithAutoKey(): Pair<List<DailyPublicNewsItem>, String> = coroutineScope {
+        val apiDeferred = async {
+            if (newsApiOrgClient.isConfigured()) {
+                newsApiOrgClient.fetchBalasoreDailyNews(pageSize = MAX_STORED_HEADLINES)
+                    .getOrDefault(emptyList())
+            } else {
+                emptyList()
+            }
         }
-        val googleRssItems = runCatching {
-            fetchRssFromUrl(GOOGLE_NEWS_BALASORE_RSS, "Balasore Regional Desk")
-        }.getOrDefault(emptyList())
+        val googleDeferred = async {
+            runCatching {
+                fetchRssFromUrl(GOOGLE_NEWS_BALASORE_RSS, "Google News Balasore", requireRelevance = false)
+            }.getOrDefault(emptyList())
+        }
+        val sambadTagDeferred = async {
+            runCatching {
+                fetchRssFromUrl(SAMBAD_BALASORE_RSS, "Sambad English", requireRelevance = false)
+            }.getOrDefault(emptyList())
+        }
+        val odishaBytesDeferred = async {
+            runCatching {
+                fetchRssFromUrl(ODISHA_BYTES_BALASORE_RSS, "Odisha Bytes", requireRelevance = false)
+            }.getOrDefault(emptyList())
+        }
+        val pragativadiDeferred = async {
+            runCatching {
+                fetchRssFromUrl(PRAGATIVADI_ODISHA_RSS, "Pragativadi", requireRelevance = true)
+            }.getOrDefault(emptyList())
+        }
+        val sambadGeneralDeferred = async {
+            runCatching {
+                fetchRssFromUrl(SAMBAD_ODISHA_RSS, "Sambad Odisha", requireRelevance = true)
+            }.getOrDefault(emptyList())
+        }
 
-        val regionalRssItems = if (googleRssItems.size < 5) {
-            val sambad = runCatching {
-                fetchRssFromUrl(SAMBAD_BALASORE_RSS, "Sambad English")
-            }.getOrDefault(emptyList())
-            val odishaBytes = runCatching {
-                fetchRssFromUrl(ODISHA_BYTES_BALASORE_RSS, "Odisha Bytes")
-            }.getOrDefault(emptyList())
-            sambad + odishaBytes
-        } else {
-            emptyList()
-        }
+        val apiItems = apiDeferred.await()
+        val googleRssItems = googleDeferred.await()
+        val regionalRssItems = sambadTagDeferred.await() +
+            odishaBytesDeferred.await() +
+            pragativadiDeferred.await() +
+            sambadGeneralDeferred.await()
 
         val rssItems = googleRssItems + regionalRssItems
         val seenTitles = mutableSetOf<String>()
@@ -364,18 +501,23 @@ class BalasorePublicNewsWeatherService(
         val sourceLabel = when {
             apiItems.isNotEmpty() && rssItems.isNotEmpty() -> "NewsAPI + Odisha Regional RSS"
             apiItems.isNotEmpty() -> "NewsAPI (Auto-Configured)"
-            regionalRssItems.isNotEmpty() -> "Google News + Odisha Regional RSS"
+            regionalRssItems.isNotEmpty() && googleRssItems.isNotEmpty() -> "Google News + Odisha Regional RSS"
+            regionalRssItems.isNotEmpty() -> "Odisha Regional RSS Feeds"
             googleRssItems.isNotEmpty() -> "Google News Public RSS"
             else -> "Local Room News Cache"
         }
-        return merged to sourceLabel
+        merged to sourceLabel
     }
 
-    private fun fetchRssFromUrl(rssUrl: String, defaultSourceName: String): List<DailyPublicNewsItem> {
+    private fun fetchRssFromUrl(
+        rssUrl: String,
+        defaultSourceName: String,
+        requireRelevance: Boolean
+    ): List<DailyPublicNewsItem> {
         val request = Request.Builder()
             .url(rssUrl)
-            .header("User-Agent", "Baleshwar360-Android/1.0")
-            .header("Accept", "application/rss+xml, application/xml, text/xml")
+            .header("User-Agent", "Baleshwar360-Android/1.0 (RSS Daily Aggregator)")
+            .header("Accept", "application/rss+xml, application/atom+xml, application/xml, text/xml")
             .get()
             .build()
 
@@ -384,110 +526,13 @@ class BalasorePublicNewsWeatherService(
                 throw IllegalStateException("News RSS ($defaultSourceName) returned HTTP ${response.code}")
             }
             val xml = response.body?.string().orEmpty()
-            if (xml.isBlank()) return emptyList()
-            return parseRssItemsSafely(xml, defaultSourceName)
-        }
-    }
-
-    private fun parseRssItemsSafely(xml: String, defaultSourceName: String = "Balasore Regional Desk"): List<DailyPublicNewsItem> {
-        val items = mutableListOf<DailyPublicNewsItem>()
-        val factory = XmlPullParserFactory.newInstance().apply {
-            isNamespaceAware = false
-            runCatching { setFeature("http://xml.org/sax/features/external-general-entities", false) }
-            runCatching { setFeature("http://xml.org/sax/features/external-parameter-entities", false) }
-        }
-        val parser = factory.newPullParser()
-        parser.setInput(StringReader(xml))
-
-        var insideItem = false
-        var currentTitle = ""
-        var currentLink = ""
-        var currentPubDate = ""
-        var currentSource = ""
-
-        var eventType = parser.eventType
-        while (eventType != XmlPullParser.END_DOCUMENT && items.size < MAX_STORED_HEADLINES) {
-            when (eventType) {
-                XmlPullParser.START_TAG -> {
-                    when (parser.name.lowercase(Locale.US)) {
-                        "item" -> {
-                            insideItem = true
-                            currentTitle = ""
-                            currentLink = ""
-                            currentPubDate = ""
-                            currentSource = ""
-                        }
-                        "title" -> if (insideItem) currentTitle = readNextTextSafe(parser)
-                        "link" -> if (insideItem) currentLink = readNextTextSafe(parser)
-                        "pubdate" -> if (insideItem) currentPubDate = readNextTextSafe(parser)
-                        "source" -> if (insideItem) currentSource = readNextTextSafe(parser)
-                    }
-                }
-                XmlPullParser.END_TAG -> {
-                    if (parser.name.equals("item", ignoreCase = true) && insideItem) {
-                        insideItem = false
-                        val sanitizedTitle = sanitizePlainText(currentTitle).substringBeforeLast(" - ").trim()
-                        val safeUrl = currentLink.trim().takeIf {
-                            it.startsWith("https://", ignoreCase = true) || it.startsWith("http://", ignoreCase = true)
-                        }
-                        if (sanitizedTitle.isNotBlank() && safeUrl != null) {
-                            val resolvedSource = sanitizePlainText(currentSource).ifBlank { defaultSourceName }
-                            items.add(
-                                DailyPublicNewsItem(
-                                    id = "pub_${abs(sanitizedTitle.hashCode())}",
-                                    title = sanitizedTitle.take(180),
-                                    source = resolvedSource.take(60),
-                                    category = classifyNewsCategory(sanitizedTitle),
-                                    publishedAt = formatRssDate(currentPubDate),
-                                    url = safeUrl
-                                )
-                            )
-                        }
-                    }
-                }
-            }
-            eventType = parser.next()
-        }
-        return items
-    }
-
-    private fun readNextTextSafe(parser: XmlPullParser): String {
-        return runCatching {
-            if (parser.next() == XmlPullParser.TEXT) parser.text.orEmpty() else ""
-        }.getOrDefault("")
-    }
-
-    private fun sanitizePlainText(raw: String): String {
-        return raw.replace(Regex("<[^>]*>"), " ")
-            .replace("&amp;", "&")
-            .replace("&quot;", "\"")
-            .replace("&#39;", "'")
-            .replace(Regex("\\s+"), " ")
-            .trim()
-    }
-
-    private fun formatRssDate(rawDate: String): String {
-        if (rawDate.isBlank()) return "Today"
-        return runCatching {
-            val inputFmt = SimpleDateFormat("EEE, dd MMM yyyy HH:mm:ss z", Locale.ENGLISH)
-            val parsed = inputFmt.parse(rawDate.trim()) ?: return "Today"
-            val outFmt = SimpleDateFormat("dd MMM, hh:mm a", Locale.US).apply {
-                timeZone = TimeZone.getTimeZone("Asia/Kolkata")
-            }
-            outFmt.format(parsed)
-        }.getOrDefault("Today")
-    }
-
-    private fun classifyNewsCategory(title: String): String {
-        val lower = title.lowercase(Locale.US)
-        return when {
-            listOf("cyclone", "rain", "imd", "flood", "weather", "tide", "subarnarekha", "heat").any { lower.contains(it) } -> "Weather"
-            listOf("drdo", "missile", "itr", "defense", "defence").any { lower.contains(it) } -> "Defense"
-            listOf("beach", "chandipur", "talasari", "kuldiha", "tourism", "temple", "remuna", "panchalingeswar").any { lower.contains(it) } -> "Tourism"
-            listOf("mla", "mp", "election", "assembly", "minister", "parliament", "collector", "panchayat").any { lower.contains(it) } -> "Politics"
-            listOf("cricket", "football", "hockey", "tournament", "stadium", "barabati", "match", "athletic").any { lower.contains(it) } -> "Sports"
-            listOf("train", "railway", "bus", "nh-16", "hospital", "school", "police", "civic", "municipality", "drain").any { lower.contains(it) } -> "Civic"
-            else -> "Local"
+            if (xml.isBlank() || xml.length > MAX_RSS_BYTES) return emptyList()
+            return parseRssFeedForBalasore(
+                xml = xml,
+                defaultSourceName = defaultSourceName,
+                requireBalasoreRelevance = requireRelevance,
+                maxItems = MAX_STORED_HEADLINES
+            )
         }
     }
 

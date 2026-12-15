@@ -297,6 +297,361 @@ fun TideWeatherGlanceWidgetHubSheet(
                 Text(if (isOdia) "ରିଫ୍ରେସ୍" else "Sync Now", fontSize = 12.5.sp)
             }
         }
+
+        // Interactive 4x2 Quick Temperature & Rain Forecast Home Screen Widget Studio Card
+        val quickState = remember(refreshTick) {
+            com.example.widget.BalasoreQuickRainTempWidgetProvider.getCachedState(context)
+        }
+        val activeStation = remember(quickState.stationIndex) {
+            com.example.widget.BalasoreQuickRainTempWidgetProvider.STATIONS
+                .getOrElse(quickState.stationIndex) {
+                    com.example.widget.BalasoreQuickRainTempWidgetProvider.STATIONS.first()
+                }
+        }
+        val activeQuickSlots = remember(quickState) { quickState.activeSlots() }
+        val safeSelectedIdx = quickState.selectedSlotIndex.coerceIn(0, (activeQuickSlots.size - 1).coerceAtLeast(0))
+        val selectedQuickSlot = activeQuickSlots.getOrNull(safeSelectedIdx)
+        val widgetScope = rememberCoroutineScope()
+
+        Card(
+            shape = RoundedCornerShape(20.dp),
+            colors = CardDefaults.cardColors(containerColor = Color(0xFF0C223D)),
+            border = BorderStroke(1.dp, Color(0xFF38BDF8).copy(alpha = 0.55f)),
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("quick_rain_temp_widget_preview_card")
+        ) {
+            Column(
+                modifier = Modifier.padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Surface(
+                        onClick = {
+                            val nextStation = (quickState.stationIndex + 1) %
+                                com.example.widget.BalasoreQuickRainTempWidgetProvider.STATIONS.size
+                            com.example.widget.BalasoreQuickRainTempWidgetProvider.saveStationPreference(context, nextStation)
+                            com.example.widget.BalasoreQuickRainTempWidgetProvider.saveSelectedSlotIndex(context, 0)
+                            com.example.widget.BalasoreQuickRainTempWidgetProvider.syncAllWeatherQuickWidgets(context)
+                            refreshTick++
+                            widgetScope.launch(Dispatchers.IO) {
+                                runCatching {
+                                    com.example.widget.BalasoreQuickRainTempWidgetProvider.refreshTelemetrySuspend(context)
+                                }
+                                withContext(Dispatchers.Main) { refreshTick++ }
+                            }
+                        },
+                        shape = RoundedCornerShape(12.dp),
+                        color = Color(0xFF1E3A5F),
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 36.dp)
+                            .testTag("preview_qrt_station_btn")
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "📍 ${activeStation.label} ↻",
+                                color = Color.White,
+                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = 11.5.sp,
+                                maxLines = 1
+                            )
+                        }
+                    }
+
+                    Surface(
+                        onClick = {
+                            com.example.widget.BalasoreQuickRainTempWidgetProvider.saveDailyModePreference(
+                                context,
+                                !quickState.showDailyMode
+                            )
+                            com.example.widget.BalasoreQuickRainTempWidgetProvider.saveSelectedSlotIndex(context, 0)
+                            com.example.widget.BalasoreQuickRainTempWidgetProvider.syncAllWeatherQuickWidgets(context)
+                            refreshTick++
+                        },
+                        shape = RoundedCornerShape(12.dp),
+                        color = Color(0xFF0369A1),
+                        modifier = Modifier
+                            .heightIn(min = 36.dp)
+                            .testTag("preview_qrt_mode_btn")
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = if (quickState.showDailyMode) "4-Day ↻" else "12h ↻",
+                                color = Color(0xFFE0F2FE),
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 11.sp
+                            )
+                        }
+                    }
+
+                    Surface(
+                        onClick = {
+                            com.example.widget.BalasoreQuickRainTempWidgetProvider.saveUnitPreference(
+                                context,
+                                !quickState.isFahrenheit
+                            )
+                            com.example.widget.BalasoreQuickRainTempWidgetProvider.syncAllWeatherQuickWidgets(context)
+                            refreshTick++
+                        },
+                        shape = RoundedCornerShape(12.dp),
+                        color = Color(0xFF1E293B),
+                        modifier = Modifier
+                            .heightIn(min = 36.dp)
+                            .testTag("preview_qrt_unit_btn")
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = if (quickState.isFahrenheit) "°F" else "°C",
+                                color = Color(0xFFFDE68A),
+                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = 11.sp
+                            )
+                        }
+                    }
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text(
+                        text = com.example.widget.BalasoreQuickRainTempWidgetProvider.formatTemp(
+                            quickState.tempC,
+                            quickState.isFahrenheit,
+                            includeUnit = true
+                        ),
+                        color = Color.White,
+                        fontWeight = FontWeight.Black,
+                        fontSize = 26.sp
+                    )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "${com.example.widget.BalasoreQuickRainTempWidgetProvider.conditionToEmoji(quickState.condition, quickState.rainChancePct)} ${quickState.condition} • 💧${quickState.rainChancePct}%",
+                            color = Color(0xFFF1F5F9),
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 12.sp,
+                            maxLines = 1
+                        )
+                        val outlook = if (selectedQuickSlot != null && safeSelectedIdx > 0) {
+                            com.example.widget.BalasoreQuickRainTempWidgetProvider.slotAdvisorySummary(
+                                selectedQuickSlot,
+                                quickState.isFahrenheit,
+                                quickState.humidityPct
+                            )
+                        } else {
+                            com.example.widget.BalasoreQuickRainTempWidgetProvider.rainOutlookSummary(
+                                quickState.rainChancePct,
+                                quickState.humidityPct
+                            )
+                        }
+                        Text(
+                            text = outlook,
+                            color = Color(0xFFBAE6FD),
+                            fontSize = 11.sp,
+                            maxLines = 1
+                        )
+                    }
+                }
+
+                // Tappable 4-Slot Preview Strip (mirrors real Home Screen Widget interactivity)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    activeQuickSlots.take(4).forEachIndexed { idx, slot ->
+                        val isSelected = idx == safeSelectedIdx
+                        Surface(
+                            onClick = {
+                                com.example.widget.BalasoreQuickRainTempWidgetProvider.saveSelectedSlotIndex(context, idx)
+                                com.example.widget.BalasoreQuickRainTempWidgetProvider.updateAllWidgets(context)
+                                refreshTick++
+                            },
+                            shape = RoundedCornerShape(12.dp),
+                            color = if (isSelected) Color(0xFF1D4ED8).copy(alpha = 0.55f) else Color(0xFF1E293B),
+                            border = BorderStroke(
+                                if (isSelected) 1.5.dp else 1.dp,
+                                if (isSelected) Color(0xFF7DD3FC) else Color(0xFF334155)
+                            ),
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("preview_qrt_slot_$idx")
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(vertical = 7.dp, horizontal = 4.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ) {
+                                Text(slot.timeLabel, color = Color(0xFFCBD5E1), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                Text(
+                                    "${slot.emoji} ${com.example.widget.BalasoreQuickRainTempWidgetProvider.formatTemp(slot.tempC, quickState.isFahrenheit, includeUnit = false)}",
+                                    color = Color.White,
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.ExtraBold
+                                )
+                                Text("💧${slot.rainPct}%", color = Color(0xFF7DD3FC), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Button(
+                        onClick = {
+                            val appWidgetManager = AppWidgetManager.getInstance(context)
+                            val provider = ComponentName(
+                                context,
+                                com.example.widget.BalasoreQuickRainTempWidgetProvider::class.java
+                            )
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && appWidgetManager.isRequestPinAppWidgetSupported) {
+                                appWidgetManager.requestPinAppWidget(provider, null, null)
+                                Toast.makeText(context, "Confirm 4×2 Quick Temp & Rain widget on Home Screen", Toast.LENGTH_SHORT).show()
+                            } else {
+                                Toast.makeText(
+                                    context,
+                                    "Long-press Home Screen -> Widgets -> Baleshwar Quick Temp & Rain",
+                                    Toast.LENGTH_LONG
+                                ).show()
+                            }
+                        },
+                        modifier = Modifier
+                            .weight(1.4f)
+                            .heightIn(min = 48.dp)
+                            .testTag("pin_quick_rain_temp_widget_btn")
+                    ) {
+                        Icon(Icons.AutoMirrored.Filled.AddToHomeScreen, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(if (isOdia) "4×2 ବର୍ଷା ୱିଜେଟ୍" else "Pin 4×2 Forecast", fontSize = 12.sp)
+                    }
+
+                    OutlinedButton(
+                        onClick = {
+                            com.example.widget.BalasoreQuickRainTempWidgetProvider.triggerUpdate(context)
+                            refreshTick++
+                            Toast.makeText(context, "Live Balasore temp & rain widgets synced!", Toast.LENGTH_SHORT).show()
+                        },
+                        modifier = Modifier
+                            .weight(0.9f)
+                            .heightIn(min = 48.dp)
+                            .testTag("refresh_quick_rain_temp_widget_btn")
+                    ) {
+                        Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(if (isOdia) "ସିଙ୍କ୍" else "Sync", fontSize = 12.sp)
+                    }
+                }
+            }
+        }
+
+        // Compact 2x1 / 3x1 Mini Temp & Rain Home Screen Widget Preview + Pin CTA
+        Card(
+            shape = RoundedCornerShape(18.dp),
+            colors = CardDefaults.cardColors(containerColor = Color(0xFF0F2942)),
+            border = BorderStroke(1.dp, Color(0xFF60A5FA).copy(alpha = 0.5f)),
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("mini_temp_rain_widget_preview_card")
+        ) {
+            Column(
+                modifier = Modifier.padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = if (isOdia) "କମ୍ପାକ୍ଟ 2×1 ତାପମାତ୍ରା ଓ ବର୍ଷା ୱିଜେଟ୍" else "Compact 2×1 / 3×1 Mini Temp & Rain",
+                        color = Color.White,
+                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = 12.5.sp
+                    )
+                    Text(
+                        text = com.example.widget.BalasoreMiniTempRainWidgetProvider.compactRainBadge(quickState.rainChancePct),
+                        color = Color(0xFF7DD3FC),
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 11.5.sp
+                    )
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text(
+                        text = com.example.widget.BalasoreQuickRainTempWidgetProvider.formatTemp(
+                            quickState.tempC,
+                            quickState.isFahrenheit,
+                            includeUnit = true
+                        ),
+                        color = Color.White,
+                        fontWeight = FontWeight.Black,
+                        fontSize = 22.sp
+                    )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "📍 ${activeStation.label}",
+                            color = Color(0xFFE2E8F0),
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 11.5.sp
+                        )
+                        Text(
+                            text = com.example.widget.BalasoreMiniTempRainWidgetProvider.compactNextSlotsSummary(
+                                quickState.slots,
+                                quickState.isFahrenheit
+                            ),
+                            color = Color(0xFFBAE6FD),
+                            fontSize = 10.5.sp,
+                            maxLines = 1
+                        )
+                    }
+                    Button(
+                        onClick = {
+                            val appWidgetManager = AppWidgetManager.getInstance(context)
+                            val provider = ComponentName(
+                                context,
+                                com.example.widget.BalasoreMiniTempRainWidgetProvider::class.java
+                            )
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && appWidgetManager.isRequestPinAppWidgetSupported) {
+                                appWidgetManager.requestPinAppWidget(provider, null, null)
+                                Toast.makeText(context, "Confirm Mini Temp & Rain widget on Home Screen", Toast.LENGTH_SHORT).show()
+                            } else {
+                                Toast.makeText(
+                                    context,
+                                    "Long-press Home Screen -> Widgets -> Baleshwar Mini Temp & Rain",
+                                    Toast.LENGTH_LONG
+                                ).show()
+                            }
+                        },
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .testTag("pin_mini_temp_rain_widget_btn")
+                    ) {
+                        Icon(Icons.AutoMirrored.Filled.AddToHomeScreen, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(if (isOdia) "2×1 ଯୋଡ଼ନ୍ତୁ" else "Pin 2×1", fontSize = 12.sp)
+                    }
+                }
+            }
+        }
     }
 }
 

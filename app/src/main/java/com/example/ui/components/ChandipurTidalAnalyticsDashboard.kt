@@ -3,7 +3,11 @@ package com.example.ui.components
 import android.content.Context
 import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
@@ -249,7 +253,10 @@ fun ChandipurTidalAnalyticsDashboard(
         mutableStateOf(SimpleDateFormat("hh:mm:ss a", Locale.US).format(Date()))
     }
 
+    var hasEntered by remember { mutableStateOf(false) }
+
     LaunchedEffect(Unit) {
+        hasEntered = true
         isFetchingApi = true
         tidalPatterns = ChandipurTidalAnalyticsApiService.fetchAndCacheSevenDayPatterns(
             context = context,
@@ -270,15 +277,46 @@ fun ChandipurTidalAnalyticsDashboard(
         if (tidalPatterns.isNotEmpty()) tidalPatterns.map { it.safeWalkWindowMins }.average().roundToInt() else 168
     }
 
+    val cardEntranceAlpha by animateFloatAsState(
+        targetValue = if (hasEntered) 1f else 0f,
+        animationSpec = tween(durationMillis = 480, easing = FastOutSlowInEasing),
+        label = "tidal_analytics_card_alpha"
+    )
+    val cardEntranceScale by animateFloatAsState(
+        targetValue = if (hasEntered) 1f else 0.94f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioLowBouncy,
+            stiffness = Spring.StiffnessMediumLow
+        ),
+        label = "tidal_analytics_card_scale"
+    )
+    val cardEntranceSlideY by animateDpAsState(
+        targetValue = if (hasEntered) 0.dp else 24.dp,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioLowBouncy,
+            stiffness = Spring.StiffnessMediumLow
+        ),
+        label = "tidal_analytics_card_slide_y"
+    )
     val chartProgress by animateFloatAsState(
-        targetValue = if (isFetchingApi) 0.65f else 1f,
-        animationSpec = tween(durationMillis = 450),
+        targetValue = when {
+            !hasEntered -> 0f
+            isFetchingApi -> 0.35f
+            else -> 1f
+        },
+        animationSpec = tween(durationMillis = 720, easing = FastOutSlowInEasing),
         label = "tidal_recharts_progress"
     )
 
     Card(
         modifier = modifier
             .fillMaxWidth()
+            .graphicsLayer {
+                alpha = cardEntranceAlpha
+                scaleX = cardEntranceScale
+                scaleY = cardEntranceScale
+                translationY = cardEntranceSlideY.toPx()
+            }
             .testTag("tidal_analytics_dashboard_card"),
         shape = RoundedCornerShape(22.dp),
         colors = CardDefaults.cardColors(containerColor = Color.White),

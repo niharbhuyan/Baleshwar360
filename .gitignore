@@ -32,6 +32,7 @@ serviceAccountKey.json
 *.db-wal
 *.db-shm
 backend/data/
+backend/node-service/data/
 *-debug.log
 node_modules/
 .expo/

@@ -121,6 +121,24 @@ function createDailyUpdateService({
       ON aggregated_news_articles (section_key, published_at DESC);
     CREATE INDEX IF NOT EXISTS idx_agg_news_date_pub
       ON aggregated_news_articles (date_key, published_at DESC);
+
+    CREATE TABLE IF NOT EXISTS cron_job_runs (
+      run_id TEXT PRIMARY KEY,
+      trigger_source TEXT NOT NULL,
+      cron_expression TEXT NOT NULL,
+      date_key TEXT NOT NULL,
+      started_at TEXT NOT NULL,
+      completed_at TEXT NOT NULL,
+      duration_ms INTEGER NOT NULL DEFAULT 0,
+      status TEXT NOT NULL,
+      weather_provider TEXT NOT NULL DEFAULT '',
+      news_provider TEXT NOT NULL DEFAULT '',
+      news_count INTEGER NOT NULL DEFAULT 0,
+      severe_alert_dispatched INTEGER NOT NULL DEFAULT 0,
+      error_summary TEXT NOT NULL DEFAULT ''
+    );
+    CREATE INDEX IF NOT EXISTS idx_cron_job_runs_started_at
+      ON cron_job_runs (started_at DESC);
   `);
 
   const upsertStmt = db.prepare(`
@@ -166,14 +184,94 @@ function createDailyUpdateService({
     ORDER BY date_key DESC, generated_at DESC
     LIMIT ?
   `);
+  const insertCronRunStmt = db.prepare(`
+    INSERT OR REPLACE INTO cron_job_runs (
+      run_id, trigger_source, cron_expression, date_key, started_at, completed_at,
+      duration_ms, status, weather_provider, news_provider, news_count,
+      severe_alert_dispatched, error_summary
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `);
+  const listCronRunsStmt = db.prepare(`
+    SELECT * FROM cron_job_runs
+    ORDER BY started_at DESC
+    LIMIT ?
+  `);
+  const countCronRunsStmt = db.prepare(`
+    SELECT COUNT(*) AS cnt FROM cron_job_runs
+  `);
 
   let schedulerTimer = null;
+  let activeNodeCronTask = null;
+  let schedulerEngine = 'idle';
   let schedulerRunning = false;
   let nextRunIso = null;
-  let lastRunStatus = null;
+  const persistedRunRow = listCronRunsStmt.get(1);
+  let lastRunStatus = persistedRunRow
+    ? {
+        ok: persistedRunRow.status === 'SUCCESS' || persistedRunRow.status === 'PARTIAL',
+        runId: persistedRunRow.run_id,
+        trigger: persistedRunRow.trigger_source,
+        dateKey: persistedRunRow.date_key,
+        ranAt: persistedRunRow.completed_at,
+        newsCount: persistedRunRow.news_count,
+        weatherProvider: persistedRunRow.weather_provider,
+        newsProvider: persistedRunRow.news_provider,
+        partialErrors: persistedRunRow.error_summary ? [{ message: persistedRunRow.error_summary }] : [],
+      }
+    : null;
   let lastCuratedBatch = null;
   let lastWeatherAlertCheck = null;
-  let totalRuns = 0;
+  let totalRuns = Number(countCronRunsStmt.get()?.cnt || 0);
+
+  function recordCronRun({
+    trigger,
+    dateKey,
+    startedAtMs,
+    status,
+    weatherProvider = '',
+    newsProvider = '',
+    newsCount = 0,
+    severeAlertDispatched = false,
+    errorSummary = '',
+  }) {
+    const completedAtMs = Date.now();
+    const runId = `cron_${startedAtMs}_${Math.random().toString(36).slice(2, 8)}`;
+    insertCronRunStmt.run(
+      runId,
+      String(trigger || 'SCHEDULED_DAILY'),
+      resolvedCronExpression,
+      String(dateKey || getIstDateKey()),
+      new Date(startedAtMs).toISOString(),
+      new Date(completedAtMs).toISOString(),
+      Math.max(0, completedAtMs - startedAtMs),
+      String(status || 'SUCCESS'),
+      String(weatherProvider || ''),
+      String(newsProvider || ''),
+      Math.max(0, Math.round(Number(newsCount) || 0)),
+      severeAlertDispatched ? 1 : 0,
+      String(errorSummary || '').slice(0, 400)
+    );
+    return runId;
+  }
+
+  function getCronRunHistory(limit = 15) {
+    const safeLimit = Math.max(1, Math.min(50, Math.round(Number(limit) || 15)));
+    return listCronRunsStmt.all(safeLimit).map((row) => ({
+      runId: row.run_id,
+      trigger: row.trigger_source,
+      cronExpression: row.cron_expression,
+      dateKey: row.date_key,
+      startedAt: row.started_at,
+      completedAt: row.completed_at,
+      durationMs: row.duration_ms,
+      status: row.status,
+      weatherProvider: row.weather_provider,
+      newsProvider: row.news_provider,
+      newsCount: row.news_count,
+      severeAlertDispatched: Boolean(row.severe_alert_dispatched),
+      errorSummary: row.error_summary || null,
+    }));
+  }
 
   function persistAggregatedNewsToSqlite(articles = [], { dateKey, fetchedAt }) {
     let upserted = 0;
@@ -417,29 +515,38 @@ function createDailyUpdateService({
     trigger = 'SCHEDULED_DAILY',
     nowDate = new Date(),
     bypassCache = true,
+    maxRetries = 1,
   } = {}) {
     if (typeof weatherFetcher !== 'function' || typeof newsFetcher !== 'function') {
       throw new Error('Both weatherFetcher and newsFetcher must be configured for daily updates');
     }
 
+    const startedAtMs = Date.now();
     const safeNow = nowDate instanceof Date && !Number.isNaN(nowDate.getTime()) ? nowDate : new Date();
     const dateKey = getIstDateKey(safeNow);
     const nextSchedule = computeNextDailyRunIso(resolvedHourIst, resolvedMinuteIst, safeNow);
     const errors = [];
 
+    const fetchWithRetry = async (label, fn) => {
+      const attempts = Math.max(1, Math.min(3, Math.floor(Number(maxRetries) || 1) + 1));
+      let lastErr = null;
+      for (let attempt = 1; attempt <= attempts; attempt += 1) {
+        try {
+          return await fn();
+        } catch (err) {
+          lastErr = err;
+          if (attempt < attempts) {
+            await new Promise((resolve) => setTimeout(resolve, 150 * attempt));
+          }
+        }
+      }
+      errors.push({ source: label, message: lastErr ? lastErr.message : 'Upstream unavailable' });
+      return null;
+    };
+
     const [weatherResult, newsResult] = await Promise.all([
-      Promise.resolve()
-        .then(() => weatherFetcher({ bypassCache }))
-        .catch((err) => {
-          errors.push({ source: 'weather', message: err.message });
-          return null;
-        }),
-      Promise.resolve()
-        .then(() => newsFetcher({ bypassCache }))
-        .catch((err) => {
-          errors.push({ source: 'news_rss', message: err.message });
-          return null;
-        }),
+      fetchWithRetry('weather', () => weatherFetcher({ bypassCache })),
+      fetchWithRetry('news_rss', () => newsFetcher({ bypassCache })),
     ]);
 
     if (!weatherResult && !newsResult) {
@@ -450,6 +557,13 @@ function createDailyUpdateService({
         ranAt: safeNow.toISOString(),
         errors,
       };
+      recordCronRun({
+        trigger,
+        dateKey,
+        startedAtMs,
+        status: 'FAILED',
+        errorSummary: errors.map((e) => `${e.source}: ${e.message}`).join('; '),
+      });
       throw new Error('Daily sync failed: both weather and RSS news feeds were unreachable');
     }
 
@@ -585,8 +699,20 @@ function createDailyUpdateService({
     };
 
     totalRuns += 1;
+    const runId = recordCronRun({
+      trigger,
+      dateKey: organized.dateKey,
+      startedAtMs,
+      status: errors.length > 0 ? 'PARTIAL' : 'SUCCESS',
+      weatherProvider: parsedWeather ? parsedWeather.provider : 'Unavailable',
+      newsProvider: newsResult?.provider || 'Balasore Regional RSS & Web Scraper',
+      newsCount: organized.news.totalCount,
+      severeAlertDispatched: Boolean(dailySeverePushDispatch?.dispatched),
+      errorSummary: errors.map((e) => `${e.source}: ${e.message}`).join('; '),
+    });
     lastRunStatus = {
       ok: true,
+      runId,
       trigger,
       dateKey: organized.dateKey,
       ranAt: organized.generatedAt,
@@ -594,6 +720,7 @@ function createDailyUpdateService({
       mongoNewsUpserted,
       mongoNewsTotalStored,
       weatherProvider: parsedWeather ? parsedWeather.provider : 'Unavailable',
+      newsProvider: newsResult?.provider || 'Balasore Regional RSS & Web Scraper',
       partialErrors: errors,
     };
 
@@ -667,8 +794,40 @@ function createDailyUpdateService({
   }
 
   function startDailyScheduler({ runOnStartIfMissing = true } = {}) {
+    stopDailyScheduler();
     schedulerRunning = true;
-    scheduleNextTick();
+    const next = computeNextDailyRunIso(resolvedHourIst, resolvedMinuteIst, new Date());
+    nextRunIso = next.nextRunIso;
+
+    let startedViaNodeCron = false;
+    try {
+      // Optional node-cron support when installed; falls back cleanly to precision IST timer
+      // eslint-disable-next-line global-require
+      const nodeCron = require('node-cron');
+      if (nodeCron && typeof nodeCron.schedule === 'function') {
+        activeNodeCronTask = nodeCron.schedule(
+          resolvedCronExpression,
+          () => {
+            runDailySync({ trigger: 'NODE_CRON_DAILY' })
+              .catch(() => {})
+              .finally(() => {
+                nextRunIso = computeNextDailyRunIso(resolvedHourIst, resolvedMinuteIst, new Date()).nextRunIso;
+              });
+          },
+          { timezone: 'Asia/Kolkata' }
+        );
+        schedulerEngine = 'node-cron';
+        startedViaNodeCron = true;
+      }
+    } catch (_) {
+      startedViaNodeCron = false;
+    }
+
+    if (!startedViaNodeCron) {
+      schedulerEngine = 'native-ist-cron-timer';
+      scheduleNextTick();
+    }
+
     if (runOnStartIfMissing) {
       const todayKey = getIstDateKey(new Date());
       const existing = getDailyUpdateByDate(todayKey);
@@ -681,6 +840,11 @@ function createDailyUpdateService({
 
   function stopDailyScheduler() {
     schedulerRunning = false;
+    schedulerEngine = 'idle';
+    if (activeNodeCronTask && typeof activeNodeCronTask.stop === 'function') {
+      activeNodeCronTask.stop();
+      activeNodeCronTask = null;
+    }
     if (schedulerTimer) {
       clearTimeout(schedulerTimer);
       schedulerTimer = null;
@@ -691,6 +855,7 @@ function createDailyUpdateService({
     const next = computeNextDailyRunIso(resolvedHourIst, resolvedMinuteIst, new Date());
     return {
       schedulerRunning,
+      schedulerEngine,
       cronExpression: resolvedCronExpression,
       timezone: 'Asia/Kolkata',
       collection: 'DailyNewsWeatherUpdates',
@@ -719,6 +884,7 @@ function createDailyUpdateService({
     getLatestCuratedNewsBatch,
     getDailyUpdateByDate,
     getDailyHistory,
+    getCronRunHistory,
     startDailyScheduler,
     stopDailyScheduler,
     getSchedulerStatus,

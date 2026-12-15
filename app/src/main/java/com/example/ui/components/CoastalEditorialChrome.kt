@@ -655,7 +655,7 @@ fun LiveCoastalPulseStrip(
                     modifier = Modifier.size(16.dp)
                 )
                 Text(
-                    text = "${weather.tempCelsius}°C • ${weather.condition}",
+                    text = "${weather.tempCelsius}°C • ${weather.humidity} • ${weather.condition}",
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onPrimaryContainer,
                     maxLines = 1

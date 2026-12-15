@@ -3,8 +3,11 @@
 SHELL=/bin/bash
 CRON_TZ=Asia/Kolkata
 
-# 1. Daily 06:00 AM IST: Fetch, filter, categorize, and store Balasore news + weather
+# 1. Daily 06:00 AM IST (Node.js Backend): Fetch Balasore news + weather, persist digest & cron audit log
+0 6 * * * cd /app/applet && /usr/bin/node backend/node-service/run_daily_cron.js --run-once >> backend/data/node_daily_cron.log 2>&1
+
+# 2. Daily 06:00 AM IST (Python Backend): Fetch, filter, categorize, and store Balasore news + weather
 0 6 * * * cd /app/applet && /usr/bin/python3 backend/scheduler.py --run-once >> backend/data/daily_sync.log 2>&1
 
-# 2. Every 30 minutes: Poll OpenWeatherMap stations & refresh active Balasore severe weather alerts
+# 3. Every 30 minutes: Poll OpenWeatherMap stations & refresh active Balasore severe weather alerts
 */30 * * * * cd /app/applet && /usr/bin/python3 backend/scheduler.py --weather-only >> backend/data/weather_alerts.log 2>&1

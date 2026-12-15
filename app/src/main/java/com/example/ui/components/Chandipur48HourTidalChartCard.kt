@@ -7,6 +7,7 @@ import android.speech.tts.TextToSpeech
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
@@ -85,6 +86,7 @@ import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
@@ -143,38 +145,52 @@ fun Chandipur48HourTidalChartCard(
     var showFull48Hours by remember { mutableStateOf(true) }
     var selectedPointIndex by remember { mutableIntStateOf(0) }
     var animateChart by remember { mutableStateOf(false) }
+    val sweepAnim = remember { Animatable(0f) }
 
-    val drawProgress by animateFloatAsState(
-        targetValue = if (animateChart) 1f else 0f,
-        animationSpec = tween(durationMillis = 680, easing = FastOutSlowInEasing),
-        label = "chandipur_48h_tide_progress"
-    )
+    val drawProgress = sweepAnim.value
     val cardEntranceAlpha by animateFloatAsState(
         targetValue = if (animateChart) 1f else 0f,
-        animationSpec = tween(durationMillis = 520, easing = FastOutSlowInEasing),
+        animationSpec = tween(durationMillis = 500, easing = FastOutSlowInEasing),
         label = "chandipur_48h_tide_entrance_alpha"
     )
     val cardEntranceScale by animateFloatAsState(
-        targetValue = if (animateChart) 1f else 0.92f,
+        targetValue = if (animateChart) 1f else 0.94f,
         animationSpec = spring(
-            dampingRatio = Spring.DampingRatioMediumBouncy,
+            dampingRatio = Spring.DampingRatioLowBouncy,
             stiffness = Spring.StiffnessMediumLow
         ),
         label = "chandipur_48h_tide_entrance_scale"
     )
+    val cardEntranceSlideY by animateDpAsState(
+        targetValue = if (animateChart) 0.dp else 24.dp,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioLowBouncy,
+            stiffness = Spring.StiffnessMediumLow
+        ),
+        label = "chandipur_48h_tide_entrance_slide_y"
+    )
     val plotEntranceAlpha by animateFloatAsState(
         targetValue = if (animateChart) 1f else 0f,
-        animationSpec = tween(durationMillis = 580, delayMillis = 120, easing = FastOutSlowInEasing),
+        animationSpec = tween(durationMillis = 540, delayMillis = 100, easing = FastOutSlowInEasing),
         label = "chandipur_48h_plot_entrance_alpha"
     )
     val plotEntranceScale by animateFloatAsState(
-        targetValue = if (animateChart) 1f else 0.95f,
+        targetValue = if (animateChart) 1f else 0.96f,
         animationSpec = spring(
             dampingRatio = Spring.DampingRatioLowBouncy,
             stiffness = Spring.StiffnessMediumLow
         ),
         label = "chandipur_48h_plot_entrance_scale"
     )
+
+    // Smoothly sweep curve left-to-right on mount and whenever 24H/48H window switches
+    LaunchedEffect(showFull48Hours, forecast.points.size) {
+        sweepAnim.snapTo(0f)
+        sweepAnim.animateTo(
+            targetValue = 1f,
+            animationSpec = tween(durationMillis = 780, delayMillis = 90, easing = FastOutSlowInEasing)
+        )
+    }
 
     // Load live Open-Meteo marine enrichment on mount + auto-refresh every 15 minutes
     LaunchedEffect(Unit) {
@@ -210,6 +226,7 @@ fun Chandipur48HourTidalChartCard(
                 alpha = cardEntranceAlpha
                 scaleX = cardEntranceScale
                 scaleY = cardEntranceScale
+                translationY = cardEntranceSlideY.toPx()
             }
             .testTag("chandipur_48h_tidal_chart_card"),
         shape = RoundedCornerShape(22.dp),
@@ -446,10 +463,7 @@ fun Chandipur48HourTidalChartCard(
                                 pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 6f), 0f)
                             )
 
-                            // 3. Build Smooth Cubic Bezier Spline Path
-                            val renderedCount = ((visiblePoints.size - 1) * drawProgress).roundToInt()
-                                .coerceIn(1, visiblePoints.lastIndex)
-
+                            // 3. Build Smooth Full Cubic Bezier Spline Path & Reveal Continuously via clipRect
                             val strokePath = Path()
                             val fillPath = Path()
 
@@ -459,7 +473,7 @@ fun Chandipur48HourTidalChartCard(
                             fillPath.moveTo(firstX, plotH)
                             fillPath.lineTo(firstX, firstY)
 
-                            for (i in 0 until renderedCount) {
+                            for (i in 0 until visiblePoints.lastIndex) {
                                 val x0 = xFor(i)
                                 val y0 = yFor(visiblePoints[i].tideHeightMeters)
                                 val x1 = xFor(i + 1)
@@ -469,71 +483,77 @@ fun Chandipur48HourTidalChartCard(
                                 fillPath.cubicTo(midX, y0, midX, y1, x1, y1)
                             }
 
-                            val endX = xFor(renderedCount)
+                            val endX = xFor(visiblePoints.lastIndex)
                             fillPath.lineTo(endX, plotH)
                             fillPath.close()
 
-                            // Area Gradient Fill
-                            drawPath(
-                                path = fillPath,
-                                brush = Brush.verticalGradient(
-                                    colors = listOf(
-                                        OceanBlue.copy(alpha = 0.42f),
-                                        OceanBlue.copy(alpha = 0.14f),
-                                        Color.Transparent
-                                    ),
-                                    startY = padTop,
-                                    endY = plotH
+                            val sweepRight = (plotW * drawProgress).coerceIn(0f, plotW)
+                            clipRect(left = 0f, top = 0f, right = sweepRight, bottom = plotH) {
+                                // Area Gradient Fill
+                                drawPath(
+                                    path = fillPath,
+                                    brush = Brush.verticalGradient(
+                                        colors = listOf(
+                                            OceanBlue.copy(alpha = 0.42f),
+                                            OceanBlue.copy(alpha = 0.14f),
+                                            Color.Transparent
+                                        ),
+                                        startY = padTop,
+                                        endY = plotH
+                                    )
                                 )
-                            )
 
-                            // Crisp Spline Curve
-                            drawPath(
-                                path = strokePath,
-                                color = OceanBlue,
-                                style = Stroke(
-                                    width = 3.2.dp.toPx(),
-                                    cap = StrokeCap.Round,
-                                    join = StrokeJoin.Round
+                                // Crisp Spline Curve
+                                drawPath(
+                                    path = strokePath,
+                                    color = OceanBlue,
+                                    style = Stroke(
+                                        width = 3.2.dp.toPx(),
+                                        cap = StrokeCap.Round,
+                                        join = StrokeJoin.Round
+                                    )
                                 )
-                            )
+                            }
 
                             // 4. Vertical "NOW" indicator at t = 0h
                             drawLine(
-                                color = AmberGold.copy(alpha = 0.85f),
+                                color = AmberGold.copy(alpha = 0.85f * drawProgress.coerceIn(0f, 1f)),
                                 start = Offset(firstX + 1.5f, padTop),
                                 end = Offset(firstX + 1.5f, plotH),
                                 strokeWidth = 2f
                             )
 
-                            // 5. Explicit High Tide (▲) and Low Tide (▼) Peak Markers
+                            // 5. Explicit High Tide (▲) and Low Tide (▼) Peak Markers with Smooth Pop-In
                             visiblePeaks.forEach { peak ->
-                                if (peak.pointIndex <= renderedCount) {
+                                val peakXRatio = peak.pointIndex.toFloat() / visiblePoints.lastIndex.coerceAtLeast(1).toFloat()
+                                val popFactor = ((drawProgress - peakXRatio) * 6f + 0.15f).coerceIn(0f, 1f)
+                                if (popFactor > 0f) {
                                     val px = xFor(peak.pointIndex)
                                     val py = yFor(peak.tideHeightMeters)
                                     val isHigh = peak.peakType == TidePeakType.HIGH_TIDE
                                     val markerColor = if (isHigh) highPeakColor else lowPeakColor
 
                                     drawCircle(
-                                        color = markerColor.copy(alpha = 0.22f),
-                                        radius = 10.dp.toPx(),
+                                        color = markerColor.copy(alpha = 0.22f * popFactor),
+                                        radius = 10.dp.toPx() * popFactor,
                                         center = Offset(px, py)
                                     )
                                     drawCircle(
-                                        color = Color.White,
-                                        radius = 5.5.dp.toPx(),
+                                        color = Color.White.copy(alpha = popFactor),
+                                        radius = 5.5.dp.toPx() * popFactor,
                                         center = Offset(px, py)
                                     )
                                     drawCircle(
-                                        color = markerColor,
-                                        radius = 4.dp.toPx(),
+                                        color = markerColor.copy(alpha = popFactor),
+                                        radius = 4.dp.toPx() * popFactor,
                                         center = Offset(px, py)
                                     )
                                 }
                             }
 
                             // 6. Active Scrubbed Crosshair & Highlight Ring
-                            if (safeSelectedIndex <= renderedCount) {
+                            val selectedRatio = safeSelectedIndex.toFloat() / visiblePoints.lastIndex.coerceAtLeast(1).toFloat()
+                            if (drawProgress >= selectedRatio) {
                                 val sx = xFor(safeSelectedIndex)
                                 val sy = yFor(visiblePoints[safeSelectedIndex].tideHeightMeters)
                                 drawLine(
@@ -832,7 +852,7 @@ private fun TidePeakQuickChip(
         var instance: TextToSpeech? = null
         instance = TextToSpeech(context.applicationContext) { status ->
             if (status == TextToSpeech.SUCCESS) {
-                instance?.language = Locale("en", "IN")
+                instance?.language = Locale.forLanguageTag("en-IN")
             }
         }
         ttsEngine = instance

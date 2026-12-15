@@ -4,6 +4,13 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import com.example.util.SafeWebViewClient
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
@@ -67,6 +74,8 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -110,6 +119,33 @@ fun TidalDataVisualizationCard(
     // Interactive scrubber index (-1 means default to latest point)
     var selectedPointIndex by remember { mutableIntStateOf(trendPoints.size - 1) }
 
+    var hasEntered by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        hasEntered = true
+    }
+
+    val cardEntranceAlpha by animateFloatAsState(
+        targetValue = if (hasEntered) 1f else 0f,
+        animationSpec = tween(durationMillis = 480, easing = FastOutSlowInEasing),
+        label = "tidal_viz_card_alpha"
+    )
+    val cardEntranceScale by animateFloatAsState(
+        targetValue = if (hasEntered) 1f else 0.94f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioLowBouncy,
+            stiffness = Spring.StiffnessMediumLow
+        ),
+        label = "tidal_viz_card_scale"
+    )
+    val cardEntranceSlideY by animateDpAsState(
+        targetValue = if (hasEntered) 0.dp else 26.dp,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioLowBouncy,
+            stiffness = Spring.StiffnessMediumLow
+        ),
+        label = "tidal_viz_card_slide_y"
+    )
+
     // Sync when timeframe changes
     LaunchedEffect(selectedTimeframe) {
         trendPoints = tidalStorage.getTidalData(selectedTimeframe)
@@ -120,6 +156,12 @@ fun TidalDataVisualizationCard(
     Card(
         modifier = modifier
             .fillMaxWidth()
+            .graphicsLayer {
+                alpha = cardEntranceAlpha
+                scaleX = cardEntranceScale
+                scaleY = cardEntranceScale
+                translationY = cardEntranceSlideY.toPx()
+            }
             .testTag("balasore_tidal_recharts_section"),
         shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(containerColor = Color(0xFF0B1329)),
@@ -674,6 +716,16 @@ fun NativeRechartsCanvasChart(
 ) {
     if (dataPoints.isEmpty()) return
 
+    val sweepProgress = remember { Animatable(0f) }
+    LaunchedEffect(dataPoints.size, showWaterLevel, showRecession) {
+        sweepProgress.snapTo(0f)
+        sweepProgress.animateTo(
+            targetValue = 1f,
+            animationSpec = tween(durationMillis = 780, delayMillis = 80, easing = FastOutSlowInEasing)
+        )
+    }
+    val drawProgress = sweepProgress.value
+
     Box(
         modifier = modifier
             .pointerInput(dataPoints.size) {
@@ -749,81 +801,90 @@ fun NativeRechartsCanvasChart(
                 recessionPoints.add(Offset(x, recY))
             }
 
-            // 2. Series A: Tide Water Level (m) -> Area Chart with Linear Gradient Fill
-            if (showWaterLevel) {
-                val areaPath = Path().apply {
-                    moveTo(tidePoints.first().x, padTop + chartH)
-                    lineTo(tidePoints.first().x, tidePoints.first().y)
-                    // Smooth Bézier spline
-                    for (i in 0 until n - 1) {
-                        val p0 = tidePoints[i]
-                        val p1 = tidePoints[i + 1]
-                        val cx = (p0.x + p1.x) / 2f
-                        cubicTo(cx, p0.y, cx, p1.y, p1.x, p1.y)
-                    }
-                    lineTo(tidePoints.last().x, padTop + chartH)
-                    close()
-                }
+            val sweepRight = padLeft + chartW * drawProgress.coerceIn(0f, 1f)
 
-                drawPath(
-                    path = areaPath,
-                    brush = Brush.verticalGradient(
-                        colors = listOf(
-                            Color(0xFF0284C7).copy(alpha = 0.50f),
-                            Color(0xFF06B6D4).copy(alpha = 0.05f)
-                        ),
-                        startY = padTop,
-                        endY = padTop + chartH
+            clipRect(left = padLeft, top = 0f, right = sweepRight, bottom = h) {
+                // 2. Series A: Tide Water Level (m) -> Area Chart with Linear Gradient Fill
+                if (showWaterLevel) {
+                    val areaPath = Path().apply {
+                        moveTo(tidePoints.first().x, padTop + chartH)
+                        lineTo(tidePoints.first().x, tidePoints.first().y)
+                        // Smooth Bézier spline
+                        for (i in 0 until n - 1) {
+                            val p0 = tidePoints[i]
+                            val p1 = tidePoints[i + 1]
+                            val cx = (p0.x + p1.x) / 2f
+                            cubicTo(cx, p0.y, cx, p1.y, p1.x, p1.y)
+                        }
+                        lineTo(tidePoints.last().x, padTop + chartH)
+                        close()
+                    }
+
+                    drawPath(
+                        path = areaPath,
+                        brush = Brush.verticalGradient(
+                            colors = listOf(
+                                Color(0xFF0284C7).copy(alpha = 0.50f),
+                                Color(0xFF06B6D4).copy(alpha = 0.05f)
+                            ),
+                            startY = padTop,
+                            endY = padTop + chartH
+                        )
                     )
-                )
 
-                // Spline Line Stroke
-                val linePath = Path().apply {
-                    moveTo(tidePoints.first().x, tidePoints.first().y)
-                    for (i in 0 until n - 1) {
-                        val p0 = tidePoints[i]
-                        val p1 = tidePoints[i + 1]
-                        val cx = (p0.x + p1.x) / 2f
-                        cubicTo(cx, p0.y, cx, p1.y, p1.x, p1.y)
+                    // Spline Line Stroke
+                    val linePath = Path().apply {
+                        moveTo(tidePoints.first().x, tidePoints.first().y)
+                        for (i in 0 until n - 1) {
+                            val p0 = tidePoints[i]
+                            val p1 = tidePoints[i + 1]
+                            val cx = (p0.x + p1.x) / 2f
+                            cubicTo(cx, p0.y, cx, p1.y, p1.x, p1.y)
+                        }
                     }
-                }
-                drawPath(
-                    path = linePath,
-                    color = Color(0xFF38BDF8),
-                    style = Stroke(width = 2.5.dp.toPx(), cap = StrokeCap.Round)
-                )
-            }
-
-            // 3. Series B: Sea Recession Distance (km) -> Line Chart with Anchor Nodes
-            if (showRecession) {
-                val recPath = Path().apply {
-                    moveTo(recessionPoints.first().x, recessionPoints.first().y)
-                    for (i in 0 until n - 1) {
-                        val p0 = recessionPoints[i]
-                        val p1 = recessionPoints[i + 1]
-                        val cx = (p0.x + p1.x) / 2f
-                        cubicTo(cx, p0.y, cx, p1.y, p1.x, p1.y)
-                    }
-                }
-
-                drawPath(
-                    path = recPath,
-                    color = Color(0xFFF59E0B),
-                    style = Stroke(width = 2.5.dp.toPx(), cap = StrokeCap.Round)
-                )
-
-                // Anchor Node Dots
-                for (p in recessionPoints) {
-                    drawCircle(
-                        color = Color(0xFF0B1329),
-                        radius = 4.5.dp.toPx(),
-                        center = p
+                    drawPath(
+                        path = linePath,
+                        color = Color(0xFF38BDF8),
+                        style = Stroke(width = 2.5.dp.toPx(), cap = StrokeCap.Round)
                     )
-                    drawCircle(
+                }
+
+                // 3. Series B: Sea Recession Distance (km) -> Line Chart with Anchor Nodes
+                if (showRecession) {
+                    val recPath = Path().apply {
+                        moveTo(recessionPoints.first().x, recessionPoints.first().y)
+                        for (i in 0 until n - 1) {
+                            val p0 = recessionPoints[i]
+                            val p1 = recessionPoints[i + 1]
+                            val cx = (p0.x + p1.x) / 2f
+                            cubicTo(cx, p0.y, cx, p1.y, p1.x, p1.y)
+                        }
+                    }
+
+                    drawPath(
+                        path = recPath,
                         color = Color(0xFFF59E0B),
-                        radius = 3.dp.toPx(),
-                        center = p
+                        style = Stroke(width = 2.5.dp.toPx(), cap = StrokeCap.Round)
                     )
+
+                    // Anchor Node Dots
+                    for (idx in recessionPoints.indices) {
+                        val p = recessionPoints[idx]
+                        val pointRatio = idx.toFloat() / (n - 1).coerceAtLeast(1).toFloat()
+                        val popFactor = ((drawProgress - pointRatio) * 6f + 0.15f).coerceIn(0f, 1f)
+                        if (popFactor > 0f) {
+                            drawCircle(
+                                color = Color(0xFF0B1329).copy(alpha = popFactor),
+                                radius = 4.5.dp.toPx() * popFactor,
+                                center = p
+                            )
+                            drawCircle(
+                                color = Color(0xFFF59E0B).copy(alpha = popFactor),
+                                radius = 3.dp.toPx() * popFactor,
+                                center = p
+                            )
+                        }
+                    }
                 }
             }
 

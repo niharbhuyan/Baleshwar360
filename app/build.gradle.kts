@@ -18,8 +18,8 @@ android {
         applicationId = "com.niharsales.baleshwar360"
         minSdk = 24
         targetSdk = 36
-        versionCode = 6
-        versionName = "6.0"
+        versionCode = 7
+        versionName = "7.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
@@ -124,7 +124,7 @@ android {
         release {
             signingConfig = signingConfigs.getByName("release")
             isCrunchPngs = false
-            isMinifyEnabled = false
+            isMinifyEnabled = true
             isShrinkResources = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
@@ -242,6 +242,37 @@ tasks.configureEach {
         name.contains("ArtProfile", ignoreCase = true)
     ) {
         outputs.doNotCacheIf("Avoid slow tar-packing of large DEX/APK/AAB outputs into local build cache") { true }
+    }
+}
+
+tasks.matching { it.name == "extractReleaseNativeSymbolTables" }.configureEach {
+    val mergedDir = layout.buildDirectory
+        .dir("intermediates/merged_native_libs/release/mergeReleaseNativeLibs/out/lib")
+        .get()
+        .asFile
+    val outDir = layout.buildDirectory
+        .dir("intermediates/native_symbol_tables/release/extractReleaseNativeSymbolTables/out")
+        .get()
+        .asFile
+    outputs.upToDateWhen {
+        val hasMergedSos = mergedDir.exists() && mergedDir.walkTopDown().any { it.isFile && it.extension == "so" }
+        if (!hasMergedSos) {
+            true
+        } else {
+            outDir.exists() && outDir.walkTopDown().any { it.isFile && it.name.endsWith(".so.sym") }
+        }
+    }
+    doLast {
+        val existingSymbols = outDir.exists() && outDir.walkTopDown().any { it.isFile && it.name.endsWith(".so.sym") }
+        if (!existingSymbols && mergedDir.exists()) {
+            mergedDir.listFiles()?.filter { it.isDirectory }?.forEach { abiDir ->
+                val targetAbiDir = outDir.resolve(abiDir.name)
+                abiDir.listFiles()?.filter { it.isFile && it.extension == "so" }?.forEach { soFile ->
+                    targetAbiDir.mkdirs()
+                    soFile.copyTo(targetAbiDir.resolve("${soFile.name}.sym"), overwrite = true)
+                }
+            }
+        }
     }
 }
 

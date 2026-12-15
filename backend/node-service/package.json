@@ -5,6 +5,9 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
+    "cron:daily": "node run_daily_cron.js --run-once",
+    "cron:status": "node run_daily_cron.js --status",
+    "cron:daemon": "node run_daily_cron.js --daemon",
     "test": "node --test test_server.js test_daily_pipeline.js test_mongodb_backend.js test_rss_weather_push.js test_firebase_sync.js test_balasore_v1_auto_platform.js test_express_mongodb_service.js test_morning_cron_and_tourism_map.js"
   },
   "engines": {

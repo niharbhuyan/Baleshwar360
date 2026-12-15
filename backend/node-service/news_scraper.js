@@ -81,6 +81,45 @@ const BALASORE_NEWS_SOURCES = Object.freeze([
   },
 ]);
 
+const ALLOWED_BALASORE_NEWS_HOSTS = new Set([
+  'newsapi.org',
+  'news.google.com',
+  'sambadenglish.com',
+  'www.sambadenglish.com',
+  'pragativadi.com',
+  'www.pragativadi.com',
+  'orissapost.com',
+  'www.orissapost.com',
+  'odishabytes.com',
+  'www.odishabytes.com',
+  'odishatv.in',
+  'www.odishatv.in',
+  'kalingatv.com',
+  'www.kalingatv.com',
+  'dharitri.com',
+  'www.dharitri.com',
+]);
+
+function assertAllowlistedNewsUrl(rawUrl) {
+  const parsed = new URL(String(rawUrl || ''));
+  if (parsed.protocol !== 'https:') {
+    throw new Error(`Blocked non-HTTPS news source protocol: ${parsed.protocol}`);
+  }
+  const host = parsed.hostname.toLowerCase();
+  if (!ALLOWED_BALASORE_NEWS_HOSTS.has(host)) {
+    throw new Error(`Blocked non-allowlisted news source host: ${host}`);
+  }
+  return parsed.href;
+}
+
+function createFetchInit(headers, timeoutMs = 12000) {
+  const init = { headers };
+  if (typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function') {
+    init.signal = AbortSignal.timeout(timeoutMs);
+  }
+  return init;
+}
+
 const BALASORE_DISTRICT_PATTERN =
   /\b(balasore|baleshwar|baleswar|chandipur|remuna|nilagiri|nilgiri|soro|jaleswar|bhograi|talasari|kuldiha|panchalingeswar|basta|simulia|bahanaga|khaira|oupada|balaramgadi|fakir\s+mohan|sahadevkhunta|subarnarekha|budhabalanga)\b/i;
 
@@ -514,11 +553,13 @@ async function aggregateBalasoreRealTimeNews({
   // Optional NewsAPI source when configured via Secrets
   if (newsApiKey && newsApiKey !== 'YOUR_NEWS_API_KEY') {
     try {
-      const url =
-        'https://newsapi.org/v2/everything?q=Balasore+OR+Baleshwar+OR+Chandipur&language=en&sortBy=publishedAt&pageSize=12';
-      const res = await fetchImpl(url, {
-        headers: { 'X-Api-Key': newsApiKey, 'User-Agent': 'Baleshwar360-NodeService/1.0' },
-      });
+      const url = assertAllowlistedNewsUrl(
+        'https://newsapi.org/v2/everything?q=Balasore+OR+Baleshwar+OR+Chandipur&language=en&sortBy=publishedAt&pageSize=12'
+      );
+      const res = await fetchImpl(
+        url,
+        createFetchInit({ 'X-Api-Key': newsApiKey, 'User-Agent': 'Baleshwar360-NodeService/1.0' })
+      );
       if (res && res.ok) {
         const json = await res.json();
         const mapped = (json.articles || []).map((a) => {
@@ -554,12 +595,14 @@ async function aggregateBalasoreRealTimeNews({
   await Promise.all(
     sources.map(async (src) => {
       try {
-        const res = await fetchImpl(src.url, {
-          headers: {
+        const safeUrl = assertAllowlistedNewsUrl(src.url);
+        const res = await fetchImpl(
+          safeUrl,
+          createFetchInit({
             'User-Agent': 'Baleshwar360-NodeService/1.0 (+Balasore District Aggregator)',
             Accept: src.type === 'RSS' ? 'application/rss+xml, application/xml, text/xml' : 'text/html',
-          },
-        });
+          })
+        );
         if (!res || !res.ok) {
           sourceStats.push({
             id: src.id,

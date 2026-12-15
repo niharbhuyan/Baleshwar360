@@ -114,12 +114,20 @@ fun ChandipurTideD3Chart(
         label = "chandipur_d3_chart_entrance_alpha"
     )
     val cardEntranceScale by animateFloatAsState(
-        targetValue = if (hasEntered) 1f else 0.92f,
+        targetValue = if (hasEntered) 1f else 0.94f,
         animationSpec = spring(
-            dampingRatio = Spring.DampingRatioMediumBouncy,
+            dampingRatio = Spring.DampingRatioLowBouncy,
             stiffness = Spring.StiffnessMediumLow
         ),
         label = "chandipur_d3_chart_entrance_scale"
+    )
+    val cardEntranceSlideY by androidx.compose.animation.core.animateDpAsState(
+        targetValue = if (hasEntered) 0.dp else 24.dp,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioLowBouncy,
+            stiffness = Spring.StiffnessMediumLow
+        ),
+        label = "chandipur_d3_chart_entrance_slide_y"
     )
     val chartViewportAlpha by animateFloatAsState(
         targetValue = if (hasEntered) 1f else 0f,
@@ -127,7 +135,7 @@ fun ChandipurTideD3Chart(
         label = "chandipur_d3_viewport_entrance_alpha"
     )
     val chartViewportScale by animateFloatAsState(
-        targetValue = if (hasEntered) 1f else 0.95f,
+        targetValue = if (hasEntered) 1f else 0.96f,
         animationSpec = spring(
             dampingRatio = Spring.DampingRatioLowBouncy,
             stiffness = Spring.StiffnessMediumLow
@@ -142,6 +150,7 @@ fun ChandipurTideD3Chart(
                 alpha = cardEntranceAlpha
                 scaleX = cardEntranceScale
                 scaleY = cardEntranceScale
+                translationY = cardEntranceSlideY.toPx()
             }
             .testTag("chandipur_d3_tide_chart_card"),
         shape = RoundedCornerShape(20.dp),
@@ -717,21 +726,54 @@ private fun buildD3TideHtml(
         .y(d => yScale(currentMetricMode === 0 ? d.waterLevel : d.recessionKm))
         .curve(d3.curveMonotoneX);
 
-      // Draw Area
+      // Animated SVG ClipPath for left-to-right Area Reveal
+      const revealClipRect = defs.append("clipPath")
+        .attr("id", "d3-tide-reveal-clip")
+        .append("rect")
+        .attr("x", 0)
+        .attr("y", -10)
+        .attr("width", 0)
+        .attr("height", innerHeight + 20);
+
+      revealClipRect.transition()
+        .duration(850)
+        .ease(d3.easeCubicOut)
+        .attr("width", innerWidth);
+
+      // Draw Area with smooth clip-path sweep
       g.append("path")
         .datum(data)
+        .attr("clip-path", "url(#d3-tide-reveal-clip)")
         .attr("fill", currentMetricMode === 0 ? "url(#waterLevelGrad)" : "url(#recessionGrad)")
-        .attr("d", areaGen);
+        .attr("opacity", 0)
+        .attr("d", areaGen)
+        .transition()
+        .duration(450)
+        .attr("opacity", 1);
 
-      // Draw Stroke Line
-      g.append("path")
+      // Draw Stroke Line with smooth stroke-dashoffset entrance
+      const strokePath = g.append("path")
         .datum(data)
         .attr("fill", "none")
         .attr("stroke", currentMetricMode === 0 ? "#38BDF8" : "#10B981")
         .attr("stroke-width", 2.4)
         .attr("d", lineGen);
 
-      // High / Low Tide Tag Points
+      try {
+        const totalLength = strokePath.node().getTotalLength();
+        strokePath
+          .attr("stroke-dasharray", totalLength + " " + totalLength)
+          .attr("stroke-dashoffset", totalLength)
+          .transition()
+          .duration(880)
+          .ease(d3.easeCubicOut)
+          .attr("stroke-dashoffset", 0)
+          .on("end", function() {
+            d3.select(this).attr("stroke-dasharray", null);
+          });
+      } catch (e) {}
+
+      // High / Low Tide Tag Points with staggered pop-in animation
       data.forEach(d => {
         const val = currentMetricMode === 0 ? d.waterLevel : d.recessionKm;
         const isPeak = (currentMetricMode === 0 && (val >= 3.9 || val <= 0.35)) ||
@@ -739,13 +781,19 @@ private fun buildD3TideHtml(
 
         if (isPeak) {
           const isHigh = currentMetricMode === 0 ? (val >= 3.9) : (val <= 0.2);
+          const peakDelay = Math.round((d.hour / 24) * 650);
           g.append("circle")
             .attr("cx", xScale(d.hour))
             .attr("cy", yScale(val))
-            .attr("r", 4.5)
+            .attr("r", 0)
             .attr("fill", isHigh ? "#EF4444" : "#10B981")
             .attr("stroke", "#FFF")
-            .attr("stroke-width", 1.5);
+            .attr("stroke-width", 1.5)
+            .transition()
+            .delay(peakDelay)
+            .duration(360)
+            .ease(d3.easeBackOut.overshoot(1.6))
+            .attr("r", 4.5);
         }
       });
 

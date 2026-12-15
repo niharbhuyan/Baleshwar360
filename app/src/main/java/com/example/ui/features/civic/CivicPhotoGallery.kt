@@ -648,9 +648,10 @@ fun CivicEvidencePhotoView(
         }
     }
 
-    if (decodedBitmap != null) {
+    val resolvedBitmap = decodedBitmap
+    if (resolvedBitmap != null) {
         Image(
-            bitmap = decodedBitmap!!.asImageBitmap(),
+            bitmap = resolvedBitmap.asImageBitmap(),
             contentDescription = contentDescription,
             contentScale = contentScale,
             modifier = modifier

@@ -6,6 +6,12 @@ import android.os.Build
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
@@ -56,6 +62,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -442,12 +449,37 @@ private fun UpcomingTideScheduleRow(
         MaterialTheme.colorScheme.outlineVariant
     }
 
+    var hasEntered by remember(event.eventId) { mutableStateOf(false) }
+    LaunchedEffect(event.eventId) {
+        val delayMs = rowIndex.coerceIn(0, 6) * 55L
+        if (delayMs > 0L) kotlinx.coroutines.delay(delayMs)
+        hasEntered = true
+    }
+
+    val rowAlpha by animateFloatAsState(
+        targetValue = if (hasEntered) 1f else 0f,
+        animationSpec = tween(durationMillis = 360, easing = FastOutSlowInEasing),
+        label = "tide_row_alpha_$rowIndex"
+    )
+    val rowSlideY by animateDpAsState(
+        targetValue = if (hasEntered) 0.dp else 16.dp,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioLowBouncy,
+            stiffness = Spring.StiffnessMediumLow
+        ),
+        label = "tide_row_slide_$rowIndex"
+    )
+
     Surface(
         shape = RoundedCornerShape(16.dp),
         color = containerColor,
         border = BorderStroke(1.dp, borderColor),
         modifier = Modifier
             .fillMaxWidth()
+            .graphicsLayer {
+                alpha = rowAlpha
+                translationY = rowSlideY.toPx()
+            }
             .testTag("tide_scheduler_event_row_$rowIndex")
     ) {
         Row(

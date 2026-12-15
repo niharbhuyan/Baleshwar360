@@ -2298,9 +2298,10 @@ fun CitizenCivicEyeSheet(
                                             modifier = Modifier.weight(1f),
                                             verticalAlignment = Alignment.CenterVertically
                                         ) {
-                                            if (attachedPhotoUri!!.startsWith("content://") || attachedPhotoUri!!.startsWith("file://")) {
+                                            val currentAttachedUri = attachedPhotoUri.orEmpty()
+                                            if (currentAttachedUri.startsWith("content://") || currentAttachedUri.startsWith("file://")) {
                                                 AsyncImage(
-                                                    model = attachedPhotoUri,
+                                                    model = currentAttachedUri,
                                                     contentDescription = "Geolocated Photo",
                                                     modifier = Modifier
                                                         .size(54.dp)
@@ -2312,10 +2313,10 @@ fun CitizenCivicEyeSheet(
                                                     modifier = Modifier
                                                         .size(54.dp)
                                                         .clip(RoundedCornerShape(8.dp))
-                                                        .background(if (attachedPhotoUri!!.contains("drain")) Color(0xFF0284C7) else Color(0xFFEA580C)),
+                                                        .background(if (currentAttachedUri.contains("drain")) Color(0xFF0284C7) else Color(0xFFEA580C)),
                                                     contentAlignment = Alignment.Center
                                                 ) {
-                                                    Text(if (attachedPhotoUri!!.contains("drain")) "🌊" else "🕳️", fontSize = 24.sp)
+                                                    Text(if (currentAttachedUri.contains("drain")) "🌊" else "🕳️", fontSize = 24.sp)
                                                 }
                                             }
 
@@ -2541,8 +2542,8 @@ fun CitizenCivicEyeSheet(
                                             .document(newTrackId)
                                             .set(firestorePayload)
                                     }
-                                    if (editingDraftId != null) {
-                                        onDeleteReport?.invoke(editingDraftId!!)
+                                    editingDraftId?.let { draftId ->
+                                        onDeleteReport?.invoke(draftId)
                                         editingDraftId = null
                                     }
                                     civicIssues.add(0, newIssue)
@@ -3244,8 +3245,7 @@ fun CitizenCivicEyeSheet(
             )
         }
 
-    if (photoPreviewTarget != null) {
-        val (previewTitle, previewLocation, previewUri) = photoPreviewTarget!!
+    photoPreviewTarget?.let { (previewTitle, previewLocation, previewUri) ->
         androidx.compose.material3.AlertDialog(
             onDismissRequest = { photoPreviewTarget = null },
             title = {

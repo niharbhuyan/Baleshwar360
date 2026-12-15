@@ -66,6 +66,32 @@ data class BalasoreLiveHubResponseDto(
     @Json(name = "tourismHotspots") val tourismHotspots: LiveHubHotspotsSectionDto = LiveHubHotspotsSectionDto()
 )
 
+data class DailyCronSchedulerDto(
+    @Json(name = "schedulerRunning") val schedulerRunning: Boolean = false,
+    @Json(name = "schedulerEngine") val schedulerEngine: String = "idle",
+    @Json(name = "cronExpression") val cronExpression: String = "0 6 * * *",
+    @Json(name = "timezone") val timezone: String = "Asia/Kolkata",
+    @Json(name = "scheduleLabel") val scheduleLabel: String = "Daily at 06:00 IST",
+    @Json(name = "nextScheduledAt") val nextScheduledAt: String = "",
+    @Json(name = "totalRuns") val totalRuns: Int = 0
+)
+
+data class DailyCronRunAuditDto(
+    @Json(name = "runId") val runId: String = "",
+    @Json(name = "trigger") val trigger: String = "",
+    @Json(name = "dateKey") val dateKey: String = "",
+    @Json(name = "status") val status: String = "",
+    @Json(name = "weatherProvider") val weatherProvider: String = "",
+    @Json(name = "newsCount") val newsCount: Int = 0,
+    @Json(name = "durationMs") val durationMs: Long = 0L
+)
+
+data class DailyCronStatusResponseDto(
+    @Json(name = "district") val district: String = "Balasore, Odisha",
+    @Json(name = "scheduler") val scheduler: DailyCronSchedulerDto = DailyCronSchedulerDto(),
+    @Json(name = "recentRuns") val recentRuns: List<DailyCronRunAuditDto> = emptyList()
+)
+
 /**
  * Retrofit contract for the Balasore Node.js full-stack backend service
  * (`backend/node-service/server.js`).
@@ -80,6 +106,11 @@ interface BalasoreFullStackBackendApi {
         @Query("lat") userLat: Double? = null,
         @Query("lon") userLon: Double? = null
     ): BalasoreLiveHubResponseDto
+
+    @GET("api/cron/daily/status")
+    suspend fun getDailyCronStatus(
+        @Query("limit") limit: Int = 10
+    ): DailyCronStatusResponseDto
 
     companion object {
         const val DEFAULT_EMULATOR_DEBUG_URL = "http://10.0.2.2:8080/"

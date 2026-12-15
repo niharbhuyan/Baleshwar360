@@ -1,6 +1,7 @@
 'use strict';
 
 const http = require('node:http');
+const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 const { URL } = require('node:url');
@@ -598,20 +599,28 @@ async function fetchLiveBalasoreWeather(fetchImpl = fetch, options = {}) {
     `https://api.open-meteo.com/v1/forecast?latitude=${BALASORE_LAT}&longitude=${BALASORE_LON}` +
     '&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,wind_speed_10m_max,wind_direction_10m_dominant,relative_humidity_2m_mean,uv_index_max' +
     '&forecast_days=7&timezone=Asia%2FKolkata';
-  let payload;
+  let payload = null;
+  let owmFallbackReason = null;
 
   if (hasRealOwmKey) {
-    payload = await fetchOpenWeatherMapBalasore({
-      apiKey: owmKey,
-      fetchImpl,
-      supplementalDailyBuilder: async (fallback) => {
-        const dailyRes = await fetchImpl(openMeteoDailyUrl);
-        if (!dailyRes || !dailyRes.ok) return [];
-        const dailyJson = await dailyRes.json();
-        return buildSevenDayForecastFromDaily(dailyJson?.daily, fallback);
-      },
-    });
-  } else {
+    try {
+      payload = await fetchOpenWeatherMapBalasore({
+        apiKey: owmKey,
+        fetchImpl,
+        supplementalDailyBuilder: async (fallback) => {
+          const dailyRes = await fetchImpl(openMeteoDailyUrl);
+          if (!dailyRes || !dailyRes.ok) return [];
+          const dailyJson = await dailyRes.json();
+          return buildSevenDayForecastFromDaily(dailyJson?.daily, fallback);
+        },
+      });
+    } catch (err) {
+      owmFallbackReason = err && err.message ? err.message : 'OpenWeatherMap temporarily unavailable';
+      payload = null;
+    }
+  }
+
+  if (!payload) {
     const meteoUrl =
       `https://api.open-meteo.com/v1/forecast?latitude=${BALASORE_LAT}&longitude=${BALASORE_LON}` +
       '&current=temperature_2m,relative_humidity_2m,apparent_temperature,precipitation,rain,weather_code,wind_speed_10m,wind_direction_10m,wind_gusts_10m,surface_pressure' +
@@ -671,6 +680,7 @@ async function fetchLiveBalasoreWeather(fetchImpl = fetch, options = {}) {
         windSpeedKmh: json.hourly?.wind_speed_10m?.[idx] ?? windKmh,
       })),
       dailyForecast,
+      ...(owmFallbackReason ? { fallbackFrom: 'OpenWeatherMap' } : {}),
       fetchedAt: new Date().toISOString(),
     };
   }
@@ -707,15 +717,40 @@ function filterTourismLocations(categoryParam, queryParam = '') {
   });
 }
 
-function sendJson(res, statusCode, body) {
+function sendJson(res, statusCode, body, { allowWildcardCors = true } = {}) {
   const json = JSON.stringify(body);
-  res.writeHead(statusCode, {
+  const headers = {
     'Content-Type': 'application/json; charset=utf-8',
-    'Access-Control-Allow-Origin': '*',
-    'Access-Control-Allow-Methods': 'GET, POST, PUT, PATCH, DELETE, OPTIONS',
-    'Access-Control-Allow-Headers': 'Content-Type',
-  });
+    'X-Content-Type-Options': 'nosniff',
+  };
+  if (allowWildcardCors) {
+    headers['Access-Control-Allow-Origin'] = '*';
+    headers['Access-Control-Allow-Methods'] = 'GET, POST, PUT, PATCH, DELETE, OPTIONS';
+    headers['Access-Control-Allow-Headers'] = 'Content-Type, Authorization';
+  }
+  res.writeHead(statusCode, headers);
   res.end(json);
+}
+
+function verifyCronAdminAuthorization(req) {
+  const expectedToken = String(process.env.CRON_ADMIN_TOKEN || '').trim();
+  if (!expectedToken || expectedToken.startsWith('YOUR_')) {
+    return { authorized: true, authProtected: false };
+  }
+  const authHeader = String(req.headers?.authorization || '').trim();
+  if (!authHeader.startsWith('Bearer ')) {
+    return { authorized: false, authProtected: true };
+  }
+  const provided = authHeader.slice('Bearer '.length).trim();
+  const expectedBuf = Buffer.from(expectedToken, 'utf8');
+  const providedBuf = Buffer.from(provided, 'utf8');
+  if (expectedBuf.length !== providedBuf.length) {
+    return { authorized: false, authProtected: true };
+  }
+  return {
+    authorized: crypto.timingSafeEqual(expectedBuf, providedBuf),
+    authProtected: true,
+  };
 }
 
 function readJsonBody(req, maxBytes = MAX_JSON_BODY_BYTES) {
@@ -1874,12 +1909,91 @@ function createServer({
       }
 
       if (req.method === 'POST' && reqUrl.pathname === '/api/daily-updates/refresh') {
+        const auth = verifyCronAdminAuthorization(req);
+        if (!auth.authorized) {
+          return sendJson(
+            res,
+            401,
+            { error: 'Unauthorized: valid CRON_ADMIN_TOKEN Bearer header required' },
+            { allowWildcardCors: false }
+          );
+        }
         const brief = await dailyUpdates.runDailySync({ trigger: 'MANUAL_REFRESH', bypassCache: true });
+        return sendJson(
+          res,
+          200,
+          {
+            refreshed: true,
+            ...brief,
+            scheduler: dailyUpdates.getSchedulerStatus(),
+          },
+          { allowWildcardCors: !auth.authProtected }
+        );
+      }
+
+      // Dedicated Balasore Daily Cron Job Status & Authenticated Trigger API
+      if (req.method === 'GET' && reqUrl.pathname === '/api/cron/daily/status') {
+        const owmKey = (process.env.OPENWEATHERMAP_API_KEY || '').trim();
+        const newsKey = (process.env.NEWS_API_KEY || '').trim();
+        const cronToken = (process.env.CRON_ADMIN_TOKEN || '').trim();
+        const limit = Number(reqUrl.searchParams.get('limit') || 10);
         return sendJson(res, 200, {
-          refreshed: true,
-          ...brief,
+          district: 'Balasore, Odisha',
+          coordinates: { lat: BALASORE_LAT, lon: BALASORE_LON },
           scheduler: dailyUpdates.getSchedulerStatus(),
+          integrations: {
+            weather: {
+              primary: owmKey && !owmKey.startsWith('YOUR_') ? 'OpenWeatherMap API' : 'Open-Meteo Public API',
+              fallback: 'Open-Meteo Public API',
+              openWeatherMapConfigured: Boolean(owmKey && !owmKey.startsWith('YOUR_')),
+            },
+            news: {
+              newsApiConfigured: Boolean(newsKey && !newsKey.startsWith('YOUR_')),
+              regionalSources: BALASORE_NEWS_SOURCES.map((s) => ({
+                id: s.id,
+                name: s.name,
+                type: s.type,
+                regionCoverage: s.regionCoverage,
+              })),
+            },
+            cronWebhookProtected: Boolean(cronToken && !cronToken.startsWith('YOUR_')),
+          },
+          recentRuns: typeof dailyUpdates.getCronRunHistory === 'function'
+            ? dailyUpdates.getCronRunHistory(limit)
+            : [],
         });
+      }
+
+      if (req.method === 'POST' && reqUrl.pathname === '/api/cron/daily/run') {
+        const auth = verifyCronAdminAuthorization(req);
+        if (!auth.authorized) {
+          return sendJson(
+            res,
+            401,
+            { error: 'Unauthorized: valid CRON_ADMIN_TOKEN Bearer header required' },
+            { allowWildcardCors: false }
+          );
+        }
+        const brief = await dailyUpdates.runDailySync({ trigger: 'CRON_API_TRIGGER', bypassCache: true });
+        return sendJson(
+          res,
+          200,
+          {
+            ok: true,
+            triggered: true,
+            dateKey: brief.dateKey,
+            generatedAt: brief.generatedAt,
+            weatherProvider: brief.weather?.provider || 'Unavailable',
+            newsCount: brief.news?.totalCount ?? 0,
+            sectionCounts: brief.news?.sectionCounts || {},
+            severeWeatherWorker: brief.severeWeatherWorker || null,
+            scheduler: dailyUpdates.getSchedulerStatus(),
+            recentRuns: typeof dailyUpdates.getCronRunHistory === 'function'
+              ? dailyUpdates.getCronRunHistory(5)
+              : [],
+          },
+          { allowWildcardCors: !auth.authProtected }
+        );
       }
 
       // Feature 1: AI Balasore Concierge & Odia Voice Assistant (with Search & Maps Grounding + Multi-Turn History)

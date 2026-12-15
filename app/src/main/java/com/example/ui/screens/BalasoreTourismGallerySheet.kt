@@ -147,19 +147,19 @@ val BALASORE_GALLERY_PHOTOS = listOf(
     ),
     GalleryHotspotPhoto(
         item = BALASORE_TOURIST_LOCATIONS.first { it.id == "panchalingeswar_temple" },
-        localDrawableRes = R.drawable.img_feature_graphic,
+        localDrawableRes = R.drawable.img_panchalingeswar_shrine,
         captionEn = "Perennial hill stream flowing over five self-manifested Shiva lingams in Nilagiri range.",
         captionOr = "ନୀଳଗିରି ପାହାଡ଼ ଝରଣାରେ ନିରନ୍ତର ସ୍ନାନ କରୁଥିବା ପାଞ୍ଚଟି ପ୍ରାକୃତିକ ଶିବଲିଙ୍ଗ।"
     ),
     GalleryHotspotPhoto(
         item = BALASORE_TOURIST_LOCATIONS.first { it.id == "talasari_beach" },
-        localDrawableRes = R.drawable.img_chandipur_beach,
+        localDrawableRes = R.drawable.img_talasari_beach,
         captionEn = "Tranquil sandy expanse fringed by casuarina groves and thousands of red ghost crabs.",
         captionOr = "ଝାଉଁବଣ ଘେରା ନିରୋଳା ବେଳାଭୂମି ଓ ଲାଲ୍ କଙ୍କଡ଼ାର ଅଦ୍ଭୁତ ସମାଗମ।"
     ),
     GalleryHotspotPhoto(
         item = BALASORE_TOURIST_LOCATIONS.first { it.id == "kuldiha_wildlife" },
-        localDrawableRes = R.drawable.img_feature_graphic,
+        localDrawableRes = R.drawable.img_kuldiha_wildlife,
         captionEn = "Dense sal and deciduous forest sanctuary sheltering herds of wild Asian elephants.",
         captionOr = "ହାତୀ ଅଭୟାରଣ୍ୟ କୁଳଡିହାର ଘଞ୍ଚ ଶାଳ ଜଙ୍ଗଲ ଓ ପ୍ରାକୃତିକ ସୌନ୍ଦର୍ଯ୍ୟ।"
     )

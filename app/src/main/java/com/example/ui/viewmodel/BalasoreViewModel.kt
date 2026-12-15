@@ -1035,6 +1035,21 @@ class BalasoreViewModel(
     }
 
     /**
+     * Synchronously preloads persisted theme & language preferences before the first Compose frame
+     * so there is zero light/dark startup flash and toggles immediately persist to local storage.
+     */
+    fun preloadLocalPreferences(context: Context) {
+        val appCtx = context.applicationContext ?: context
+        appContext = appCtx
+        val savedTheme = com.example.ui.theme.ThemePreferenceManager.readSavedThemeMode(appCtx)
+        val savedLang = com.example.ui.components.AppLanguagePreferencesManager.getSavedLanguage(appCtx)
+        _uiState.value = _uiState.value.copy(
+            themeMode = savedTheme,
+            language = savedLang
+        )
+    }
+
+    /**
      * Connects local Room database and streams itinerary items and tide data into UI state.
      */
     fun initDatabase(context: Context) {
@@ -1046,15 +1061,12 @@ class BalasoreViewModel(
         viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
             try {
                 val prefs = appCtx.getSharedPreferences("balasore_app_preferences", Context.MODE_PRIVATE)
-                val savedTheme = prefs.getString("theme_mode", null)
+                val parsedMode = com.example.ui.theme.ThemePreferenceManager.readSavedThemeMode(appCtx)
                 val savedLang = com.example.ui.components.AppLanguagePreferencesManager.getSavedLanguage(appCtx)
                 val batterySaverEnabled = com.example.data.sync.SyncManager.isBatterySavingModeEnabled(appCtx)
                 val highTideAlertsEnabled = com.example.data.fcm.FcmManager.isChandipurHighTideAlertsEnabled(appCtx)
                 val civicProximityEnabled = com.example.data.notification.CivicProximityAlertManager.isEnabled(appCtx)
                 val civicProximityRadius = com.example.data.notification.CivicProximityAlertManager.getRadiusMeters(appCtx)
-                val parsedMode = savedTheme?.let {
-                    runCatching { ThemeMode.valueOf(it) }.getOrNull()
-                }
                 val savedSyncTs = prefs.getLong("last_successful_sync_ms", -1L).takeIf { it > 0L }
                 val monitor = networkMonitor ?: com.example.data.sync.NetworkMonitor(appCtx).also {
                     networkMonitor = it
@@ -1062,7 +1074,7 @@ class BalasoreViewModel(
                 val initialOnline = runCatching { monitor.isCurrentlyOnline() }.getOrDefault(true)
                 _uiState.value = _uiState.value.copy(
                     language = savedLang,
-                    themeMode = parsedMode ?: _uiState.value.themeMode,
+                    themeMode = parsedMode,
                     isDeviceOnline = initialOnline,
                     lastSuccessfulSyncTimestamp = savedSyncTs ?: _uiState.value.lastSuccessfulSyncTimestamp,
                     isBatterySavingModeEnabled = batterySaverEnabled,
@@ -2441,6 +2453,56 @@ class BalasoreViewModel(
                             pulse = _uiState.value.dailyPulse,
                             emergencyAlerts = _uiState.value.liveEmergencyAlerts
                         )
+                        runCatching {
+                            val humNum = updatedWeather.humidity.filter { it.isDigit() }.toIntOrNull() ?: 75
+                            val quickSlots = parsedHourly
+                                .filterIndexed { idx, _ -> idx % 3 == 0 }
+                                .take(4)
+                                .map { h ->
+                                    com.example.widget.BalasoreQuickRainTempWidgetProvider.Companion.QuickForecastSlot(
+                                        timeLabel = h.timeLabel,
+                                        tempC = h.tempC,
+                                        rainPct = h.popPercentage,
+                                        emoji = h.conditionEmoji
+                                    )
+                                }
+                            val resolvedSlots = if (quickSlots.size >= 4) {
+                                quickSlots
+                            } else {
+                                com.example.widget.BalasoreQuickRainTempWidgetProvider.defaultSlots(updatedWeather.tempCelsius)
+                            }
+                            val dailyQuickSlots = _uiState.value.forecastDays
+                                .take(4)
+                                .mapIndexed { idx, day ->
+                                    val shortLabel = when {
+                                        idx == 0 -> "Today"
+                                        day.dayLabel.equals("Tomorrow", ignoreCase = true) -> "Tmrw"
+                                        else -> day.dayLabel.take(3).ifBlank { "D+${idx + 1}" }
+                                    }
+                                    com.example.widget.BalasoreQuickRainTempWidgetProvider.Companion.QuickForecastSlot(
+                                        timeLabel = shortLabel,
+                                        tempC = day.highTempC,
+                                        rainPct = day.rainProbability.coerceIn(0, 100),
+                                        emoji = com.example.widget.BalasoreQuickRainTempWidgetProvider.conditionToEmoji(
+                                            day.condition,
+                                            day.rainProbability
+                                        )
+                                    )
+                                }
+                                .takeIf { it.size >= 4 }
+                            val peakRain = resolvedSlots.maxOfOrNull { it.rainPct } ?: 20
+                            com.example.widget.BalasoreQuickRainTempWidgetProvider.saveCachedTelemetry(
+                                context = ctx,
+                                tempC = updatedWeather.tempCelsius,
+                                feelsLikeC = updatedWeather.feelsLikeCelsius,
+                                humidityPct = humNum,
+                                rainChancePct = peakRain,
+                                condition = updatedWeather.condition,
+                                slots = resolvedSlots,
+                                dailySlots = dailyQuickSlots
+                            )
+                            com.example.widget.BalasoreQuickRainTempWidgetProvider.syncAllWeatherQuickWidgets(ctx)
+                        }
                     }
                 } else {
                     _uiState.value = _uiState.value.copy(isWeatherLoading = false)
@@ -2922,24 +2984,16 @@ class BalasoreViewModel(
      * Switches directly between Dark Mode and Light Mode to improve nighttime readability.
      */
     fun toggleDarkMode(isSystemCurrentlyDark: Boolean = false) {
-        val current = _uiState.value.themeMode
-        val isCurrentlyDark = when (current) {
-            ThemeMode.DARK, ThemeMode.HIGH_CONTRAST_DARK -> true
-            ThemeMode.LIGHT -> false
-            ThemeMode.SYSTEM -> isSystemCurrentlyDark
-        }
-        val next = if (isCurrentlyDark) ThemeMode.LIGHT else ThemeMode.DARK
+        val next = com.example.ui.theme.ThemePreferenceManager.nextToggleMode(
+            current = _uiState.value.themeMode,
+            isSystemDark = isSystemCurrentlyDark
+        )
         _uiState.value = _uiState.value.copy(themeMode = next)
         persistThemeMode(next)
     }
 
     fun cycleThemeMode() {
-        val next = when (_uiState.value.themeMode) {
-            ThemeMode.SYSTEM -> ThemeMode.LIGHT
-            ThemeMode.LIGHT -> ThemeMode.DARK
-            ThemeMode.DARK -> ThemeMode.HIGH_CONTRAST_DARK
-            ThemeMode.HIGH_CONTRAST_DARK -> ThemeMode.SYSTEM
-        }
+        val next = com.example.ui.theme.ThemePreferenceManager.nextCycleMode(_uiState.value.themeMode)
         _uiState.value = _uiState.value.copy(themeMode = next)
         persistThemeMode(next)
     }
@@ -2957,12 +3011,9 @@ class BalasoreViewModel(
     }
 
     private fun persistThemeMode(mode: ThemeMode) {
-        try {
-            appContext?.let { ctx ->
-                val prefs = ctx.getSharedPreferences("balasore_app_preferences", Context.MODE_PRIVATE)
-                prefs.edit().putString("theme_mode", mode.name).apply()
-            }
-        } catch (_: Exception) {}
+        appContext?.let { ctx ->
+            com.example.ui.theme.ThemePreferenceManager.saveThemeMode(ctx, mode)
+        }
     }
 
     fun setWatermarkEnabled(enabled: Boolean) {

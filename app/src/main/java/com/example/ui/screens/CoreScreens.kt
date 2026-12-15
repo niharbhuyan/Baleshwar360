@@ -202,6 +202,7 @@ fun TourismScreen(
     favoriteIds: Set<String> = emptySet(),
     weather: WeatherInfo = BalasoreRepository.weather,
     forecastDays: List<BalasoreForecastDay> = BalasoreRepository.forecast3Days,
+    hourlyForecast: List<BalasoreForecastHour> = emptyList(),
     weatherAlerts: List<BalasoreWeatherAlert> = emptyList(),
     isFahrenheit: Boolean = false,
     selectedForecastIndex: Int = 0,
@@ -488,12 +489,32 @@ fun TourismScreen(
             )
         }
 
+        // 1-RealtimeWeather. Real-Time Balasore Temperature & Humidity Dashboard Widget
+        item {
+            com.example.ui.components.BalasoreRealtimeWeatherWidget(
+                weather = weather,
+                language = language,
+                isFahrenheit = isFahrenheit,
+                isRefreshingExternal = isOpenWeatherLoading,
+                onToggleTempUnit = onToggleTempUnit,
+                onRefreshWeather = {
+                    onRefreshWeather()
+                    onRefreshOpenWeather()
+                },
+                onOpenFullWeather = onNavigateToWeather,
+                modifier = Modifier
+                    .padding(horizontal = 16.dp)
+                    .testTag("home_realtime_weather_widget")
+            )
+        }
+
         // 1-CompactForecast. Compact At-a-Glance Dashboard Weather Forecast Widget
         item {
             CompactWeatherForecastWidget(
                 currentWeather = weather,
                 openWeatherForecast = openWeatherSevenDayForecast,
                 fallbackForecastDays = forecastDays,
+                hourlyForecast = hourlyForecast,
                 language = language,
                 isFahrenheit = isFahrenheit,
                 isLoading = isOpenWeatherLoading,
@@ -505,6 +526,9 @@ fun TourismScreen(
                     onRefreshWeather()
                 },
                 onOpenFullWeather = onNavigateToWeather,
+                onOpenWidgetStudio = {
+                    onOpenFeatureSheet(UniqueFeatureSheetType.TIDE_WEATHER_GLANCE_WIDGET_HUB)
+                },
                 modifier = Modifier
                     .padding(horizontal = 16.dp)
                     .testTag("home_compact_weather_forecast_widget")
@@ -595,6 +619,18 @@ fun TourismScreen(
             item {
                 com.example.ui.features.tourism.TourismHighlightsSection(
                     language = language
+                )
+            }
+
+            // GPS-Sorted Nearby Balasore Tourism Hotspots with Photos, Detailed Guides & Map Integration
+            item {
+                com.example.ui.components.TourismHotspotsNearbySection(
+                    hotspots = effectiveHotspots,
+                    language = language,
+                    onOpenFullMap = { onOpenFeatureSheet(UniqueFeatureSheetType.OSM_OFFLINE_TOURISM_MAP) },
+                    onAddToItinerary = { spot ->
+                        onAddToItinerary(spot, 1, spot.timing, "Tourism Hotspot")
+                    }
                 )
             }
 

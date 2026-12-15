@@ -228,10 +228,49 @@
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
                 <action android:name="com.example.widget.ACTION_REFRESH_BALASORE_WEATHER" />
+                <action android:name="com.example.widget.ACTION_WEATHER_TOGGLE_UNIT" />
+                <action android:name="com.example.widget.ACTION_WEATHER_TOGGLE_FORECAST_MODE" />
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/balasore_weather_widget_info" />
+        </receiver>
+
+        <!-- Balasore Quick Temperature & Rain Forecast Interactive Home Screen Widget (4x2) -->
+        <receiver
+            android:name="com.example.widget.BalasoreQuickRainTempWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_quick_rain_temp_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="com.example.widget.ACTION_REFRESH_QUICK_RAIN_TEMP" />
+                <action android:name="com.example.widget.ACTION_QUICK_RAIN_TOGGLE_UNIT" />
+                <action android:name="com.example.widget.ACTION_QUICK_RAIN_CYCLE_STATION" />
+                <action android:name="com.example.widget.ACTION_QUICK_RAIN_TOGGLE_MODE" />
+                <action android:name="com.example.widget.ACTION_QUICK_RAIN_SELECT_SLOT_0" />
+                <action android:name="com.example.widget.ACTION_QUICK_RAIN_SELECT_SLOT_1" />
+                <action android:name="com.example.widget.ACTION_QUICK_RAIN_SELECT_SLOT_2" />
+                <action android:name="com.example.widget.ACTION_QUICK_RAIN_SELECT_SLOT_3" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/balasore_rain_temp_widget_info" />
+        </receiver>
+
+        <!-- Balasore Mini Temperature & Rain Compact Interactive Home Screen Widget (2x1 / 3x1) -->
+        <receiver
+            android:name="com.example.widget.BalasoreMiniTempRainWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_mini_temp_rain_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="com.example.widget.ACTION_MINI_TEMP_RAIN_REFRESH" />
+                <action android:name="com.example.widget.ACTION_MINI_TEMP_RAIN_TOGGLE_UNIT" />
+                <action android:name="com.example.widget.ACTION_MINI_TEMP_RAIN_CYCLE_STATION" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/balasore_mini_temp_rain_widget_info" />
         </receiver>
 
         <!-- Balasore 360 Emergency SOS Home Screen Widget (Police, Fire, Ambulance & SOS Message Trigger) -->

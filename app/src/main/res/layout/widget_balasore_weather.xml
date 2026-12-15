@@ -3,32 +3,129 @@
     android:id="@+id/widget_weather_root"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
+    android:background="@drawable/bg_widget_chandipur_safe_walk"
     android:orientation="vertical"
-    android:padding="12dp"
-    android:background="@drawable/bg_widget_chandipur_badge">
+    android:padding="12dp">
 
-    <TextView
-        android:id="@+id/widget_weather_temp"
-        android:layout_width="wrap_content"
+    <!-- Top Header: District Title + Rain Pill + Forecast Toggle + Unit Toggle + Refresh -->
+    <LinearLayout
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text="29°C"
-        android:textSize="20sp"
-        android:textStyle="bold"
-        android:textColor="#FFFFFF" />
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
 
+        <TextView
+            android:id="@+id/widget_weather_title"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:text="BALESHWAR WEATHER"
+            android:textColor="#F8FAFC"
+            android:textSize="11sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/widget_weather_mode_btn"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:background="@drawable/bg_widget_chandipur_pill"
+            android:paddingStart="7dp"
+            android:paddingTop="3dp"
+            android:paddingEnd="7dp"
+            android:paddingBottom="3dp"
+            android:text="Hourly"
+            android:textColor="#7DD3FC"
+            android:textSize="10sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/widget_weather_unit_btn"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="4dp"
+            android:background="@drawable/bg_widget_chandipur_pill"
+            android:paddingStart="7dp"
+            android:paddingTop="3dp"
+            android:paddingEnd="7dp"
+            android:paddingBottom="3dp"
+            android:text="°C"
+            android:textColor="#FDE68A"
+            android:textSize="10sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/widget_weather_btn_refresh"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="6dp"
+            android:background="@drawable/bg_widget_chandipur_badge"
+            android:paddingStart="8dp"
+            android:paddingTop="3dp"
+            android:paddingEnd="8dp"
+            android:paddingBottom="3dp"
+            android:text="↻ Sync"
+            android:textColor="#FFFFFF"
+            android:textSize="10sp"
+            android:textStyle="bold" />
+    </LinearLayout>
+
+    <!-- Hero Temperature & Rain Metrics -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="6dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <TextView
+            android:id="@+id/widget_weather_temp"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:includeFontPadding="false"
+            android:text="29°C"
+            android:textColor="#FFFFFF"
+            android:textSize="24sp"
+            android:textStyle="bold" />
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="10dp"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/widget_weather_desc"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:text="Coastal Breeze • Baleshwar District"
+                android:textColor="#E2E8F0"
+                android:textSize="12sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/widget_rain_prob_text"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:text="💧 Rain Chance: 25% • Showers low"
+                android:textColor="#7DD3FC"
+                android:textSize="11sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <!-- Legacy hidden compatibility views -->
     <TextView
         android:id="@+id/widget_temp_text"
         android:layout_width="0dp"
         android:layout_height="0dp"
         android:visibility="gone" />
-
-    <TextView
-        android:id="@+id/widget_weather_desc"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:text="Coastal Breeze"
-        android:textSize="13sp"
-        android:textColor="#E2E8F0" />
 
     <TextView
         android:id="@+id/widget_condition_text"
@@ -37,81 +134,143 @@
         android:visibility="gone" />
 
     <TextView
-        android:id="@+id/widget_humidity_text"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:text="Humidity: 74%"
-        android:textSize="11sp"
-        android:textColor="#CBD5E1" />
-
-    <TextView
-        android:id="@+id/widget_weather_wind"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:text="Wind: 18 km/h"
-        android:textSize="11sp"
-        android:textColor="#CBD5E1" />
-
-    <TextView
         android:id="@+id/widget_wind_text"
         android:layout_width="0dp"
         android:layout_height="0dp"
         android:visibility="gone" />
 
     <TextView
-        android:id="@+id/widget_feels_like_text"
-        android:layout_width="wrap_content"
+        android:id="@+id/widget_refresh_btn"
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        android:visibility="gone" />
+
+    <!-- Humidity / Wind / Feels-like Compact Row -->
+    <LinearLayout
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text="Feels like 31°C"
-        android:textSize="11sp"
-        android:textColor="#CBD5E1" />
+        android:layout_marginTop="4dp"
+        android:orientation="horizontal">
+
+        <TextView
+            android:id="@+id/widget_humidity_text"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:text="Humidity: 74%"
+            android:textColor="#CBD5E1"
+            android:textSize="10.5sp" />
+
+        <TextView
+            android:id="@+id/widget_feels_like_text"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="6dp"
+            android:text="Feels like 31°C"
+            android:textColor="#CBD5E1"
+            android:textSize="10.5sp" />
+    </LinearLayout>
+
+    <TextView
+        android:id="@+id/widget_weather_wind"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:ellipsize="end"
+        android:maxLines="1"
+        android:text="Wind: 18 km/h"
+        android:textColor="#CBD5E1"
+        android:textSize="10.5sp" />
+
+    <!-- Quick 3-Slot Temp & Rain Forecast Strip -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="6dp"
+        android:baselineAligned="false"
+        android:orientation="horizontal">
+
+        <TextView
+            android:id="@+id/widget_weather_slot_0"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginEnd="4dp"
+            android:layout_weight="1"
+            android:background="@drawable/bg_widget_chandipur_pill"
+            android:gravity="center"
+            android:padding="5dp"
+            android:text="Now • 31° • 💧15%"
+            android:textColor="#F8FAFC"
+            android:textSize="10sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/widget_weather_slot_1"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginEnd="4dp"
+            android:layout_weight="1"
+            android:background="@drawable/bg_widget_chandipur_pill"
+            android:gravity="center"
+            android:padding="5dp"
+            android:text="+3h • 32° • 💧25%"
+            android:textColor="#F8FAFC"
+            android:textSize="10sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/widget_weather_slot_2"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:background="@drawable/bg_widget_chandipur_pill"
+            android:gravity="center"
+            android:padding="5dp"
+            android:text="+6h • 29° • 💧55%"
+            android:textColor="#F8FAFC"
+            android:textSize="10sp"
+            android:textStyle="bold" />
+    </LinearLayout>
 
     <LinearLayout
         android:id="@+id/widget_weather_alert_box"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="horizontal"
-        android:paddingTop="4dp">
+        android:paddingTop="5dp">
 
         <TextView
             android:id="@+id/widget_weather_alert_text"
-            android:layout_width="wrap_content"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:maxLines="2"
             android:text="Safe for Chandipur Seabed Walk"
-            android:textSize="11sp"
-            android:textColor="#FDE047" />
+            android:textColor="#FDE047"
+            android:textSize="10.5sp" />
     </LinearLayout>
 
     <TextView
         android:id="@+id/widget_civic_status_text"
-        android:layout_width="wrap_content"
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:paddingTop="3dp"
+        android:ellipsize="end"
+        android:maxLines="1"
+        android:paddingTop="2dp"
         android:text="📸 Civic Eye: 1 Pending • 2 In-Progress • 1 Resolved"
-        android:textSize="10.5sp"
-        android:textStyle="bold"
-        android:textColor="#93C5FD" />
+        android:textColor="#93C5FD"
+        android:textSize="10sp"
+        android:textStyle="bold" />
 
     <TextView
         android:id="@+id/widget_updated_text"
-        android:layout_width="wrap_content"
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:ellipsize="end"
+        android:maxLines="1"
         android:text="Updated Just Now"
-        android:textSize="10sp"
-        android:textColor="#94A3B8" />
+        android:textColor="#94A3B8"
+        android:textSize="9.5sp" />
 
-    <TextView
-        android:id="@+id/widget_weather_btn_refresh"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:text="Refresh"
-        android:textSize="11sp"
-        android:textStyle="bold"
-        android:textColor="#38BDF8" />
-
-    <TextView
-        android:id="@+id/widget_refresh_btn"
-        android:layout_width="0dp"
-        android:layout_height="0dp"
-        android:visibility="gone" />
 </LinearLayout>

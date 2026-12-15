@@ -13,7 +13,12 @@ const {
   computeNextDailyRunIso,
   createDailyUpdateService,
 } = require('./daily_scheduler');
-const { createServer } = require('./server');
+const {
+  createServer,
+  fetchLiveBalasoreWeather,
+  aggregateBalasoreRealTimeNews,
+} = require('./server');
+const { createStandaloneDailyCronRunner } = require('./run_daily_cron');
 
 test('parseRssFeedXmlSafe parses RSS items, extracts media, classifies sections & sub-regions, and deduplicates', () => {
   const sampleRss = `<?xml version="1.0" encoding="UTF-8"?>
@@ -529,4 +534,227 @@ test('Daily news aggregation categorizes Politics, Events, and Community into SQ
     alertService.close();
   }
 });
+
+test('fetchLiveBalasoreWeather automatically fails over from OpenWeatherMap to Open-Meteo when OWM errors', async () => {
+  const prevKey = process.env.OPENWEATHERMAP_API_KEY;
+  process.env.OPENWEATHERMAP_API_KEY = 'test_fake_owm_key_1234567890';
+  try {
+    const requestedUrls = [];
+    const mockFetch = async (url) => {
+      requestedUrls.push(String(url));
+      if (String(url).includes('openweathermap.org')) {
+        return { ok: false, status: 503, json: async () => ({ message: 'Service Unavailable' }) };
+      }
+      if (String(url).includes('open-meteo.com')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            current: {
+              temperature_2m: 29.8,
+              relative_humidity_2m: 76,
+              apparent_temperature: 32.1,
+              precipitation: 0,
+              rain: 0,
+              weather_code: 2,
+              wind_speed_10m: 13.4,
+              wind_direction_10m: 140,
+              wind_gusts_10m: 18.2,
+              surface_pressure: 1011,
+            },
+            hourly: { time: ['2026-12-12T06:00'], temperature_2m: [29.8], wind_speed_10m: [13.4], precipitation: [0] },
+            daily: {
+              time: ['2026-12-12'],
+              weather_code: [2],
+              temperature_2m_max: [32.0],
+              temperature_2m_min: [24.0],
+              precipitation_probability_max: [20],
+              wind_speed_10m_max: [16.0],
+              wind_direction_10m_dominant: [140],
+              relative_humidity_2m_mean: [74],
+              uv_index_max: [6.8],
+            },
+          }),
+        };
+      }
+      throw new Error(`Unexpected URL: ${url}`);
+    };
+
+    const result = await fetchLiveBalasoreWeather(mockFetch, { bypassCache: true });
+    assert.equal(result.location, 'Balasore, Odisha');
+    assert.equal(result.provider, 'Open-Meteo Public API');
+    assert.equal(result.fallbackFrom, 'OpenWeatherMap');
+    assert.equal(result.temperatureC, 29.8);
+    assert.ok(requestedUrls.some((u) => u.includes('openweathermap.org')));
+    assert.ok(requestedUrls.some((u) => u.includes('open-meteo.com')));
+  } finally {
+    if (prevKey === undefined) {
+      delete process.env.OPENWEATHERMAP_API_KEY;
+    } else {
+      process.env.OPENWEATHERMAP_API_KEY = prevKey;
+    }
+  }
+});
+
+test('Daily cron HTTP endpoints expose status without leaking keys, enforce CRON_ADMIN_TOKEN, and record audit runs', async () => {
+  const prevCronToken = process.env.CRON_ADMIN_TOKEN;
+  const prevOwmKey = process.env.OPENWEATHERMAP_API_KEY;
+  process.env.CRON_ADMIN_TOKEN = 'super_secret_balasore_cron_token_999';
+  process.env.OPENWEATHERMAP_API_KEY = 'secret_owm_key_should_never_leak';
+
+  const mockWeather = async () => ({
+    location: 'Balasore, Odisha',
+    provider: 'OpenWeatherMap Live API',
+    temperatureC: 30.2,
+    feelsLikeC: 32.5,
+    humidityPercent: 70,
+    windSpeedKmh: 12.0,
+    windDirectionDeg: 130,
+    windDirectionCardinal: 'SE',
+    condition: 'Partly Cloudy',
+    weatherCode: 2,
+    dailyForecast: [],
+    fetchedAt: new Date().toISOString(),
+  });
+  const mockNews = async () => ({
+    provider: 'Balasore Regional RSS',
+    sources: [{ id: 'google_news_balasore_rss', type: 'RSS', ok: true, count: 1 }],
+    articles: [
+      {
+        id: 'cron_art_1',
+        title: 'Balasore District Administration Reviews Chandipur Coastal Development Plan',
+        summary: 'Officials discussed beachfront lighting and drainage upgrades in Balasore.',
+        source: 'Sambad English',
+        url: 'https://sambadenglish.com/balasore-coastal-plan',
+        publishedAt: new Date().toISOString(),
+        category: 'Local News',
+      },
+    ],
+  });
+
+  const dailyService = createDailyUpdateService({
+    dbPath: ':memory:',
+    weatherFetcher: mockWeather,
+    newsFetcher: mockNews,
+  });
+  const server = createServer({
+    weatherFetcher: mockWeather,
+    newsFetcher: mockNews,
+    dailyUpdateService: dailyService,
+  });
+
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const { port } = server.address();
+  const baseUrl = `http://127.0.0.1:${port}`;
+
+  try {
+    const statusRes = await fetch(`${baseUrl}/api/cron/daily/status`);
+    assert.equal(statusRes.status, 200);
+    const statusText = await statusRes.text();
+    assert.ok(!statusText.includes('secret_owm_key_should_never_leak'));
+    assert.ok(!statusText.includes('super_secret_balasore_cron_token_999'));
+    const statusJson = JSON.parse(statusText);
+    assert.equal(statusJson.district, 'Balasore, Odisha');
+    assert.equal(statusJson.scheduler.cronExpression, '0 6 * * *');
+    assert.equal(statusJson.scheduler.timezone, 'Asia/Kolkata');
+    assert.equal(statusJson.integrations.cronWebhookProtected, true);
+    assert.equal(statusJson.integrations.weather.openWeatherMapConfigured, true);
+
+    // Unauthenticated trigger must be rejected with 401 and no wildcard CORS header
+    const unauthRes = await fetch(`${baseUrl}/api/cron/daily/run`, { method: 'POST' });
+    assert.equal(unauthRes.status, 401);
+    assert.equal(unauthRes.headers.get('access-control-allow-origin'), null);
+
+    // Authenticated trigger succeeds and writes a cron_job_runs audit record
+    const authRes = await fetch(`${baseUrl}/api/cron/daily/run`, {
+      method: 'POST',
+      headers: { Authorization: 'Bearer super_secret_balasore_cron_token_999' },
+    });
+    assert.equal(authRes.status, 200);
+    assert.equal(authRes.headers.get('access-control-allow-origin'), null);
+    const authJson = await authRes.json();
+    assert.equal(authJson.ok, true);
+    assert.equal(authJson.triggered, true);
+    assert.equal(authJson.newsCount, 1);
+    assert.ok(Array.isArray(authJson.recentRuns) && authJson.recentRuns.length >= 1);
+    assert.equal(authJson.recentRuns[0].status, 'SUCCESS');
+    assert.equal(authJson.recentRuns[0].trigger, 'CRON_API_TRIGGER');
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+    dailyService.close();
+    if (prevCronToken === undefined) delete process.env.CRON_ADMIN_TOKEN;
+    else process.env.CRON_ADMIN_TOKEN = prevCronToken;
+    if (prevOwmKey === undefined) delete process.env.OPENWEATHERMAP_API_KEY;
+    else process.env.OPENWEATHERMAP_API_KEY = prevOwmKey;
+  }
+});
+
+test('aggregateBalasoreRealTimeNews blocks non-allowlisted outbound news hosts and standalone CLI cron runner persists runs', async () => {
+  await assert.rejects(
+    () =>
+      aggregateBalasoreRealTimeNews({
+        fetchImpl: async () => {
+          throw new Error('Should not have fetched untrusted host');
+        },
+        newsApiKey: '',
+        sources: [
+          {
+            id: 'evil_ssrf',
+            name: 'Metadata',
+            type: 'RSS',
+            url: 'http://169.254.169.254/latest/meta-data/',
+          },
+        ],
+      }),
+    /unavailable/i
+  );
+
+  const runner = createStandaloneDailyCronRunner({
+    dbPath: ':memory:',
+    mongoDbPath: ':memory:',
+    alertsDbPath: ':memory:',
+    weatherFetcher: async () => ({
+      location: 'Balasore, Odisha',
+      provider: 'Open-Meteo Public API',
+      temperatureC: 28.4,
+      feelsLikeC: 30.1,
+      humidityPercent: 74,
+      windSpeedKmh: 11.5,
+      windDirectionDeg: 135,
+      windDirectionCardinal: 'SE',
+      condition: 'Clear',
+      weatherCode: 0,
+      dailyForecast: [],
+      fetchedAt: new Date().toISOString(),
+    }),
+    newsFetcher: async () => ({
+      provider: 'Balasore RSS',
+      sources: [{ id: 'google_news_balasore_rss', type: 'RSS', ok: true, count: 1 }],
+      articles: [
+        {
+          id: 'cli_1',
+          title: 'Balasore Farmers Welcome Morning Monsoon Showers in Soro and Remuna',
+          summary: 'Light rainfall brought relief to paddy fields in Balasore district.',
+          source: 'Pragativadi',
+          url: 'https://pragativadi.com/balasore-monsoon',
+          publishedAt: new Date().toISOString(),
+          category: 'Weather',
+        },
+      ],
+    }),
+  });
+
+  try {
+    const brief = await runner.dailyService.runDailySync({ trigger: 'CLI_DAILY_CRON' });
+    assert.equal(brief.city, 'Balasore, Odisha');
+    assert.equal(brief.news.totalCount, 1);
+    const history = runner.dailyService.getCronRunHistory(5);
+    assert.equal(history.length, 1);
+    assert.equal(history[0].trigger, 'CLI_DAILY_CRON');
+    assert.equal(history[0].status, 'SUCCESS');
+  } finally {
+    runner.close();
+  }
+});
+
 

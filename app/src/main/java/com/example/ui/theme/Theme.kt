@@ -8,6 +8,7 @@ import androidx.compose.material3.Shapes
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.example.ui.viewmodel.ThemeMode
@@ -166,22 +167,93 @@ fun AppThemeProvider(
     content: @Composable () -> Unit
 ) {
     val systemDark = isSystemInDarkTheme()
-    val isDark = when (themeMode) {
-        ThemeMode.SYSTEM -> systemDark
-        ThemeMode.LIGHT -> false
-        ThemeMode.DARK -> true
-        ThemeMode.HIGH_CONTRAST_DARK -> true
-    }
+    val isDark = ThemePreferenceManager.resolveIsDark(themeMode, systemDark)
     val isHighContrast = themeMode == ThemeMode.HIGH_CONTRAST_DARK
-    val colorScheme = when {
+    val targetScheme = when {
         isHighContrast -> HighContrastDarkColorScheme
         isDark -> DarkColorScheme
         else -> LightColorScheme
     }
-    val bentoPalette = BentoPalette(
+
+    val themeAnimSpec = androidx.compose.animation.core.tween<Color>(
+        durationMillis = 260,
+        easing = androidx.compose.animation.core.FastOutSlowInEasing
+    )
+
+    val animatedPrimary by androidx.compose.animation.animateColorAsState(targetScheme.primary, themeAnimSpec, label = "theme_primary")
+    val animatedOnPrimary by androidx.compose.animation.animateColorAsState(targetScheme.onPrimary, themeAnimSpec, label = "theme_onPrimary")
+    val animatedPrimaryContainer by androidx.compose.animation.animateColorAsState(targetScheme.primaryContainer, themeAnimSpec, label = "theme_primaryContainer")
+    val animatedOnPrimaryContainer by androidx.compose.animation.animateColorAsState(targetScheme.onPrimaryContainer, themeAnimSpec, label = "theme_onPrimaryContainer")
+    val animatedSecondary by androidx.compose.animation.animateColorAsState(targetScheme.secondary, themeAnimSpec, label = "theme_secondary")
+    val animatedOnSecondary by androidx.compose.animation.animateColorAsState(targetScheme.onSecondary, themeAnimSpec, label = "theme_onSecondary")
+    val animatedSecondaryContainer by androidx.compose.animation.animateColorAsState(targetScheme.secondaryContainer, themeAnimSpec, label = "theme_secondaryContainer")
+    val animatedOnSecondaryContainer by androidx.compose.animation.animateColorAsState(targetScheme.onSecondaryContainer, themeAnimSpec, label = "theme_onSecondaryContainer")
+    val animatedTertiary by androidx.compose.animation.animateColorAsState(targetScheme.tertiary, themeAnimSpec, label = "theme_tertiary")
+    val animatedOnTertiary by androidx.compose.animation.animateColorAsState(targetScheme.onTertiary, themeAnimSpec, label = "theme_onTertiary")
+    val animatedTertiaryContainer by androidx.compose.animation.animateColorAsState(targetScheme.tertiaryContainer, themeAnimSpec, label = "theme_tertiaryContainer")
+    val animatedOnTertiaryContainer by androidx.compose.animation.animateColorAsState(targetScheme.onTertiaryContainer, themeAnimSpec, label = "theme_onTertiaryContainer")
+    val animatedBackground by androidx.compose.animation.animateColorAsState(targetScheme.background, themeAnimSpec, label = "theme_background")
+    val animatedOnBackground by androidx.compose.animation.animateColorAsState(targetScheme.onBackground, themeAnimSpec, label = "theme_onBackground")
+    val animatedSurface by androidx.compose.animation.animateColorAsState(targetScheme.surface, themeAnimSpec, label = "theme_surface")
+    val animatedOnSurface by androidx.compose.animation.animateColorAsState(targetScheme.onSurface, themeAnimSpec, label = "theme_onSurface")
+    val animatedSurfaceVariant by androidx.compose.animation.animateColorAsState(targetScheme.surfaceVariant, themeAnimSpec, label = "theme_surfaceVariant")
+    val animatedOnSurfaceVariant by androidx.compose.animation.animateColorAsState(targetScheme.onSurfaceVariant, themeAnimSpec, label = "theme_onSurfaceVariant")
+    val animatedSurfaceContainerLowest by androidx.compose.animation.animateColorAsState(targetScheme.surfaceContainerLowest, themeAnimSpec, label = "theme_surfaceContainerLowest")
+    val animatedSurfaceContainerLow by androidx.compose.animation.animateColorAsState(targetScheme.surfaceContainerLow, themeAnimSpec, label = "theme_surfaceContainerLow")
+    val animatedSurfaceContainer by androidx.compose.animation.animateColorAsState(targetScheme.surfaceContainer, themeAnimSpec, label = "theme_surfaceContainer")
+    val animatedSurfaceContainerHigh by androidx.compose.animation.animateColorAsState(targetScheme.surfaceContainerHigh, themeAnimSpec, label = "theme_surfaceContainerHigh")
+    val animatedSurfaceContainerHighest by androidx.compose.animation.animateColorAsState(targetScheme.surfaceContainerHighest, themeAnimSpec, label = "theme_surfaceContainerHighest")
+    val animatedOutline by androidx.compose.animation.animateColorAsState(targetScheme.outline, themeAnimSpec, label = "theme_outline")
+    val animatedOutlineVariant by androidx.compose.animation.animateColorAsState(targetScheme.outlineVariant, themeAnimSpec, label = "theme_outlineVariant")
+
+    val colorScheme = targetScheme.copy(
+        primary = animatedPrimary,
+        onPrimary = animatedOnPrimary,
+        primaryContainer = animatedPrimaryContainer,
+        onPrimaryContainer = animatedOnPrimaryContainer,
+        secondary = animatedSecondary,
+        onSecondary = animatedOnSecondary,
+        secondaryContainer = animatedSecondaryContainer,
+        onSecondaryContainer = animatedOnSecondaryContainer,
+        tertiary = animatedTertiary,
+        onTertiary = animatedOnTertiary,
+        tertiaryContainer = animatedTertiaryContainer,
+        onTertiaryContainer = animatedOnTertiaryContainer,
+        background = animatedBackground,
+        onBackground = animatedOnBackground,
+        surface = animatedSurface,
+        onSurface = animatedOnSurface,
+        surfaceVariant = animatedSurfaceVariant,
+        onSurfaceVariant = animatedOnSurfaceVariant,
+        surfaceContainerLowest = animatedSurfaceContainerLowest,
+        surfaceContainerLow = animatedSurfaceContainerLow,
+        surfaceContainer = animatedSurfaceContainer,
+        surfaceContainerHigh = animatedSurfaceContainerHigh,
+        surfaceContainerHighest = animatedSurfaceContainerHighest,
+        outline = animatedOutline,
+        outlineVariant = animatedOutlineVariant
+    )
+
+    val targetBento = BentoPalette(
         isDark = isDark,
         isHighContrast = isHighContrast
     )
+    val animatedCardBg by androidx.compose.animation.animateColorAsState(targetBento.cardBackground, themeAnimSpec, label = "bento_card_bg")
+    val animatedCardBorder by androidx.compose.animation.animateColorAsState(targetBento.cardBorder, themeAnimSpec, label = "bento_card_border")
+    val animatedTextPrimary by androidx.compose.animation.animateColorAsState(targetBento.textPrimary, themeAnimSpec, label = "bento_text_primary")
+    val animatedTextSecondary by androidx.compose.animation.animateColorAsState(targetBento.textSecondary, themeAnimSpec, label = "bento_text_secondary")
+    val animatedTextMuted by androidx.compose.animation.animateColorAsState(targetBento.textMuted, themeAnimSpec, label = "bento_text_muted")
+    val animatedNightHighlight by androidx.compose.animation.animateColorAsState(targetBento.nightHighlightBg, themeAnimSpec, label = "bento_night_highlight")
+
+    val bentoPalette = targetBento.copy(
+        cardBackground = animatedCardBg,
+        cardBorder = animatedCardBorder,
+        textPrimary = animatedTextPrimary,
+        textSecondary = animatedTextSecondary,
+        textMuted = animatedTextMuted,
+        nightHighlightBg = animatedNightHighlight
+    )
+
     val toggleDarkAction = androidx.compose.runtime.remember(isDark, onThemeModeChange) {
         {
             val targetMode = if (isDark) ThemeMode.LIGHT else ThemeMode.DARK

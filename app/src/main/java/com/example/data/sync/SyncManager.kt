@@ -758,13 +758,23 @@ class SyncManager(private val context: Context) {
         markSyncCompleted("Immediate essential sync enqueued (Tides, Weather, Alerts & Bus Routes)")
     }
 
-    fun scheduleDailyNewsWeatherUpdates() {
+    fun scheduleDailyNewsWeatherUpdates(targetHourIst: Int = 6, targetMinuteIst: Int = 0) {
         try {
             val constraints = Constraints.Builder()
                 .setRequiredNetworkType(NetworkType.CONNECTED)
                 .build()
+            val initialDelayMs = computeInitialDelayToNextIstWindowMillis(
+                targetHourIst = targetHourIst,
+                targetMinuteIst = targetMinuteIst
+            )
             val request = PeriodicWorkRequestBuilder<DailyNewsWeatherSyncWorker>(24L, TimeUnit.HOURS)
                 .setConstraints(constraints)
+                .setInitialDelay(initialDelayMs, TimeUnit.MILLISECONDS)
+                .setBackoffCriteria(
+                    androidx.work.BackoffPolicy.EXPONENTIAL,
+                    15L,
+                    TimeUnit.MINUTES
+                )
                 .addTag(DailyNewsWeatherSyncWorker.TAG)
                 .build()
             WorkManager.getInstance(context).enqueueUniquePeriodicWork(
@@ -774,7 +784,39 @@ class SyncManager(private val context: Context) {
             )
             com.example.data.notification.BalasoreSevereWeatherAlertWorker
                 .scheduleDailySevereWeatherCheck(context)
+
+            val oneTimeIfNeeded = OneTimeWorkRequestBuilder<DailyNewsWeatherSyncWorker>()
+                .setConstraints(constraints)
+                .addTag(DailyNewsWeatherSyncWorker.TAG)
+                .build()
+            WorkManager.getInstance(context).enqueueUniqueWork(
+                DailyNewsWeatherSyncWorker.WORK_NAME_IMMEDIATE,
+                ExistingWorkPolicy.KEEP,
+                oneTimeIfNeeded
+            )
         } catch (_: Throwable) {}
+    }
+
+    internal fun computeInitialDelayToNextIstWindowMillis(
+        targetHourIst: Int = 6,
+        targetMinuteIst: Int = 0,
+        nowMillis: Long = System.currentTimeMillis()
+    ): Long {
+        val safeHour = targetHourIst.coerceIn(0, 23)
+        val safeMinute = targetMinuteIst.coerceIn(0, 59)
+        val istTz = java.util.TimeZone.getTimeZone("Asia/Kolkata")
+        val nowCal = java.util.Calendar.getInstance(istTz).apply { timeInMillis = nowMillis }
+        val targetCal = java.util.Calendar.getInstance(istTz).apply {
+            timeInMillis = nowMillis
+            set(java.util.Calendar.HOUR_OF_DAY, safeHour)
+            set(java.util.Calendar.MINUTE, safeMinute)
+            set(java.util.Calendar.SECOND, 0)
+            set(java.util.Calendar.MILLISECOND, 0)
+            if (timeInMillis <= nowCal.timeInMillis) {
+                add(java.util.Calendar.DAY_OF_MONTH, 1)
+            }
+        }
+        return (targetCal.timeInMillis - nowCal.timeInMillis).coerceAtLeast(60_000L)
     }
 
     fun scheduleHourlyNewsWeatherUpdates() {

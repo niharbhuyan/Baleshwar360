@@ -9,11 +9,16 @@ import com.example.util.SafeWebViewClient
 import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
 import com.example.ui.components.TidalTelemetryCardSkeleton
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -70,6 +75,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -157,6 +163,33 @@ fun ChandipurTidalRechartsCard(
         )
     }
 
+    var hasEntered by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        hasEntered = true
+    }
+
+    val cardEntranceAlpha by animateFloatAsState(
+        targetValue = if (hasEntered) 1f else 0f,
+        animationSpec = tween(durationMillis = 500, easing = FastOutSlowInEasing),
+        label = "recharts_card_alpha"
+    )
+    val cardEntranceScale by animateFloatAsState(
+        targetValue = if (hasEntered) 1f else 0.94f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioLowBouncy,
+            stiffness = Spring.StiffnessMediumLow
+        ),
+        label = "recharts_card_scale"
+    )
+    val cardEntranceSlideY by animateDpAsState(
+        targetValue = if (hasEntered) 0.dp else 24.dp,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioLowBouncy,
+            stiffness = Spring.StiffnessMediumLow
+        ),
+        label = "recharts_card_slide_y"
+    )
+
     LaunchedEffect(isManualRefreshing) {
         if (isManualRefreshing) {
             delay(800L)
@@ -170,6 +203,12 @@ fun ChandipurTidalRechartsCard(
         Card(
             modifier = modifier
                 .fillMaxWidth()
+                .graphicsLayer {
+                    alpha = cardEntranceAlpha
+                    scaleX = cardEntranceScale
+                    scaleY = cardEntranceScale
+                    translationY = cardEntranceSlideY.toPx()
+                }
                 .testTag("chandipur_tide_recharts_card"),
             shape = RoundedCornerShape(20.dp),
             colors = CardDefaults.cardColors(containerColor = Color(0xFF0F172A)), // Bento Slate 900
@@ -715,7 +754,11 @@ private fun buildRechartsHtml(
               dataKey: 'waterLevel',
               stroke: '#0284c7',
               strokeWidth: 2.5,
-              fill: 'url(#waterGrad)'
+              fill: 'url(#waterGrad)',
+              isAnimationActive: true,
+              animationBegin: 100,
+              animationDuration: 850,
+              animationEasing: 'ease-out'
             }),
             (metricMode === 0 || metricMode === 2) && h(Area, {
               yAxisId: 'right',
@@ -723,7 +766,11 @@ private fun buildRechartsHtml(
               dataKey: 'recessionKm',
               stroke: '#10b981',
               strokeWidth: 2.2,
-              fill: 'url(#recedeGrad)'
+              fill: 'url(#recedeGrad)',
+              isAnimationActive: true,
+              animationBegin: 180,
+              animationDuration: 850,
+              animationEasing: 'ease-out'
             }),
             h(Brush, {
               dataKey: 'timeLabel',

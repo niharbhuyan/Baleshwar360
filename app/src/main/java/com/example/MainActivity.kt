@@ -9,9 +9,14 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -62,6 +67,9 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.NavigationBarItemDefaults
@@ -70,8 +78,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import com.example.ui.components.CoastalSpeedDialFab
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -305,6 +315,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         com.example.data.firebase.configureAppCheck(this, intent)
+        viewModel.preloadLocalPreferences(applicationContext)
         enableEdgeToEdge()
         com.example.util.UltraHd4kEngine.initialize(this, applicationContext)
 
@@ -375,6 +386,9 @@ class MainActivity : ComponentActivity() {
                         com.example.data.service.ChandipurLunarTideService.schedulePreHighTideAlerts(appCtx)
                         com.example.widget.ChandipurSafeWalkWidgetProvider.updateAllWidgets(appCtx)
                         com.example.widget.BalasoreTideWeatherSummaryWidgetProvider.updateAllWidgets(appCtx)
+                        com.example.widget.BalasoreWeatherWidgetProvider.updateAllWidgets(appCtx)
+                        com.example.widget.BalasoreQuickRainTempWidgetProvider.syncAllWeatherQuickWidgets(appCtx)
+                        com.example.widget.BalasoreWeatherWidgetSyncWorker.schedulePeriodicSync(appCtx, repeatIntervalMinutes = 30L)
                         com.example.widget.BalasoreSosWidgetProvider.updateAllWidgets(appCtx)
                         com.example.widget.BalasoreFloodGaugeWidgetProvider.updateAllWidgets(appCtx)
                         com.example.data.notification.DailyNewsDigestManager.createNotificationChannel(appCtx)
@@ -412,6 +426,21 @@ class MainActivity : ComponentActivity() {
                 themeMode = uiState.themeMode,
                 onThemeModeChange = { viewModel.setThemeMode(it) }
             ) {
+                val activeThemeIsDark = com.example.ui.theme.LocalAppTheme.current.isDark
+                androidx.compose.runtime.LaunchedEffect(activeThemeIsDark) {
+                    val barStyle = if (activeThemeIsDark) {
+                        androidx.activity.SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+                    } else {
+                        androidx.activity.SystemBarStyle.light(
+                            android.graphics.Color.TRANSPARENT,
+                            android.graphics.Color.TRANSPARENT
+                        )
+                    }
+                    enableEdgeToEdge(
+                        statusBarStyle = barStyle,
+                        navigationBarStyle = barStyle
+                    )
+                }
                 ProvideAppLanguage(
                     currentLanguage = uiState.language,
                     onLanguageChange = { viewModel.setLanguage(it) }
@@ -442,7 +471,14 @@ class MainActivity : ComponentActivity() {
         if (intent == null) return
         val targetTab = intent.getStringExtra(BalasoreNotificationHelper.EXTRA_TARGET_TAB)
             ?: intent.getStringExtra("target_tab")
+        val navigateTo = intent.getStringExtra("navigate_to")
         val featureSheet = intent.getStringExtra("open_feature_sheet")
+
+        if (navigateTo == "WEATHER_WIDGET" || (navigateTo == "WEATHER" && targetTab == null)) {
+            viewModel.selectTab(3)
+            viewModel.fetchRealTimeWeather()
+            return
+        }
 
         if (intent.action == "com.example.action.OPEN_CYCLONE_SHELTERS" || featureSheet == "CYCLONE_SHELTERS") {
             viewModel.selectTab(3)
@@ -865,12 +901,17 @@ fun BalasoreApp(
                                 compact = true
                             )
 
+                            val systemIsDark = isSystemInDarkTheme()
                             ThemeTogglePill(
                                 currentMode = uiState.themeMode,
                                 compactIconOnly = true,
                                 onCycleTheme = {
                                     BalasoreHapticHelper.vibrateToggle(context)
-                                    viewModel.cycleThemeMode()
+                                    viewModel.toggleDarkMode(isSystemCurrentlyDark = systemIsDark)
+                                },
+                                onSelectThemeMode = { selectedMode ->
+                                    BalasoreHapticHelper.vibrateToggle(context)
+                                    viewModel.setThemeMode(selectedMode)
                                 }
                             )
 
@@ -1404,6 +1445,7 @@ fun BalasoreApp(
                             favoriteIds = uiState.favoriteHotspotIds,
                             weather = uiState.weather,
                             forecastDays = uiState.forecastDays,
+                            hourlyForecast = uiState.hourlyForecast,
                             weatherAlerts = uiState.weatherAlerts,
                             isFahrenheit = uiState.isFahrenheit,
                             selectedForecastIndex = uiState.selectedForecastDayIndex,
@@ -3713,71 +3755,162 @@ fun LanguagePill(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun ThemeTogglePill(
     currentMode: ThemeMode,
     onCycleTheme: () -> Unit,
     modifier: Modifier = Modifier,
-    compactIconOnly: Boolean = false
+    compactIconOnly: Boolean = false,
+    onSelectThemeMode: ((ThemeMode) -> Unit)? = null
 ) {
     val isDarkActive = com.example.ui.theme.LocalAppTheme.current.isDark
-    val (icon, tint, label) = when (currentMode) {
-        ThemeMode.SYSTEM -> Triple(
-            Icons.Default.BrightnessAuto,
-            MaterialTheme.colorScheme.primary,
-            "Auto"
-        )
-        ThemeMode.LIGHT -> Triple(
-            Icons.Default.LightMode,
-            Color(0xFFD97706),
-            "Light"
-        )
-        ThemeMode.DARK -> Triple(
-            Icons.Default.DarkMode,
-            Color(0xFF38BDF8),
-            "Dark"
-        )
-        ThemeMode.HIGH_CONTRAST_DARK -> Triple(
+    var showModeMenu by remember { mutableStateOf(false) }
+
+    val (icon, tint, label) = when {
+        currentMode == ThemeMode.HIGH_CONTRAST_DARK -> Triple(
             Icons.Default.NightlightRound,
             Color(0xFFFBBF24),
-            "Night"
+            stringResource(R.string.header_theme_mode_oled)
+        )
+        isDarkActive -> Triple(
+            Icons.Default.LightMode,
+            Color(0xFFFDE047),
+            stringResource(R.string.header_theme_mode_dark)
+        )
+        currentMode == ThemeMode.SYSTEM -> Triple(
+            Icons.Default.DarkMode,
+            MaterialTheme.colorScheme.primary,
+            stringResource(R.string.header_theme_mode_auto)
+        )
+        else -> Triple(
+            Icons.Default.DarkMode,
+            Color(0xFF0369A1),
+            stringResource(R.string.header_theme_mode_light)
         )
     }
 
-    Surface(
-        onClick = onCycleTheme,
-        shape = if (compactIconOnly) CircleShape else RoundedCornerShape(20.dp),
-        color = if (isDarkActive) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surfaceVariant,
-        border = BorderStroke(
-            1.dp,
-            if (isDarkActive) Color(0xFF38BDF8).copy(alpha = 0.55f) else MaterialTheme.colorScheme.outlineVariant
-        ),
-        tonalElevation = 1.dp,
-        modifier = modifier
-            .testTag("theme_toggle_button")
-            .then(if (compactIconOnly) Modifier.size(36.dp) else Modifier.height(28.dp))
-    ) {
-        Row(
-            modifier = if (compactIconOnly) Modifier.fillMaxSize() else Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = if (compactIconOnly) Arrangement.Center else Arrangement.spacedBy(4.dp)
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = "Theme mode: $label (Tap to switch)",
-                tint = tint,
-                modifier = Modifier.size(if (compactIconOnly) 18.dp else 14.dp)
-            )
-            if (!compactIconOnly) {
-                Text(
-                    text = label,
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = if (isDarkActive) Color(0xFFE0F2FE) else MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+    val containerColor by animateColorAsState(
+        targetValue = if (isDarkActive) {
+            MaterialTheme.colorScheme.surfaceContainerHigh
+        } else {
+            MaterialTheme.colorScheme.surfaceVariant
+        },
+        animationSpec = tween(durationMillis = 220),
+        label = "header_theme_bg"
+    )
+    val borderColor by animateColorAsState(
+        targetValue = if (isDarkActive) {
+            Color(0xFF38BDF8).copy(alpha = 0.65f)
+        } else {
+            MaterialTheme.colorScheme.outlineVariant
+        },
+        animationSpec = tween(durationMillis = 220),
+        label = "header_theme_border"
+    )
+    val contentDesc = if (isDarkActive) {
+        stringResource(R.string.header_theme_toggle_to_light_cd)
+    } else {
+        stringResource(R.string.header_theme_toggle_to_dark_cd)
+    }
+
+    Box(modifier = modifier) {
+        val themeStateDesc = when {
+            currentMode == ThemeMode.HIGH_CONTRAST_DARK -> stringResource(R.string.header_theme_mode_oled)
+            isDarkActive -> stringResource(R.string.header_theme_mode_dark)
+            currentMode == ThemeMode.SYSTEM -> stringResource(R.string.header_theme_mode_auto)
+            else -> stringResource(R.string.header_theme_mode_light)
+        }
+        Surface(
+            shape = if (compactIconOnly) CircleShape else RoundedCornerShape(20.dp),
+            color = containerColor,
+            border = BorderStroke(1.dp, borderColor),
+            tonalElevation = 1.dp,
+            modifier = Modifier
+                .minimumInteractiveComponentSize()
+                .clip(if (compactIconOnly) CircleShape else RoundedCornerShape(20.dp))
+                .semantics { stateDescription = themeStateDesc }
+                .combinedClickable(
+                    onClick = onCycleTheme,
+                    onLongClick = {
+                        if (onSelectThemeMode != null) {
+                            showModeMenu = true
+                        } else {
+                            onCycleTheme()
+                        }
+                    }
                 )
+                .testTag("theme_toggle_button")
+                .then(if (compactIconOnly) Modifier.size(36.dp) else Modifier.height(30.dp))
+        ) {
+            Row(
+                modifier = if (compactIconOnly) Modifier.fillMaxSize() else Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = if (compactIconOnly) Arrangement.Center else Arrangement.spacedBy(5.dp)
+            ) {
+                AnimatedContent(
+                    targetState = icon,
+                    transitionSpec = {
+                        fadeIn(tween(180)) togetherWith fadeOut(tween(150))
+                    },
+                    label = "header_theme_icon"
+                ) { activeIcon ->
+                    Icon(
+                        imageVector = activeIcon,
+                        contentDescription = contentDesc,
+                        tint = tint,
+                        modifier = Modifier.size(if (compactIconOnly) 18.dp else 15.dp)
+                    )
+                }
+                if (!compactIconOnly) {
+                    Text(
+                        text = label,
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = if (isDarkActive) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    )
+                }
+            }
+        }
+
+        if (onSelectThemeMode != null) {
+            DropdownMenu(
+                expanded = showModeMenu,
+                onDismissRequest = { showModeMenu = false }
+            ) {
+                listOf(
+                    Triple(ThemeMode.SYSTEM, Icons.Default.BrightnessAuto, stringResource(R.string.header_theme_mode_auto)),
+                    Triple(ThemeMode.LIGHT, Icons.Default.LightMode, stringResource(R.string.header_theme_mode_light)),
+                    Triple(ThemeMode.DARK, Icons.Default.DarkMode, stringResource(R.string.header_theme_mode_dark)),
+                    Triple(ThemeMode.HIGH_CONTRAST_DARK, Icons.Default.NightlightRound, stringResource(R.string.header_theme_mode_oled))
+                ).forEach { (mode, modeIcon, modeLabel) ->
+                    DropdownMenuItem(
+                        text = { Text(modeLabel) },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = modeIcon,
+                                contentDescription = null
+                            )
+                        },
+                        trailingIcon = if (currentMode == mode) {
+                            {
+                                Icon(
+                                    imageVector = Icons.Default.Check,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                        } else null,
+                        onClick = {
+                            showModeMenu = false
+                            onSelectThemeMode(mode)
+                        }
+                    )
+                }
             }
         }
     }
 }
+

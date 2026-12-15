@@ -22,11 +22,10 @@
 -keep class *JsonAdapter { <init>(...); }
 -keep class com.example.data.firebase.** { *; }
 -keep class com.example.data.model.** { *; }
--keepnames class com.example.data.remote.**
--keepclassmembers class com.example.data.remote.** {
-    <fields>;
-    <init>(...);
-}
+-keep class com.example.data.remote.** { *; }
+-keep class com.example.data.local.** { *; }
+-keep class com.example.data.sync.** { *; }
+-keep class com.example.data.notification.** { *; }
 -keepnames class com.example.data.maps.**
 -keepclassmembers class com.example.data.maps.** {
     <fields>;
@@ -43,11 +42,22 @@
     <init>(...);
 }
 
-# Suppress optional transitive dependency warnings during R8 minification (OSMDroid, OkHttp, Room, Firebase)
+# Preserve WorkManager workers instantiated via reflection
+-keep public class * extends androidx.work.ListenableWorker {
+    public <init>(android.content.Context, androidx.work.WorkerParameters);
+}
+
+# Preserve Room generated database implementations and entities
+-keep class * extends androidx.room.RoomDatabase { *; }
+-keep @androidx.room.Entity class * { *; }
+
+# Suppress optional transitive dependency warnings during R8 minification (OSMDroid, OkHttp, Room, Firebase, ML Kit)
 -dontwarn androidx.room.paging.**
 -dontwarn org.osmdroid.**
 -dontwarn com.google.android.play.core.**
 -dontwarn com.google.firebase.**
+-dontwarn com.google.mlkit.**
+-dontwarn com.google.android.gms.**
 -dontwarn retrofit2.**
 -dontwarn okhttp3.**
 -dontwarn okio.**

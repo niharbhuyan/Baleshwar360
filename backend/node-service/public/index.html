@@ -14,6 +14,16 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Outfit:wght@500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/features.css" />
+  <script>
+    (function bootstrapBaleshwarTheme() {
+      try {
+        var savedTheme = window.localStorage.getItem('baleshwar360_theme');
+        var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+        var resolved = (savedTheme === 'dark' || savedTheme === 'light') ? savedTheme : (prefersDark ? 'dark' : 'light');
+        document.documentElement.setAttribute('data-theme', resolved);
+      } catch (_) {}
+    })();
+  </script>
   <script src="/i18n.js" defer></script>
   <script src="/features.js" defer></script>
   <style>
@@ -1621,6 +1631,17 @@
       </div>
       <div class="header-controls">
         <button type="button" id="autoUpdateToggleBtn" class="badge" style="cursor:pointer;border:1px solid rgba(255,255,255,0.35);background:rgba(16,185,129,0.22);color:#ffffff;" aria-pressed="true" title="Toggle automatic 5-minute live updates">● Auto-Update: ON</button>
+        <button
+          type="button"
+          class="theme-toggle-btn"
+          id="headerThemeToggleBtn"
+          aria-pressed="false"
+          aria-label="Toggle dark theme for night-time readability"
+          title="Switch between Light and Dark theme for night-time eye comfort"
+        >
+          <span class="theme-toggle-icon" aria-hidden="true">🌙</span>
+          <span class="theme-toggle-label" data-i18n="themeDarkBtn">Night Mode</span>
+        </button>
         <div class="lang-toggle" id="langToggleGroup" role="group" aria-label="Language switch English or Odia">
           <button type="button" class="active" data-lang-choice="en" aria-pressed="true">EN</button>
           <button type="button" data-lang-choice="or" aria-pressed="false">ଓଡ଼ିଆ</button>
@@ -5329,6 +5350,57 @@
         runFullAutoUpdateCycle();
       }
     });
+
+    function syncHeaderThemeToggleUi(theme) {
+      const isDark = theme === 'dark';
+      const btn = document.getElementById('headerThemeToggleBtn');
+      if (!btn) return;
+      btn.setAttribute('aria-pressed', isDark ? 'true' : 'false');
+      btn.classList.toggle('is-dark', isDark);
+      const iconEl = btn.querySelector('.theme-toggle-icon');
+      const labelEl = btn.querySelector('.theme-toggle-label');
+      const i18nKey = isDark ? 'themeLightBtn' : 'themeDarkBtn';
+      const fallbackText = isDark ? 'Day Mode' : 'Night Mode';
+      const resolvedText = (window.BaleshwarI18n && typeof window.BaleshwarI18n.t === 'function')
+        ? window.BaleshwarI18n.t(i18nKey)
+        : fallbackText;
+      if (iconEl) iconEl.textContent = isDark ? '☀️' : '🌙';
+      if (labelEl) {
+        labelEl.setAttribute('data-i18n', i18nKey);
+        labelEl.textContent = resolvedText;
+      }
+      btn.setAttribute(
+        'aria-label',
+        isDark
+          ? 'Switch to light theme for daytime brightness'
+          : 'Switch to dark theme for night-time readability and eye comfort'
+      );
+    }
+
+    function applyDashboardTheme(nextTheme, persist = true) {
+      const normalized = nextTheme === 'dark' ? 'dark' : 'light';
+      document.documentElement.setAttribute('data-theme', normalized);
+      if (persist) {
+        try {
+          window.localStorage.setItem('baleshwar360_theme', normalized);
+        } catch (_) {}
+      }
+      syncHeaderThemeToggleUi(normalized);
+      window.dispatchEvent(new CustomEvent('baleshwar:themechange', { detail: { theme: normalized } }));
+    }
+
+    const headerThemeToggleBtn = document.getElementById('headerThemeToggleBtn');
+    if (headerThemeToggleBtn) {
+      headerThemeToggleBtn.addEventListener('click', () => {
+        const current = document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
+        applyDashboardTheme(current === 'dark' ? 'light' : 'dark', true);
+      });
+    }
+    window.addEventListener('baleshwar:langchange', () => {
+      const current = document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
+      syncHeaderThemeToggleUi(current);
+    });
+    syncHeaderThemeToggleUi(document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light');
 
     loadDashboard();
     loadGoogleMapsSdkIfConfigured();

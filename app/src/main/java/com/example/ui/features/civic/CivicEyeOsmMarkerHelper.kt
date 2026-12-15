@@ -46,11 +46,13 @@ internal object CivicEyeOsmMarkerHelper {
         report: CivicReportEntity,
         wardCoordsMap: Map<String, Triple<Double, Double, String>> = BalasoreMunicipalWards.getWardGeoCoordinatesMap()
     ): CivicOsmPinItem {
-        if (isValidCoordinate(report.latitude, report.longitude)) {
+        val lat = report.latitude
+        val lng = report.longitude
+        if (lat != null && lng != null && isValidCoordinate(lat, lng)) {
             return CivicOsmPinItem(
                 report = report,
-                latitude = report.latitude!!,
-                longitude = report.longitude!!,
+                latitude = lat,
+                longitude = lng,
                 hasExactGps = true
             )
         }

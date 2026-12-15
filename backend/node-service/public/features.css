@@ -1672,6 +1672,264 @@
   color: var(--text);
 }
 
+/* Header Dark Theme Toggle Button */
+.theme-toggle-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 6px 13px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.34);
+  background: rgba(15, 23, 42, 0.28);
+  color: #f8fafc;
+  font-family: inherit;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  backdrop-filter: blur(8px);
+  transition: background 0.18s ease, border-color 0.18s ease, transform 0.14s ease, box-shadow 0.18s ease;
+}
+
+.theme-toggle-btn:hover {
+  background: rgba(255, 255, 255, 0.22);
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(2, 6, 23, 0.24);
+}
+
+.theme-toggle-btn:focus-visible {
+  outline: 2px solid #7dd3fc;
+  outline-offset: 2px;
+}
+
+.theme-toggle-btn.is-dark {
+  background: rgba(250, 204, 21, 0.18);
+  border-color: rgba(253, 224, 71, 0.55);
+  color: #fef08a;
+}
+
+.theme-toggle-icon {
+  font-size: 0.92rem;
+  line-height: 1;
+}
+
+/* Dark Theme Palette for Night-Time Readability & Eye Comfort */
+html[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #08111c;
+  --surface: #0f1b2b;
+  --surface-soft: #152336;
+  --text: #e6eff7;
+  --muted: #9eb3c7;
+  --border: #23374d;
+  --primary: #38bdf8;
+  --primary-deep: #bae6fd;
+  --primary-soft: rgba(56, 189, 248, 0.16);
+  --secondary: #fb923c;
+  --accent: #34d399;
+  --warn: #fbbf24;
+  --danger: #f87171;
+  --shadow-sm: 0 2px 12px rgba(2, 6, 23, 0.45);
+  --shadow-md: 0 12px 30px rgba(2, 6, 23, 0.65);
+}
+
+html[data-theme="dark"] body {
+  background:
+    radial-gradient(circle at 12% 0%, rgba(14, 165, 233, 0.14), transparent 44%),
+    radial-gradient(circle at 92% 10%, rgba(249, 115, 22, 0.08), transparent 38%),
+    var(--bg);
+}
+
+html[data-theme="dark"] header {
+  background: linear-gradient(125deg, #020b14 0%, #06283d 55%, #064e44 100%);
+  border-bottom-color: rgba(148, 163, 184, 0.22);
+}
+
+html[data-theme="dark"] .quick-nav {
+  background: rgba(11, 22, 36, 0.9);
+  border-bottom-color: var(--border);
+}
+
+html[data-theme="dark"] .card:hover {
+  border-color: #33506e;
+}
+
+html[data-theme="dark"] .metric,
+html[data-theme="dark"] .weather-details-card,
+html[data-theme="dark"] .wd-panel,
+html[data-theme="dark"] .wd-day-tile,
+html[data-theme="dark"] .tide-chart-shell,
+html[data-theme="dark"] .tide-event-card,
+html[data-theme="dark"] .tide-stat-card,
+html[data-theme="dark"] .news-item,
+html[data-theme="dark"] .news-empty,
+html[data-theme="dark"] .loc-card,
+html[data-theme="dark"] .radar-card,
+html[data-theme="dark"] .itinerary-summary-bar,
+html[data-theme="dark"] .itinerary-stop-card,
+html[data-theme="dark"] .civic-card,
+html[data-theme="dark"] .sub-panel,
+html[data-theme="dark"] .transit-row,
+html[data-theme="dark"] .emergency-row,
+html[data-theme="dark"] .shelter-card,
+html[data-theme="dark"] .event-card,
+html[data-theme="dark"] .bus-schedule-finder,
+html[data-theme="dark"] .bus-trip-card,
+html[data-theme="dark"] .bus-empty-box,
+html[data-theme="dark"] .tourism-map-shell,
+html[data-theme="dark"] .tourism-map-footer,
+html[data-theme="dark"] .tourism-map-layer-bar,
+html[data-theme="dark"] .svg-civic-callout {
+  background: var(--surface-soft);
+  border-color: var(--border);
+  color: var(--text);
+}
+
+html[data-theme="dark"] .wd-day-tile.today,
+html[data-theme="dark"] .wd-day-tile.selected,
+html[data-theme="dark"] .loc-card.selected,
+html[data-theme="dark"] .tide-event-card.selected,
+html[data-theme="dark"] .itinerary-stop-card.tide-synced {
+  background: rgba(56, 189, 248, 0.14);
+  border-color: #38bdf8;
+}
+
+html[data-theme="dark"] .tide-stat-card.high,
+html[data-theme="dark"] #chandipurTidesSection .tide-stat-card.high:hover,
+html[data-theme="dark"] #chandipurTidesSection .tide-stat-card.high.is-active {
+  background: rgba(14, 116, 144, 0.24);
+  border-color: rgba(56, 189, 248, 0.45);
+}
+
+html[data-theme="dark"] .tide-stat-card.low {
+  background: rgba(180, 83, 9, 0.2);
+}
+
+html[data-theme="dark"] .tide-stat-card.walk,
+html[data-theme="dark"] .walk-planner-banner {
+  background: rgba(13, 148, 136, 0.18);
+  border-color: rgba(45, 212, 191, 0.34);
+}
+
+html[data-theme="dark"] .walk-planner-banner.caution {
+  background: rgba(180, 83, 9, 0.24);
+  border-color: rgba(251, 191, 36, 0.42);
+}
+
+html[data-theme="dark"] .walk-planner-advisory,
+html[data-theme="dark"] .tide-toggle-checks,
+html[data-theme="dark"] .weather-alert-advisory,
+html[data-theme="dark"] .tide-high-reminder-note,
+html[data-theme="dark"] .bus-hub-sub,
+html[data-theme="dark"] .bus-stop-row,
+html[data-theme="dark"] .wd-day-wind,
+html[data-theme="dark"] .wd-temp-lo {
+  color: var(--muted);
+}
+
+html[data-theme="dark"] .bus-stop-row.endpoint,
+html[data-theme="dark"] .weather-alert-title,
+html[data-theme="dark"] .loc-card h3 {
+  color: var(--text);
+}
+
+html[data-theme="dark"] .alert-box {
+  background: rgba(13, 148, 136, 0.16);
+  color: var(--text);
+}
+
+html[data-theme="dark"] #weatherAlert.severe,
+html[data-theme="dark"] .alert-box.severe {
+  background: rgba(127, 29, 29, 0.34);
+  border-color: rgba(248, 113, 113, 0.42);
+}
+
+html[data-theme="dark"] .weather-push-bar,
+html[data-theme="dark"] .add-location-panel,
+html[data-theme="dark"] .wd-selected-banner {
+  background: rgba(15, 27, 43, 0.9);
+  border-color: var(--border);
+}
+
+html[data-theme="dark"] .weather-push-bar.subscribed {
+  background: rgba(13, 148, 136, 0.18);
+  border-color: rgba(45, 212, 191, 0.38);
+}
+
+html[data-theme="dark"] .chip,
+html[data-theme="dark"] .secondary-action-btn,
+html[data-theme="dark"] .tide-toggle-btn,
+html[data-theme="dark"] .news-reset-btn,
+html[data-theme="dark"] .upvote-btn,
+html[data-theme="dark"] .status-select,
+html[data-theme="dark"] .civic-layer-toggle-btn,
+html[data-theme="dark"] .civic-status-filter-pill,
+html[data-theme="dark"] .bus-pop-pill,
+html[data-theme="dark"] .search-input,
+html[data-theme="dark"] .bus-search-input,
+html[data-theme="dark"] .bus-hub-field select,
+html[data-theme="dark"] .form-field input,
+html[data-theme="dark"] .form-field select,
+html[data-theme="dark"] .form-field textarea {
+  background: #0b1624;
+  border-color: var(--border);
+  color: var(--text);
+}
+
+html[data-theme="dark"] .distance-filter-group,
+html[data-theme="dark"] .wd-unit-toggle,
+html[data-theme="dark"] .wd-humidity-bar-track,
+html[data-theme="dark"] .wd-range-track,
+html[data-theme="dark"] .chip-count,
+html[data-theme="dark"] .loc-tag {
+  background: #1b2d42;
+  color: var(--muted);
+}
+
+html[data-theme="dark"] .chip.active,
+html[data-theme="dark"] .wd-unit-toggle button.active {
+  background: #0284c7;
+  color: #ffffff;
+  border-color: #38bdf8;
+}
+
+html[data-theme="dark"] .tide-toggle-btn.active {
+  background: rgba(13, 148, 136, 0.28);
+  border-color: #34d399;
+  color: #a7f3d0;
+}
+
+html[data-theme="dark"] .tourism-map-canvas {
+  background: #0b1929;
+}
+
+html[data-theme="dark"] .tourism-map-canvas .leaflet-tile-pane {
+  filter: brightness(0.84) contrast(1.06) saturate(0.92);
+}
+
+html[data-theme="dark"] .loc-odia,
+html[data-theme="dark"] .bus-duration-label,
+html[data-theme="dark"] .wd-day-meta,
+html[data-theme="dark"] .tide-high-sparkline-meta,
+html[data-theme="dark"] .add-location-panel h3 {
+  color: #7dd3fc;
+}
+
+html[data-theme="dark"] .form-field label {
+  color: var(--muted);
+}
+
+html[data-theme="dark"] .civic-card-footer {
+  border-top-color: var(--border);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .theme-toggle-btn {
+    transition: none !important;
+  }
+}
+
+
 
 
 

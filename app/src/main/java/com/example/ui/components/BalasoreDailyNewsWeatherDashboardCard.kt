@@ -28,7 +28,10 @@ import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.Air
 import androidx.compose.material.icons.filled.Cloud
 import androidx.compose.material.icons.filled.Newspaper
+import androidx.compose.material.icons.filled.NotificationsActive
+import androidx.compose.material.icons.filled.NotificationsPaused
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.WaterDrop
 import androidx.compose.material.icons.filled.WbSunny
 import androidx.compose.material3.Card
@@ -82,9 +85,9 @@ import kotlin.math.roundToInt
 
 /**
  * Frontend dashboard component that fetches daily Balasore weather & news updates via
- * [BalasorePublicNewsWeatherService] (Open-Meteo Public API + Google News RSS), stores them
- * in the Room `daily_news_weather_updates` table, and displays today's live feed plus
- * recent cached daily snapshots.
+ * [BalasorePublicNewsWeatherService] (Open-Meteo / OWM + multi-feed Balasore RSS),
+ * integrates with WorkManager 06:00 AM IST daily automated sync + hourly refreshes,
+ * and stores daily snapshots in Room `daily_news_weather_updates`.
  */
 @Composable
 fun BalasoreDailyNewsWeatherDashboardCard(
@@ -105,17 +108,21 @@ fun BalasoreDailyNewsWeatherDashboardCard(
     var selectedCategory by remember { mutableStateOf("All") }
     var isSyncing by remember { mutableStateOf(false) }
     var syncStatusNote by remember { mutableStateOf<String?>(null) }
+    var isDailyAutoUpdateEnabled by remember { mutableStateOf(SyncManager.isMasterSyncEnabled(context)) }
 
     val triggerDailyFetch: (Boolean) -> Unit = { forceRefresh ->
         coroutineScope.launch {
             isSyncing = true
+            if (forceRefresh) {
+                SyncManager.triggerImmediateDailyNewsWeatherSync(context)
+            }
             val result = service.fetchAndSyncDailyUpdates(forceRefresh = forceRefresh)
             result.onSuccess { feed ->
                 selectedDateKey = feed.dateKey
                 syncStatusNote = if (feed.isFromOfflineCache) {
                     if (isOdia) "ଅଫଲାଇନ୍ ଡାଟାବେସ୍ କ୍ୟାସ୍" else "Offline Room Cache"
                 } else {
-                    if (isOdia) "ଲାଇଭ୍ ପବ୍ଲିକ୍ API ସିଙ୍କ୍" else "Live Public API Sync"
+                    if (isOdia) "ଲାଇଭ୍ RSS ଓ ପାଣିପାଗ ସିଙ୍କ୍" else "Live RSS & Weather Sync"
                 }
             }.onFailure {
                 syncStatusNote = if (isOdia) "କ୍ୟାସ୍ ଡାଟା ପ୍ରଦର୍ଶିତ" else "Showing Cached Snapshot"
@@ -124,10 +131,13 @@ fun BalasoreDailyNewsWeatherDashboardCard(
         }
     }
 
-    LaunchedEffect(service) {
-        SyncManager.scheduleHourlyNewsWeatherUpdates(context)
+    LaunchedEffect(service, isDailyAutoUpdateEnabled) {
+        if (isDailyAutoUpdateEnabled) {
+            SyncManager.scheduleDailyNewsWeatherUpdates(context)
+            SyncManager.scheduleHourlyNewsWeatherUpdates(context)
+        }
         triggerDailyFetch(false)
-        while (true) {
+        while (isDailyAutoUpdateEnabled) {
             delay(BalasorePublicNewsWeatherService.HOURLY_REFRESH_INTERVAL_MS)
             triggerDailyFetch(true)
         }
@@ -152,7 +162,7 @@ fun BalasoreDailyNewsWeatherDashboardCard(
         shape = RoundedCornerShape(22.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         elevation = CardDefaults.cardElevation(defaultElevation = 3.dp),
-        border = BorderStroke(1.dp, OceanBlue.copy(alpha = 0.25f))
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.25f))
     ) {
         Column(
             modifier = Modifier.padding(16.dp),
@@ -176,10 +186,10 @@ fun BalasoreDailyNewsWeatherDashboardCard(
                                 .background(alertAccent)
                         )
                         Text(
-                            text = "${syncStatusNote ?: stringResource(R.string.daily_updates_source_badge)} • ${if (isOdia) "ପ୍ରତି ୧ ଘଣ୍ଟାରେ ଅପଡେଟ୍" else "1h Auto-Refresh"}",
+                            text = "${syncStatusNote ?: stringResource(R.string.daily_updates_source_badge)} • ${if (isDailyAutoUpdateEnabled) (if (isOdia) "ସ୍ୱୟଂଚାଳିତ ଅପଡେଟ୍" else "Auto-Sync") else (if (isOdia) "ବିରତି" else "Paused")}",
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.Bold,
-                            color = OceanBlue,
+                            color = MaterialTheme.colorScheme.primary,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -205,13 +215,119 @@ fun BalasoreDailyNewsWeatherDashboardCard(
                         CircularProgressIndicator(
                             modifier = Modifier.size(20.dp),
                             strokeWidth = 2.dp,
-                            color = OceanBlue
+                            color = MaterialTheme.colorScheme.primary
                         )
                     } else {
                         Icon(
                             imageVector = Icons.Default.Refresh,
                             contentDescription = stringResource(R.string.daily_updates_refresh_cd),
-                            tint = OceanBlue
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                }
+            }
+
+            // Daily Automated Schedule & Control Bar (06:00 AM IST WorkManager + Hourly RSS/Weather)
+            Surface(
+                onClick = {
+                    val nextEnabled = !isDailyAutoUpdateEnabled
+                    isDailyAutoUpdateEnabled = nextEnabled
+                    SyncManager.setMasterSyncEnabled(context, nextEnabled)
+                    if (nextEnabled) {
+                        SyncManager.scheduleDailyNewsWeatherUpdates(context)
+                        SyncManager.scheduleHourlyNewsWeatherUpdates(context)
+                        Toast.makeText(
+                            context,
+                            if (isOdia) "ଦୈନିକ ସକାଳ ୬:୦୦ ସ୍ୱୟଂଚାଳିତ ଅପଡେଟ୍ ସକ୍ରିୟ ହୋଇଛି"
+                            else "Daily 06:00 AM IST automated RSS & weather updates enabled",
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    } else {
+                        Toast.makeText(
+                            context,
+                            if (isOdia) "ଦୈନିକ ସ୍ୱୟଂଚାଳିତ ଅପଡେଟ୍ ବିରତି ହୋଇଛି"
+                            else "Daily automated updates paused",
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    }
+                },
+                shape = RoundedCornerShape(12.dp),
+                color = if (isDailyAutoUpdateEnabled) {
+                    MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
+                } else {
+                    MaterialTheme.colorScheme.surfaceContainerHigh
+                },
+                border = BorderStroke(
+                    1.dp,
+                    if (isDailyAutoUpdateEnabled) {
+                        MaterialTheme.colorScheme.primary.copy(alpha = 0.3f)
+                    } else {
+                        MaterialTheme.colorScheme.outlineVariant
+                    }
+                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .minimumInteractiveComponentSize()
+                    .testTag("dashboard_daily_auto_update_toggle")
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(
+                        modifier = Modifier.weight(1f),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(
+                            imageVector = if (isDailyAutoUpdateEnabled) {
+                                Icons.Default.NotificationsActive
+                            } else {
+                                Icons.Default.NotificationsPaused
+                            },
+                            contentDescription = stringResource(R.string.daily_auto_update_toggle_cd),
+                            tint = if (isDailyAutoUpdateEnabled) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            },
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Text(
+                            text = if (isDailyAutoUpdateEnabled) {
+                                if (isOdia) "ଦୈନିକ ୬:୦୦ AM • RSS ଓ ପାଣିପାଗ ଅଟୋ-ଅପଡେଟ୍"
+                                else stringResource(R.string.daily_auto_update_active)
+                            } else {
+                                if (isOdia) "ଅଟୋ-ଅପଡେଟ୍ ବନ୍ଦ ଅଛି • ଚାଲୁ କରିବାକୁ ଟ୍ୟାପ୍ କରନ୍ତୁ"
+                                else stringResource(R.string.daily_auto_update_paused)
+                            },
+                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Schedule,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(14.dp)
+                        )
+                        Text(
+                            text = if (isDailyAutoUpdateEnabled) "ON" else "OFF",
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold),
+                            color = if (isDailyAutoUpdateEnabled) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            }
                         )
                     }
                 }

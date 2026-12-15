@@ -49,6 +49,8 @@
       civicPending: 'Pending',
       civicInProgress: 'In Progress',
       civicResolved: 'Resolved',
+      themeDarkBtn: 'Night Mode',
+      themeLightBtn: 'Day Mode',
     },
     or: {
       appTitle: 'ବାଲେଶ୍ୱର ୩୬୦ — ଲାଇଭ୍ ଜିଲ୍ଲା ଡ୍ୟାସବୋର୍ଡ',
@@ -97,6 +99,8 @@
       civicPending: 'ବିଚାରାଧୀନ',
       civicInProgress: 'କାର୍ଯ୍ୟ ଚାଲିଛି',
       civicResolved: 'ସମାଧାନ ହୋଇଛି',
+      themeDarkBtn: 'ରାତ୍ରି ମୋଡ୍',
+      themeLightBtn: 'ଦିବା ମୋଡ୍',
     },
   };
 
