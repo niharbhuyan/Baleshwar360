@@ -90,6 +90,7 @@ import com.example.ui.theme.BentoSlate700
 import com.example.ui.theme.BentoSlate900
 import com.example.ui.theme.EmeraldGreen
 import com.example.ui.theme.LocalAppTheme
+import com.example.ui.theme.LocalBentoPalette
 import com.example.ui.theme.OceanBlue
 import com.example.ui.viewmodel.ThemeMode
 import kotlin.math.atan2
@@ -1902,44 +1903,13 @@ fun BalasoreAirQualityCard(
     onRefresh: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val aqi = airPollution?.list?.firstOrNull()?.main?.aqi ?: 2
-    val pm25 = airPollution?.list?.firstOrNull()?.components?.pm2_5 ?: 16.5
-    Card(
-        modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-    ) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = if (language == AppLanguage.ODIA) "ବାଲେଶ୍ୱର ବାୟୁ ଗୁଣବତ୍ତା (AQI: $aqi)" else "Baleshwar Coastal Air Quality (AQI Level $aqi)",
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 14.sp
-                )
-                IconButton(onClick = onRefresh) {
-                    Icon(Icons.Default.Refresh, contentDescription = "Refresh AQI")
-                }
-            }
-            Text(
-                text = "PM2.5: $pm25 μg/m³ • Clean Onshore Bay of Bengal Breeze",
-                fontSize = 12.sp,
-                color = BentoSlate700
-            )
-            safeHealthWindows.take(2).forEach { w ->
-                Spacer(modifier = Modifier.height(6.dp))
-                Text(
-                    text = "${w.iconEmoji} ${if (language == AppLanguage.ODIA) w.timeSlotOr else w.timeSlotEn}",
-                    fontSize = 11.5.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = EmeraldGreen
-                )
-            }
-        }
-    }
+    BalasoreAqiTelemetryWidget(
+        airPollution = airPollution,
+        safeHealthWindows = safeHealthWindows,
+        language = language,
+        onRefresh = onRefresh,
+        modifier = modifier
+    )
 }
 
 data class SevenDayForecastRowItem(

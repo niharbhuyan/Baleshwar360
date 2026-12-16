@@ -83,7 +83,6 @@ import androidx.compose.material.icons.filled.QrCodeScanner
 import com.example.ui.components.WatermarkOpacity
 import com.example.ui.components.WatermarkStyle
 import com.example.ui.theme.AmberGold
-import com.example.ui.theme.AmberGold
 import com.example.ui.theme.BentoSlate100
 import com.example.ui.theme.BentoSlate400
 import com.example.ui.theme.BentoSlate500
@@ -91,6 +90,7 @@ import com.example.ui.theme.BentoSlate600
 import com.example.ui.theme.BentoSlate700
 import com.example.ui.theme.BentoSlate900
 import com.example.ui.theme.EmeraldGreen
+import com.example.ui.theme.LocalBentoPalette
 import com.example.ui.theme.OceanBlue
 import com.example.ui.theme.OceanBlueDark
 import com.example.ui.components.LanguageSwitcherBanner
@@ -1328,14 +1328,16 @@ fun EssentialsScreen(
 
         // FEATURE 5: Bahabalpur & Kasafal Fresh Seafood Catch Index & Harbor Rates
         item {
+            val seafoodColorScheme = MaterialTheme.colorScheme
+            val seafoodPalette = LocalBentoPalette.current
             Card(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 6.dp)
                     .testTag("seafood_catch_index_card"),
                 shape = RoundedCornerShape(18.dp),
-                colors = CardDefaults.cardColors(containerColor = Color.White),
-                border = BorderStroke(1.dp, Color(0xFFBAE6FD))
+                colors = CardDefaults.cardColors(containerColor = seafoodColorScheme.surfaceContainer),
+                border = BorderStroke(1.dp, seafoodPalette.cardBorder)
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Row(
@@ -1348,13 +1350,13 @@ fun EssentialsScreen(
                                 modifier = Modifier
                                     .size(38.dp)
                                     .clip(CircleShape)
-                                    .background(Color(0xFFE0F2FE)),
+                                    .background(seafoodPalette.infoBg),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.SetMeal,
                                     contentDescription = "Seafood",
-                                    tint = OceanBlue,
+                                    tint = seafoodPalette.infoText,
                                     modifier = Modifier.size(22.dp)
                                 )
                             }
@@ -1364,13 +1366,13 @@ fun EssentialsScreen(
                                     text = if (language == AppLanguage.ODIA) "ବାହାବଳପୁର ଓ କସାଫଳ ମତ୍ସ୍ୟ ସୂଚକ" else "Harbor Fresh Seafood Index",
                                     style = MaterialTheme.typography.titleMedium.copy(
                                         fontWeight = FontWeight.Bold,
-                                        color = BentoSlate900,
+                                        color = seafoodColorScheme.onSurface,
                                         fontSize = 15.sp
                                     )
                                 )
                                 Text(
                                     text = "Bahabalpur & Kasafal Landing Harbors",
-                                    style = MaterialTheme.typography.labelSmall.copy(color = BentoSlate500)
+                                    style = MaterialTheme.typography.labelSmall.copy(color = seafoodColorScheme.onSurfaceVariant)
                                 )
                             }
                         }
@@ -1378,14 +1380,15 @@ fun EssentialsScreen(
                         Box(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(8.dp))
-                                .background(Color(0xFFFEF3C7))
+                                .background(seafoodPalette.warningBg)
+                                .border(BorderStroke(0.8.dp, seafoodPalette.warningBorder), RoundedCornerShape(8.dp))
                                 .padding(horizontal = 8.dp, vertical = 4.dp)
                         ) {
                             Text(
                                 text = "FRESH TODAY",
                                 style = MaterialTheme.typography.labelSmall.copy(
                                     fontWeight = FontWeight.ExtraBold,
-                                    color = Color(0xFFB45309),
+                                    color = seafoodPalette.warningText,
                                     fontSize = 10.sp
                                 )
                             )
@@ -1399,13 +1402,14 @@ fun EssentialsScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(10.dp))
-                            .background(Color(0xFFF0FDF4))
+                            .background(seafoodPalette.successBg)
+                            .border(BorderStroke(0.8.dp, seafoodPalette.successBorder), RoundedCornerShape(10.dp))
                             .padding(8.dp)
                     ) {
                         Text(
                             text = "⚓ Wholesale harbor auction: 05:30 AM – 08:30 AM daily at Bahabalpur Jetty",
                             style = MaterialTheme.typography.labelSmall.copy(
-                                color = Color(0xFF166534),
+                                color = seafoodPalette.successText,
                                 fontWeight = FontWeight.Medium
                             )
                         )
@@ -2792,14 +2796,16 @@ fun EssentialsScreen(
 
         // Google Play Store Required In-App Privacy Policy & Compliance Card
         item {
+            val policyColorScheme = MaterialTheme.colorScheme
+            val policyPalette = LocalBentoPalette.current
             Card(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 14.dp)
                     .testTag("privacy_policy_card"),
                 shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = Color.White),
-                border = BorderStroke(1.dp, BentoSlate100)
+                colors = CardDefaults.cardColors(containerColor = policyColorScheme.surfaceContainer),
+                border = BorderStroke(1.dp, policyPalette.cardBorder)
             ) {
                 Column(
                     modifier = Modifier
@@ -2816,13 +2822,13 @@ fun EssentialsScreen(
                                 text = "Baleshwar 360",
                                 style = MaterialTheme.typography.titleMedium.copy(
                                     fontWeight = FontWeight.Bold,
-                                    color = BentoSlate900
+                                    color = policyColorScheme.onSurface
                                 )
                             )
                             Text(
                                 text = "v${com.example.BuildConfig.VERSION_NAME} • Developer: Nihar Bhuyan",
                                 style = MaterialTheme.typography.labelSmall.copy(
-                                    color = BentoSlate500
+                                    color = policyColorScheme.onSurfaceVariant
                                 )
                             )
                         }
@@ -2830,14 +2836,15 @@ fun EssentialsScreen(
                         Box(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(6.dp))
-                                .background(Color(0xFFDCFCE7))
+                                .background(policyPalette.successBg)
+                                .border(BorderStroke(0.8.dp, policyPalette.successBorder), RoundedCornerShape(6.dp))
                                 .padding(horizontal = 8.dp, vertical = 3.dp)
                         ) {
                             Text(
                                 text = "Play Store Verified",
                                 style = MaterialTheme.typography.labelSmall.copy(
                                     fontWeight = FontWeight.Bold,
-                                    color = Color(0xFF166534),
+                                    color = policyPalette.successText,
                                     fontSize = 10.sp
                                 )
                             )
@@ -2849,7 +2856,7 @@ fun EssentialsScreen(
                     Text(
                         text = "Baleshwar 360 respects your privacy. No personal identifying information is stored or sold. We adhere strictly to Google Play Developer policies.",
                         style = MaterialTheme.typography.bodySmall.copy(
-                            color = BentoSlate600,
+                            color = policyColorScheme.onSurfaceVariant,
                             lineHeight = 18.sp
                         )
                     )
@@ -2862,13 +2869,16 @@ fun EssentialsScreen(
                     ) {
                         Button(
                             onClick = { onOpenFeatureSheet(UniqueFeatureSheetType.PRIVACY_POLICY) },
-                            colors = ButtonDefaults.buttonColors(containerColor = OceanBlue),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = policyColorScheme.primary,
+                                contentColor = policyColorScheme.onPrimary
+                            ),
                             shape = RoundedCornerShape(10.dp),
                             modifier = Modifier.weight(1f).testTag("open_in_app_privacy_policy_btn")
                         ) {
-                            Icon(Icons.Default.Info, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
+                            Icon(Icons.Default.Info, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text(text = "In-App Policy", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                            Text(text = "In-App Policy", fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
                         }
 
                         OutlinedButton(
@@ -2917,15 +2927,20 @@ fun EmergencyContactCard(
     onToggleFavorite: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
+    val colorScheme = MaterialTheme.colorScheme
+    val bentoPalette = LocalBentoPalette.current
+    val isUrgentContact = contact.number == "112" || contact.number == "101" || contact.number == "108"
+    val isHighPriorityBadge = contact.number == "112" || contact.number == "101"
+
     Card(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 6.dp)
             .testTag("emergency_card_${contact.id}"),
         shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
+        colors = CardDefaults.cardColors(containerColor = colorScheme.surfaceContainer),
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
-        border = BorderStroke(1.dp, BentoSlate100)
+        border = BorderStroke(1.dp, bentoPalette.cardBorder)
     ) {
         Row(
             modifier = Modifier
@@ -2943,14 +2958,14 @@ fun EmergencyContactCard(
                         .size(44.dp)
                         .clip(CircleShape)
                         .background(
-                            if (contact.number == "112" || contact.number == "101") Color(0xFFFFECEB) else Color(0xFFE0F2FE)
+                            if (isHighPriorityBadge) bentoPalette.dangerBg else bentoPalette.infoBg
                         ),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         imageVector = if (contact.category.contains("Police")) Icons.Default.LocalPolice else Icons.Default.LocalHospital,
                         contentDescription = "Contact Icon",
-                        tint = if (contact.number == "112" || contact.number == "101") Color.Red else OceanBlue,
+                        tint = if (isHighPriorityBadge) bentoPalette.dangerText else bentoPalette.infoText,
                         modifier = Modifier.size(22.dp)
                     )
                 }
@@ -2962,18 +2977,18 @@ fun EmergencyContactCard(
                         text = if (language == AppLanguage.ODIA) contact.odiaName else contact.name,
                         style = MaterialTheme.typography.bodyLarge.copy(
                             fontWeight = FontWeight.Bold,
-                            color = BentoSlate900
+                            color = colorScheme.onSurface
                         )
                     )
                     Text(
                         text = contact.description,
-                        style = MaterialTheme.typography.labelSmall.copy(color = BentoSlate500)
+                        style = MaterialTheme.typography.labelSmall.copy(color = colorScheme.onSurfaceVariant)
                     )
                     Text(
                         text = "Dial: ${contact.number}",
                         style = MaterialTheme.typography.labelSmall.copy(
                             fontWeight = FontWeight.SemiBold,
-                            color = OceanBlueDark
+                            color = colorScheme.primary
                         )
                     )
                 }
@@ -2985,7 +3000,7 @@ fun EmergencyContactCard(
                     modifier = Modifier
                         .size(40.dp)
                         .clip(CircleShape)
-                        .background(if (isSaved) Color(0xFFFEF3C7) else BentoSlate100)
+                        .background(if (isSaved) bentoPalette.warningBg else colorScheme.surfaceContainerHigh)
                         .clickable { onToggleFavorite() }
                         .testTag("bookmark_contact_${contact.id}"),
                     contentAlignment = Alignment.Center
@@ -2993,7 +3008,7 @@ fun EmergencyContactCard(
                     Icon(
                         imageVector = if (isSaved) Icons.Default.Bookmark else Icons.Default.BookmarkBorder,
                         contentDescription = if (isSaved) "Remove from saved emergency directory" else "Save emergency contact",
-                        tint = if (isSaved) AmberGold else BentoSlate600,
+                        tint = if (isSaved) bentoPalette.warningText else colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(20.dp)
                     )
                 }
@@ -3034,18 +3049,13 @@ fun EmergencyContactCard(
                         .scale(callPulseScale)
                         .clip(CircleShape)
                         .background(
-                            if (contact.number == "112" || contact.number == "101" || contact.number == "108")
-                                Color(0xFFFEE2E2)
-                            else
-                                Color(0xFFDCFCE7)
+                            if (isUrgentContact) bentoPalette.dangerBg else bentoPalette.successBg
                         )
                         .border(
                             BorderStroke(
                                 1.5.dp,
-                                (if (contact.number == "112" || contact.number == "101" || contact.number == "108")
-                                    Color(0xFFEF4444)
-                                else
-                                    EmeraldGreen).copy(alpha = callBorderAlpha)
+                                (if (isUrgentContact) bentoPalette.dangerText else bentoPalette.successText)
+                                    .copy(alpha = callBorderAlpha)
                             ),
                             CircleShape
                         )
@@ -3056,10 +3066,7 @@ fun EmergencyContactCard(
                     Icon(
                         imageVector = Icons.Default.Call,
                         contentDescription = "Call",
-                        tint = if (contact.number == "112" || contact.number == "101" || contact.number == "108")
-                            Color(0xFFDC2626)
-                        else
-                            EmeraldGreen,
+                        tint = if (isUrgentContact) bentoPalette.dangerText else bentoPalette.successText,
                         modifier = Modifier.size(20.dp)
                     )
                 }
@@ -3075,14 +3082,21 @@ fun TransitScheduleCard(
     onToggleAlertNotifications: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
+    val colorScheme = MaterialTheme.colorScheme
+    val bentoPalette = LocalBentoPalette.current
+    val isDelayedOrAlert = item.status.contains("Delay", ignoreCase = true) || item.status.contains("Alert", ignoreCase = true)
+
     Card(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 5.dp)
             .testTag("transit_card_${item.id}"),
         shape = RoundedCornerShape(14.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
-        border = BorderStroke(1.dp, if (isSubscribedToAlerts) OceanBlue.copy(alpha = 0.5f) else BentoSlate100)
+        colors = CardDefaults.cardColors(containerColor = colorScheme.surfaceContainer),
+        border = BorderStroke(
+            1.dp,
+            if (isSubscribedToAlerts) colorScheme.primary.copy(alpha = 0.6f) else bentoPalette.cardBorder
+        )
     ) {
         Column(
             modifier = Modifier
@@ -3102,13 +3116,13 @@ fun TransitScheduleCard(
                         modifier = Modifier
                             .size(38.dp)
                             .clip(CircleShape)
-                            .background(if (isSubscribedToAlerts) Color(0xFFE0F2FE) else BentoSlate100),
+                            .background(if (isSubscribedToAlerts) bentoPalette.infoBg else colorScheme.surfaceContainerHigh),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = if (item.type == "Train") Icons.Default.Train else Icons.Default.DirectionsBus,
                             contentDescription = item.type,
-                            tint = OceanBlue,
+                            tint = colorScheme.primary,
                             modifier = Modifier.size(20.dp)
                         )
                     }
@@ -3120,12 +3134,12 @@ fun TransitScheduleCard(
                             text = item.routeName,
                             style = MaterialTheme.typography.bodyMedium.copy(
                                 fontWeight = FontWeight.Bold,
-                                color = BentoSlate900
+                                color = colorScheme.onSurface
                             )
                         )
                         Text(
                             text = "${item.origin} → ${item.destination}",
-                            style = MaterialTheme.typography.labelSmall.copy(color = BentoSlate500)
+                            style = MaterialTheme.typography.labelSmall.copy(color = colorScheme.onSurfaceVariant)
                         )
                     }
                 }
@@ -3139,13 +3153,13 @@ fun TransitScheduleCard(
                             text = item.time,
                             style = MaterialTheme.typography.bodyMedium.copy(
                                 fontWeight = FontWeight.Bold,
-                                color = OceanBlueDark
+                                color = colorScheme.primary
                             )
                         )
                         Text(
                             text = item.status,
                             style = MaterialTheme.typography.labelSmall.copy(
-                                color = if (item.status.contains("Delay", ignoreCase = true) || item.status.contains("Alert", ignoreCase = true)) Color(0xFFDC2626) else EmeraldGreen,
+                                color = if (isDelayedOrAlert) bentoPalette.dangerText else bentoPalette.successText,
                                 fontWeight = FontWeight.SemiBold
                             )
                         )
@@ -3156,13 +3170,13 @@ fun TransitScheduleCard(
                         modifier = Modifier
                             .size(34.dp)
                             .clip(CircleShape)
-                            .background(if (isSubscribedToAlerts) Color(0xFFDCFCE7) else BentoSlate100)
+                            .background(if (isSubscribedToAlerts) bentoPalette.successBg else colorScheme.surfaceContainerHigh)
                             .testTag("transit_notify_btn_${item.id}")
                     ) {
                         Icon(
                             imageVector = if (isSubscribedToAlerts) Icons.Default.NotificationsActive else Icons.Default.Notifications,
                             contentDescription = "Set Route Alert Push Notification",
-                            tint = if (isSubscribedToAlerts) Color(0xFF16A34A) else BentoSlate500,
+                            tint = if (isSubscribedToAlerts) bentoPalette.successText else colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(18.dp)
                         )
                     }
@@ -3175,21 +3189,22 @@ fun TransitScheduleCard(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(6.dp))
-                        .background(Color(0xFFF0FDF4))
+                        .background(bentoPalette.successBg)
+                        .border(BorderStroke(0.8.dp, bentoPalette.successBorder), RoundedCornerShape(6.dp))
                         .padding(horizontal = 8.dp, vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Icon(
                         imageVector = Icons.Default.NotificationsActive,
                         contentDescription = null,
-                        tint = Color(0xFF16A34A),
+                        tint = bentoPalette.successText,
                         modifier = Modifier.size(12.dp)
                     )
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
                         text = "Push alerts active for ${item.routeName} schedule updates & delays",
                         style = MaterialTheme.typography.labelSmall.copy(
-                            color = Color(0xFF15803D),
+                            color = bentoPalette.successText,
                             fontSize = 10.sp,
                             fontWeight = FontWeight.SemiBold
                         )
@@ -3205,12 +3220,15 @@ fun SeafoodCatchItemView(
     item: SeafoodCatch,
     language: AppLanguage
 ) {
+    val colorScheme = MaterialTheme.colorScheme
+    val bentoPalette = LocalBentoPalette.current
+
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
-            .background(Color(0xFFF8FAFC))
-            .border(BorderStroke(1.dp, BentoSlate100), RoundedCornerShape(12.dp))
+            .background(colorScheme.surfaceContainer)
+            .border(BorderStroke(1.dp, bentoPalette.cardBorder), RoundedCornerShape(12.dp))
             .padding(12.dp)
     ) {
         Row(
@@ -3224,21 +3242,22 @@ fun SeafoodCatchItemView(
                         text = if (language == AppLanguage.ODIA) item.odiaName else item.name,
                         style = MaterialTheme.typography.bodyMedium.copy(
                             fontWeight = FontWeight.Bold,
-                            color = BentoSlate900
+                            color = colorScheme.onSurface
                         )
                     )
                     Spacer(modifier = Modifier.width(6.dp))
                     Box(
                         modifier = Modifier
                             .clip(RoundedCornerShape(4.dp))
-                            .background(Color(0xFFDCFCE7))
+                            .background(bentoPalette.successBg)
+                            .border(BorderStroke(0.8.dp, bentoPalette.successBorder), RoundedCornerShape(4.dp))
                             .padding(horizontal = 5.dp, vertical = 1.dp)
                     ) {
                         Text(
                             text = item.qualityGrade,
                             style = MaterialTheme.typography.labelSmall.copy(
                                 fontWeight = FontWeight.Bold,
-                                color = Color(0xFF166534),
+                                color = bentoPalette.successText,
                                 fontSize = 9.sp
                             )
                         )
@@ -3249,7 +3268,7 @@ fun SeafoodCatchItemView(
 
                 Text(
                     text = "Harbor: ${item.harbor} • ${item.freshness}",
-                    style = MaterialTheme.typography.labelSmall.copy(color = BentoSlate500)
+                    style = MaterialTheme.typography.labelSmall.copy(color = colorScheme.onSurfaceVariant)
                 )
             }
 
@@ -3258,13 +3277,13 @@ fun SeafoodCatchItemView(
                     text = item.priceRangeKg,
                     style = MaterialTheme.typography.bodyMedium.copy(
                         fontWeight = FontWeight.ExtraBold,
-                        color = OceanBlueDark
+                        color = colorScheme.primary
                     )
                 )
                 Text(
                     text = "Wholesale/kg",
                     style = MaterialTheme.typography.labelSmall.copy(
-                        color = BentoSlate400,
+                        color = bentoPalette.textMuted,
                         fontSize = 10.sp
                     )
                 )

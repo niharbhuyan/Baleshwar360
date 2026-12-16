@@ -803,96 +803,115 @@ fun WeatherAtmosphereHeaderCard(
     } else {
         "${weather.tempCelsius}°C"
     }
+    val numericTemp = if (isFahrenheit) {
+        (weather.tempCelsius * 9.0 / 5.0) + 32.0
+    } else {
+        weather.tempCelsius.toDouble()
+    }
 
-    Card(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(168.dp),
-        shape = RoundedCornerShape(24.dp),
-        elevation = CardDefaults.cardElevation(defaultElevation = 3.dp)
-    ) {
-        Box(modifier = Modifier.fillMaxSize()) {
-            Image(
-                painter = painterResource(id = R.drawable.img_kuldiha_heritage_banner),
-                contentDescription = "Balasore Coastal & Hills Atmosphere",
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize()
-            )
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(
-                        Brush.horizontalGradient(
-                            colors = listOf(
-                                Color(0xFF041C2C).copy(alpha = 0.88f),
-                                Color(0xFF004B66).copy(alpha = 0.68f),
-                                Color(0xFF0E8A6D).copy(alpha = 0.55f)
+    WeatherCardEntrance {
+        Card(
+            modifier = modifier
+                .fillMaxWidth()
+                .height(168.dp),
+            shape = RoundedCornerShape(24.dp),
+            elevation = CardDefaults.cardElevation(defaultElevation = 3.dp)
+        ) {
+            Box(modifier = Modifier.fillMaxSize()) {
+                Image(
+                    painter = painterResource(id = R.drawable.img_kuldiha_heritage_banner),
+                    contentDescription = "Balasore Coastal & Hills Atmosphere",
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize()
+                )
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(
+                            Brush.horizontalGradient(
+                                colors = listOf(
+                                    Color(0xFF041C2C).copy(alpha = 0.88f),
+                                    Color(0xFF004B66).copy(alpha = 0.68f),
+                                    Color(0xFF0E8A6D).copy(alpha = 0.55f)
+                                )
                             )
                         )
-                    )
-            )
-            Row(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(18.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    Text(
-                        text = if (isOdia) "ବାଲେଶ୍ୱର ଉପକୂଳ ପାଣିପାଗ ଓ ଜୁଆର" else "BALASORE COASTAL TELEMETRY",
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            letterSpacing = 1.2.sp,
-                            fontWeight = FontWeight.Bold
-                        ),
-                        color = Color(0xFF7DD3FC)
-                    )
-                    Text(
-                        text = displayTemp,
-                        fontFamily = MonoFontFamily,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 36.sp,
-                        color = Color.White
-                    )
-                    Text(
-                        text = "${weather.condition} • ${weather.tideStatus}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = Color.White.copy(alpha = 0.9f),
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-
-                Surface(
-                    onClick = onOpenTideAlerts,
-                    shape = RoundedCornerShape(16.dp),
-                    color = Color.White.copy(alpha = 0.18f),
-                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.35f)),
+                )
+                Row(
                     modifier = Modifier
-                        .minimumInteractiveComponentSize()
-                        .testTag("weather_header_tide_alerts_btn")
+                        .fillMaxSize()
+                        .padding(18.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
+                        modifier = Modifier.weight(1f),
                         verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        Icon(
-                            imageVector = Icons.Default.NotificationsActive,
-                            contentDescription = "30-Min Chandipur Tide Alerts",
-                            tint = Color(0xFFFDE68A),
-                            modifier = Modifier.size(20.dp)
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            PulsingConditionVectorIcon(
+                                imageVector = Icons.Default.WbSunny,
+                                contentDescription = weather.condition,
+                                tint = Color(0xFFFDE68A),
+                                iconSize = 16.dp
+                            )
+                            Text(
+                                text = if (isOdia) "ବାଲେଶ୍ୱର ଉପକୂଳ ପାଣିପାଗ ଓ ଜୁଆର" else "BALASORE COASTAL TELEMETRY",
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    letterSpacing = 1.2.sp,
+                                    fontWeight = FontWeight.Bold
+                                ),
+                                color = Color(0xFF7DD3FC)
+                            )
+                        }
+                        AnimatedLiveTemperatureText(
+                            formattedTemperature = displayTemp,
+                            numericTemperature = numericTemp,
+                            fontFamily = MonoFontFamily,
+                            fontWeight = FontWeight.Bold,
+                            style = MaterialTheme.typography.displaySmall.copy(fontSize = 36.sp),
+                            color = Color.White
                         )
                         Text(
-                            text = if (isOdia) "୩୦ମି ଜୁଆର\nଆଲର୍ଟ" else "30m Tide\nAlerts",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = Color.White,
-                            textAlign = TextAlign.Center,
-                            fontWeight = FontWeight.Bold
+                            text = "${weather.condition} • ${weather.tideStatus}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = Color.White.copy(alpha = 0.9f),
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
                         )
+                    }
+
+                    Surface(
+                        onClick = onOpenTideAlerts,
+                        shape = RoundedCornerShape(16.dp),
+                        color = Color.White.copy(alpha = 0.18f),
+                        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.35f)),
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .testTag("weather_header_tide_alerts_btn")
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.NotificationsActive,
+                                contentDescription = "30-Min Chandipur Tide Alerts",
+                                tint = Color(0xFFFDE68A),
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Text(
+                                text = if (isOdia) "୩୦ମି ଜୁଆର\nଆଲର୍ଟ" else "30m Tide\nAlerts",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = Color.White,
+                                textAlign = TextAlign.Center,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
                     }
                 }
             }

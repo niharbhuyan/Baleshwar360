@@ -738,7 +738,51 @@ class OpenWeatherRepository(
                 android.util.Log.w("OpenWeatherRepository", "Air pollution fetch notice: ${e.message}")
             }
         }
+        if (apiService == null) {
+            val openMeteoAqi = runCatching {
+                fetchOpenMeteoAirQualityAsOwm(BALASORE_LAT, BALASORE_LON)
+            }.getOrNull()
+            if (openMeteoAqi != null) {
+                return Result.success(openMeteoAqi)
+            }
+        }
         return getBalasoreAirQuality()
+    }
+
+    private suspend fun fetchOpenMeteoAirQualityAsOwm(
+        lat: Double,
+        lon: Double
+    ): OpenWeatherAirPollutionResponse? {
+        val response = OpenMeteoAirQualityService.create().getBalasoreAirQuality(
+            latitude = lat,
+            longitude = lon
+        )
+        val cur = response.current ?: return null
+        val pm25 = cur.pm25 ?: return null
+        val pm10 = cur.pm10 ?: (pm25 * 1.85)
+        val mappedAqi = com.example.ui.components.BalasoreAqiTelemetryHelper
+            .mapEuropeanAqiAndParticulatesToOwmLevel(
+                europeanAqi = cur.europeanAqi,
+                pm25 = pm25,
+                pm10 = pm10
+            )
+        return OpenWeatherAirPollutionResponse(
+            coord = OpenWeatherCoord(lon = lon, lat = lat),
+            list = listOf(
+                AirPollutionItem(
+                    main = AirQualityIndexMain(aqi = mappedAqi),
+                    components = AirPollutionComponents(
+                        co = cur.carbonMonoxide,
+                        no2 = cur.nitrogenDioxide,
+                        o3 = cur.ozone,
+                        so2 = cur.sulphurDioxide,
+                        pm2_5 = pm25,
+                        pm10 = pm10
+                    ),
+                    dt = System.currentTimeMillis() / 1000L
+                )
+            )
+        )
     }
 
     fun createBaselineBalasoreWeather(cycle: Int = 1): OpenWeatherCurrentResponse =

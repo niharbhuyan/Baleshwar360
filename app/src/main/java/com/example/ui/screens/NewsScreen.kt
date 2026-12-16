@@ -3541,6 +3541,8 @@ fun NewsCard(
     val isMatchedInSnippet = snippetHits > 0
     val isMatchedInContent = tokens.isNotEmpty() && tokens.any { contentText.contains(it, ignoreCase = true) }
 
+    val bentoPalette = LocalBentoPalette.current
+
     Card(
         modifier = modifier
             .fillMaxWidth()
@@ -3548,9 +3550,9 @@ fun NewsCard(
             .clickable(enabled = onArticleClick != null) { onArticleClick?.invoke() }
             .testTag("news_card_${article.id}"),
         shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+        border = BorderStroke(1.dp, bentoPalette.cardBorder)
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
             Row(
@@ -3562,7 +3564,7 @@ fun NewsCard(
                     if (trendingRank != null) {
                         Surface(
                             shape = RoundedCornerShape(6.dp),
-                            color = Color(0xFFEA580C),
+                            color = MaterialTheme.colorScheme.secondary,
                             modifier = Modifier
                                 .padding(end = 6.dp)
                                 .testTag("news_card_trending_rank_${article.id}")
@@ -3571,38 +3573,38 @@ fun NewsCard(
                                 text = "#$trendingRank TRENDING",
                                 fontSize = 9.5.sp,
                                 fontWeight = FontWeight.ExtraBold,
-                                color = Color.White,
+                                color = MaterialTheme.colorScheme.onSecondary,
                                 modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                             )
                         }
                     }
 
-                    // Category badge with distinctive styling
+                    // Category badge with distinctive styling (WCAG AA+ in Light & Dark modes)
                     val isNational = article.category.equals("National News", ignoreCase = true) || article.category.equals("National", ignoreCase = true)
                     val isInternational = article.category.equals("International News", ignoreCase = true) || article.category.equals("International", ignoreCase = true) || article.category.equals("World", ignoreCase = true)
                     val isDefense = article.category.equals("Defense Alerts", ignoreCase = true) || article.category.equals("Defense", ignoreCase = true)
                     val isTourism = article.category.equals("Tourism Updates", ignoreCase = true) || article.category.equals("Tourism", ignoreCase = true)
 
                     val badgeBg = when {
-                        isNational -> Color(0xFFFEF3C7)
-                        isInternational -> Color(0xFFE0E7FF)
-                        isDefense -> Color(0xFFFFEDD5)
-                        isTourism -> Color(0xFFE0F2FE)
-                        else -> OceanBlue.copy(alpha = 0.12f)
+                        isNational -> bentoPalette.warningBg
+                        isInternational -> bentoPalette.purpleBg
+                        isDefense -> bentoPalette.coralBg
+                        isTourism -> bentoPalette.infoBg
+                        else -> bentoPalette.infoBg
                     }
                     val badgeBorder = when {
-                        isNational -> Color(0xFFFDE68A)
-                        isInternational -> Color(0xFFC7D2FE)
-                        isDefense -> Color(0xFFFED7AA)
-                        isTourism -> Color(0xFFBAE6FD)
-                        else -> Color.Transparent
+                        isNational -> bentoPalette.warningBorder
+                        isInternational -> bentoPalette.purpleBorder
+                        isDefense -> bentoPalette.coralBorder
+                        isTourism -> bentoPalette.infoBorder
+                        else -> bentoPalette.infoBorder
                     }
                     val badgeTextColor = when {
-                        isNational -> Color(0xFF92400E)
-                        isInternational -> Color(0xFF3730A3)
-                        isDefense -> Color(0xFF9A3412)
-                        isTourism -> Color(0xFF0369A1)
-                        else -> OceanBlueDark
+                        isNational -> bentoPalette.warningText
+                        isInternational -> bentoPalette.purpleText
+                        isDefense -> bentoPalette.coralText
+                        isTourism -> bentoPalette.infoText
+                        else -> bentoPalette.infoText
                     }
                     val badgeLabel = when {
                         isNational -> if (language == AppLanguage.ODIA) "🇮🇳 ଜାତୀୟ ଖବର" else "🇮🇳 National News"
@@ -3615,7 +3617,7 @@ fun NewsCard(
                     Surface(
                         shape = RoundedCornerShape(6.dp),
                         color = badgeBg,
-                        border = if (badgeBorder != Color.Transparent) BorderStroke(1.dp, badgeBorder) else null
+                        border = BorderStroke(1.dp, badgeBorder)
                     ) {
                         Text(
                             text = badgeLabel,
@@ -3631,8 +3633,8 @@ fun NewsCard(
                         Spacer(modifier = Modifier.width(6.dp))
                         Surface(
                             shape = RoundedCornerShape(6.dp),
-                            color = Color(0xFFDCFCE7),
-                            border = BorderStroke(1.dp, Color(0xFF86EFAC))
+                            color = bentoPalette.successBg,
+                            border = BorderStroke(1.dp, bentoPalette.successBorder)
                         ) {
                             Row(
                                 modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
@@ -3642,14 +3644,14 @@ fun NewsCard(
                                     imageVector = Icons.Default.Bookmark,
                                     contentDescription = null,
                                     modifier = Modifier.size(10.dp),
-                                    tint = Color(0xFF166534)
+                                    tint = bentoPalette.successText
                                 )
                                 Spacer(modifier = Modifier.width(3.dp))
                                 Text(
                                     text = if (language == AppLanguage.ODIA) "ଅଫଲାଇନ୍ ସାଇତା" else "Offline Ready (Room)",
                                     fontSize = 9.5.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = Color(0xFF166534)
+                                    color = bentoPalette.successText
                                 )
                             }
                         }
@@ -3659,8 +3661,8 @@ fun NewsCard(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Surface(
                         shape = RoundedCornerShape(6.dp),
-                        color = Color(0xFFFFF7ED),
-                        border = BorderStroke(0.8.dp, Color(0xFFFED7AA)),
+                        color = bentoPalette.coralBg,
+                        border = BorderStroke(0.8.dp, bentoPalette.coralBorder),
                         modifier = Modifier
                             .padding(end = 6.dp)
                             .testTag("news_card_view_count_${article.id}")
@@ -3669,7 +3671,7 @@ fun NewsCard(
                             text = if (language == AppLanguage.ODIA) "🔥 $effectiveViewCount ଭ୍ୟୁ" else "🔥 $effectiveViewCount views",
                             fontSize = 9.5.sp,
                             fontWeight = FontWeight.Bold,
-                            color = Color(0xFFC2410C),
+                            color = bentoPalette.coralText,
                             modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                         )
                     }
@@ -3696,8 +3698,8 @@ fun NewsCard(
                 }
                 Surface(
                     shape = RoundedCornerShape(6.dp),
-                    color = Color(0xFFFEF9C3),
-                    border = BorderStroke(1.dp, Color(0xFFFDE047)),
+                    color = bentoPalette.warningBg,
+                    border = BorderStroke(1.dp, bentoPalette.warningBorder),
                     modifier = Modifier
                         .padding(bottom = 6.dp)
                         .testTag("news_card_match_badge_${article.id}")
@@ -3706,7 +3708,7 @@ fun NewsCard(
                         text = matchBadgeLabel,
                         fontSize = 10.sp,
                         fontWeight = FontWeight.ExtraBold,
-                        color = Color(0xFF854D0E),
+                        color = bentoPalette.warningText,
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
                     )
                 }

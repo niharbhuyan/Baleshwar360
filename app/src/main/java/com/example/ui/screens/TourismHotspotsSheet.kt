@@ -11,6 +11,7 @@ import com.example.data.maps.BalasoreMapsApiKeyManager
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.*
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -31,8 +32,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -74,6 +77,7 @@ import com.example.BuildConfig
 import com.example.data.local.CivicReportEntity
 import com.example.ui.components.BalasoreDistrictVectorMap
 import com.example.data.maps.BalasoreOfflineTileProvider
+import com.example.ui.features.map.BalasoreHotspotMediaResolver
 import com.example.ui.features.map.CivicEyeMapFilterState
 import com.example.ui.features.map.CivicEyeStatusFilterBar
 import com.example.ui.features.map.rememberRoomCivicReportsState
@@ -352,6 +356,8 @@ fun TourismHotspotsSheet(
         }
     }
 
+    val sheetColorScheme = MaterialTheme.colorScheme
+
     Scaffold(
         modifier = modifier
             .fillMaxSize()
@@ -367,17 +373,17 @@ fun TourismHotspotsSheet(
                                 text = if (language == AppLanguage.ODIA) "ବାଲେଶ୍ୱର ପର୍ଯ୍ୟଟନ ଓ ଯାତାୟାତ ମ୍ୟାପ୍" else "Baleshwar Transit & Explore Map",
                                 style = MaterialTheme.typography.titleMedium.copy(
                                     fontWeight = FontWeight.ExtraBold,
-                                    color = Color(0xFF0F172A)
+                                    color = sheetColorScheme.onSurface
                                 )
                             )
                         }
                         Text(
                             text = if (language == AppLanguage.ODIA)
-                                "ବସ୍ ରୁଟ୍, ଟ୍ରେନ୍ ଓ ପର୍ଯ୍ୟଟନ ସ୍ଥଳୀ ଇଣ୍ଟରାକ୍ଟିଭ୍ ମାର୍କର୍"
+                                "ବସ୍ ରୁଟ୍, ଟ୍ରେନ୍ ଓ ପର୍ଯ୍ୟଟନ ସ୍ଥଳୀ ଇଣ୍ଟରାକ୍ଟିଭ୍ ମ୍ୟାପ୍"
                             else
-                                "Tap bus lines & train pins for live schedule details",
+                                "Tap bus lines, hotspots & train pins for details",
                             fontSize = 11.sp,
-                            color = Color(0xFF64748B)
+                            color = sheetColorScheme.onSurfaceVariant
                         )
                     }
                 },
@@ -389,7 +395,7 @@ fun TourismHotspotsSheet(
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                             contentDescription = "Back",
-                            tint = Color(0xFF0F172A)
+                            tint = sheetColorScheme.onSurface
                         )
                     }
                 },
@@ -397,21 +403,22 @@ fun TourismHotspotsSheet(
                     // Map Engine Switcher Button (Vector Map vs Google Maps)
                     Surface(
                         shape = RoundedCornerShape(8.dp),
-                        color = if (useVectorEngine) OceanBlue.copy(alpha = 0.12f) else BentoSlate100,
-                        border = BorderStroke(1.dp, if (useVectorEngine) OceanBlue else BentoSlate200),
+                        color = if (useVectorEngine) sheetColorScheme.primaryContainer else sheetColorScheme.surfaceContainerHigh,
+                        border = BorderStroke(1.dp, if (useVectorEngine) sheetColorScheme.primary else sheetColorScheme.outlineVariant),
                         modifier = Modifier
+                            .minimumInteractiveComponentSize()
                             .clickable { useVectorEngine = !useVectorEngine }
                             .padding(end = 4.dp)
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = if (useVectorEngine) "🗺️ Vector Map" else "🌐 Google Maps",
+                                text = if (useVectorEngine) "🗺️ Vector" else "🌐 Google Maps",
                                 fontSize = 11.5.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = if (useVectorEngine) OceanBlue else BentoSlate800
+                                color = if (useVectorEngine) sheetColorScheme.onPrimaryContainer else sheetColorScheme.onSurface
                             )
                         }
                     }
@@ -431,7 +438,7 @@ fun TourismHotspotsSheet(
                             Icon(
                                 imageVector = Icons.Default.Layers,
                                 contentDescription = "Map Layers",
-                                tint = BentoSlate800
+                                tint = sheetColorScheme.onSurface
                             )
                         }
                     }
@@ -448,16 +455,16 @@ fun TourismHotspotsSheet(
                         Icon(
                             imageVector = Icons.Default.MyLocation,
                             contentDescription = "Recenter",
-                            tint = OceanBlue
+                            tint = sheetColorScheme.primary
                         )
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = Color.White
+                    containerColor = sheetColorScheme.surface
                 )
             )
         },
-        containerColor = Color(0xFFF8FAFC)
+        containerColor = sheetColorScheme.background
     ) { paddingValues ->
         Box(
             modifier = Modifier
@@ -656,7 +663,8 @@ fun TourismHotspotsSheet(
                     .align(Alignment.TopCenter)
                     .padding(8.dp),
                 shape = RoundedCornerShape(16.dp),
-                color = Color.White.copy(alpha = 0.96f),
+                color = sheetColorScheme.surface.copy(alpha = 0.96f),
+                border = BorderStroke(1.dp, sheetColorScheme.outlineVariant),
                 shadowElevation = 3.dp
             ) {
                 Column(
@@ -787,28 +795,34 @@ fun TourismHotspotsSheet(
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Surface(
+                    onClick = { googleMapInstance?.animateCamera(CameraUpdateFactory.zoomIn()) },
                     shape = CircleShape,
-                    color = Color.White.copy(alpha = 0.95f),
+                    color = sheetColorScheme.surface.copy(alpha = 0.95f),
+                    border = BorderStroke(1.dp, sheetColorScheme.outlineVariant),
                     shadowElevation = 4.dp,
-                    modifier = Modifier
-                        .size(38.dp)
-                        .clickable { googleMapInstance?.animateCamera(CameraUpdateFactory.zoomIn()) }
+                    modifier = Modifier.minimumInteractiveComponentSize()
                 ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(imageVector = Icons.Default.ZoomIn, contentDescription = "Zoom In", tint = BentoSlate800)
+                    Box(
+                        modifier = Modifier.size(42.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(imageVector = Icons.Default.ZoomIn, contentDescription = "Zoom In", tint = sheetColorScheme.onSurface)
                     }
                 }
 
                 Surface(
+                    onClick = { googleMapInstance?.animateCamera(CameraUpdateFactory.zoomOut()) },
                     shape = CircleShape,
-                    color = Color.White.copy(alpha = 0.95f),
+                    color = sheetColorScheme.surface.copy(alpha = 0.95f),
+                    border = BorderStroke(1.dp, sheetColorScheme.outlineVariant),
                     shadowElevation = 4.dp,
-                    modifier = Modifier
-                        .size(38.dp)
-                        .clickable { googleMapInstance?.animateCamera(CameraUpdateFactory.zoomOut()) }
+                    modifier = Modifier.minimumInteractiveComponentSize()
                 ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(imageVector = Icons.Default.ZoomOut, contentDescription = "Zoom Out", tint = BentoSlate800)
+                    Box(
+                        modifier = Modifier.size(42.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(imageVector = Icons.Default.ZoomOut, contentDescription = "Zoom Out", tint = sheetColorScheme.onSurface)
                     }
                 }
             }
@@ -819,17 +833,17 @@ fun TourismHotspotsSheet(
                     .fillMaxWidth()
                     .align(Alignment.BottomCenter)
                     .background(
-                        Color.White.copy(alpha = 0.98f),
+                        sheetColorScheme.surface.copy(alpha = 0.98f),
                         RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
                     )
-                    .border(1.dp, BentoSlate200, RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
+                    .border(1.dp, sheetColorScheme.outlineVariant, RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
                     .padding(top = 8.dp, bottom = 16.dp)
             ) {
                 Box(
                     modifier = Modifier
                         .size(width = 36.dp, height = 4.dp)
                         .clip(CircleShape)
-                        .background(BentoSlate200)
+                        .background(sheetColorScheme.outlineVariant)
                         .align(Alignment.CenterHorizontally)
                 )
 
@@ -1041,7 +1055,7 @@ fun TourismHotspotsSheet(
                         )
                     }
                 } else if (selectedHotspot != null) {
-                    // === HOTSPOT INFO ===
+                    // === HOTSPOT INFO WITH IMAGE & MAP DIRECTIONS ===
                     val spot = selectedHotspot!!
                     val liveDistanceKm = calculateHaversineDistanceKm(
                         selectedOrigin.latitude,
@@ -1049,6 +1063,13 @@ fun TourismHotspotsSheet(
                         spot.latitude,
                         spot.longitude
                     )
+                    val spotThumbRes = remember(spot.id) {
+                        BalasoreHotspotMediaResolver.primaryDrawableFor(
+                            spotId = spot.id,
+                            category = spot.categoryGroup,
+                            name = spot.nameEn
+                        )
+                    }
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -1060,21 +1081,35 @@ fun TourismHotspotsSheet(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
-                                Text(text = spot.highlightEmoji, fontSize = 20.sp)
-                                Spacer(modifier = Modifier.width(8.dp))
+                                Image(
+                                    painter = painterResource(id = spotThumbRes),
+                                    contentDescription = spot.nameEn,
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier
+                                        .size(48.dp)
+                                        .clip(RoundedCornerShape(10.dp))
+                                )
+                                Spacer(modifier = Modifier.width(10.dp))
                                 Column {
-                                    Text(text = spot.nameEn, style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold, color = BentoSlate900), maxLines = 1)
                                     Text(
-                                        text = "${spot.categoryEn} • ⭐ ${spot.rating} (${spot.reviewCount} reviews) • 🕒 ${spot.timings}",
+                                        text = if (language == AppLanguage.ODIA) spot.nameOr else spot.nameEn,
+                                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold, color = sheetColorScheme.onSurface),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        text = "${spot.categoryEn} • ⭐ ${spot.rating} (${spot.reviewCount}) • 🕒 ${spot.timings}",
                                         fontSize = 10.5.sp,
-                                        color = OceanBlue,
-                                        fontWeight = FontWeight.SemiBold
+                                        color = sheetColorScheme.primary,
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
                                     )
                                 }
                             }
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
                                 IconButton(
                                     onClick = {
@@ -1096,20 +1131,18 @@ fun TourismHotspotsSheet(
                                         )
                                     },
                                     modifier = Modifier
-                                        .size(34.dp)
+                                        .minimumInteractiveComponentSize()
                                         .testTag("tourism_sheet_share_hotspot_btn")
                                 ) {
                                     Icon(
                                         imageVector = Icons.Default.Share,
                                         contentDescription = "Share Hotspot Name and Description",
-                                        tint = OceanBlue,
+                                        tint = sheetColorScheme.primary,
                                         modifier = Modifier.size(18.dp)
                                     )
                                 }
                                 Surface(
-                                    shape = RoundedCornerShape(10.dp),
-                                    color = OceanBlue,
-                                    modifier = Modifier.clickable {
+                                    onClick = {
                                         val navUri = Uri.parse("google.navigation:q=${spot.latitude},${spot.longitude}&mode=d")
                                         val navIntent = Intent(Intent.ACTION_VIEW, navUri).apply {
                                             setPackage("com.google.android.apps.maps")
@@ -1121,24 +1154,43 @@ fun TourismHotspotsSheet(
                                             val fallbackUri = Uri.parse("https://maps.google.com/?q=${spot.latitude},${spot.longitude}")
                                             context.startActivity(Intent(Intent.ACTION_VIEW, fallbackUri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                                         }
-                                    }
+                                    },
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = sheetColorScheme.primary,
+                                    modifier = Modifier.minimumInteractiveComponentSize()
                                 ) {
                                     Text(
                                         text = String.format(Locale.US, "🧭 %.1f km", liveDistanceKm),
-                                        color = Color.White,
+                                        color = sheetColorScheme.onPrimary,
                                         fontSize = 11.5.sp,
                                         fontWeight = FontWeight.Bold,
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
                                     )
                                 }
                             }
                         }
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text(text = spot.detailedDescEn, fontSize = 11.sp, color = BentoSlate800, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            text = if (language == AppLanguage.ODIA) spot.shortDescOr else spot.detailedDescEn,
+                            fontSize = 11.5.sp,
+                            color = sheetColorScheme.onSurfaceVariant,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
                         Spacer(modifier = Modifier.height(3.dp))
-                        Text(text = "🏛️ ${spot.historicalSignificance}", fontSize = 10.5.sp, color = Color(0xFFB45309), maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        Spacer(modifier = Modifier.height(3.dp))
-                        Text(text = "Transit: ${spot.transitRoutes.joinToString(" • ")} • Fare: ${spot.estimatedTransitFare}", fontSize = 10.5.sp, color = BentoSlate700)
+                        Text(
+                            text = "🏛️ ${spot.historicalSignificance}",
+                            fontSize = 10.5.sp,
+                            color = sheetColorScheme.secondary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = "Transit: ${spot.transitRoutes.joinToString(" • ")} • Fare: ${spot.estimatedTransitFare}",
+                            fontSize = 10.5.sp,
+                            color = sheetColorScheme.onSurfaceVariant
+                        )
                     }
                 }
 

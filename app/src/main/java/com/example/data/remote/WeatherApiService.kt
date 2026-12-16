@@ -57,3 +57,48 @@ interface WeatherApiService {
         }
     }
 }
+
+interface OpenMeteoAirQualityService {
+    @GET("v1/air-quality")
+    suspend fun getBalasoreAirQuality(
+        @Query("latitude") latitude: Double = 21.4934,
+        @Query("longitude") longitude: Double = 86.9135,
+        @Query("current") current: String = "pm10,pm2_5,carbon_monoxide,nitrogen_dioxide,sulphur_dioxide,ozone,european_aqi",
+        @Query("timezone") timezone: String = "Asia/Kolkata"
+    ): OpenMeteoAirQualityResponse
+
+    companion object {
+        private const val BASE_URL = "https://air-quality-api.open-meteo.com/"
+
+        fun create(): OpenMeteoAirQualityService {
+            val logging = HttpLoggingInterceptor().apply {
+                level = HttpLoggingInterceptor.Level.BASIC
+            }
+
+            val client = OkHttpClient.Builder()
+                .connectTimeout(15, TimeUnit.SECONDS)
+                .readTimeout(15, TimeUnit.SECONDS)
+                .writeTimeout(15, TimeUnit.SECONDS)
+                .retryOnConnectionFailure(true)
+                .addInterceptor { chain ->
+                    val request = chain.request().newBuilder()
+                        .header("User-Agent", "Baleshwar360-Android/1.0")
+                        .build()
+                    chain.proceed(request)
+                }
+                .addInterceptor(logging)
+                .build()
+
+            val moshi = Moshi.Builder()
+                .addLast(KotlinJsonAdapterFactory())
+                .build()
+
+            return Retrofit.Builder()
+                .baseUrl(BASE_URL)
+                .client(client)
+                .addConverterFactory(MoshiConverterFactory.create(moshi))
+                .build()
+                .create(OpenMeteoAirQualityService::class.java)
+        }
+    }
+}

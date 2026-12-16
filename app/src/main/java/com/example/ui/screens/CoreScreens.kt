@@ -182,6 +182,7 @@ import com.example.ui.theme.AmberGold
 import com.example.ui.theme.BentoSlate600
 import com.example.ui.theme.BentoSlate700
 import com.example.ui.theme.EmeraldGreen
+import com.example.ui.theme.LocalBentoPalette
 import com.example.ui.theme.OceanBlue
 import com.example.ui.viewmodel.UniqueFeatureSheetType
 import kotlinx.coroutines.flow.Flow
@@ -1972,17 +1973,18 @@ fun TourismScreen(
                         spotCategory = detailSpot.category,
                         isOdia = isOdia
                     )
+                    val detailPalette = LocalBentoPalette.current
                     Text(
                         text = detailSpot.effectiveDetailedDescription,
                         fontSize = 13.sp,
-                        color = BentoSlate700,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         lineHeight = 18.sp
                     )
                     if (detailSpot.historicalSignificance.isNotBlank()) {
                         Surface(
                             shape = RoundedCornerShape(10.dp),
-                            color = Color(0xFFFFFBEB),
-                            border = BorderStroke(1.dp, Color(0xFFFDE68A)),
+                            color = detailPalette.warningBg,
+                            border = BorderStroke(1.dp, detailPalette.warningBorder),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Column(modifier = Modifier.padding(10.dp)) {
@@ -1990,25 +1992,35 @@ fun TourismScreen(
                                     text = "🏛️ Historical Significance",
                                     fontSize = 11.5.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = Color(0xFFB45309)
+                                    color = detailPalette.warningText
                                 )
                                 Spacer(modifier = Modifier.height(2.dp))
                                 Text(
                                     text = detailSpot.historicalSignificance,
                                     fontSize = 12.sp,
-                                    color = Color(0xFF78350F)
+                                    color = MaterialTheme.colorScheme.onSurface
                                 )
                             }
                         }
                     }
                     Surface(
                         shape = RoundedCornerShape(10.dp),
-                        color = OceanBlue.copy(alpha = 0.08f),
+                        color = detailPalette.infoBg,
+                        border = BorderStroke(1.dp, detailPalette.infoBorder),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text("📍 Location: ${detailSpot.location}", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                            Text("🕒 Operating Hours: ${detailSpot.effectiveOperatingHours}", fontSize = 12.sp, color = BentoSlate700)
+                            Text(
+                                text = "📍 Location: ${detailSpot.location}",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = "🕒 Operating Hours: ${detailSpot.effectiveOperatingHours}",
+                                fontSize = 12.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                         }
                     }
                     HotspotEmbeddedMap(
@@ -2088,7 +2100,7 @@ fun TourismScreen(
                             "Share this Baleshwar tourism hotspot on social media:"
                         },
                         fontSize = 12.5.sp,
-                        color = BentoSlate700
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Button(
                         onClick = {
@@ -2215,13 +2227,16 @@ private fun FeedbackAnalyticsSummaryCard(
         if (allReviews.isNotEmpty()) allReviews.map { it.rating }.average() else 4.8
     }
 
+    val colorScheme = MaterialTheme.colorScheme
+    val bentoPalette = LocalBentoPalette.current
+
     Card(
         modifier = modifier
             .fillMaxWidth()
             .testTag("feedback_analytics_summary_card"),
         shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, OceanBlue.copy(alpha = 0.25f))
+        colors = CardDefaults.cardColors(containerColor = colorScheme.surfaceContainer),
+        border = BorderStroke(1.dp, bentoPalette.cardBorder)
     ) {
         Column(
             modifier = Modifier.padding(16.dp),
@@ -2233,30 +2248,32 @@ private fun FeedbackAnalyticsSummaryCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.Analytics, contentDescription = null, tint = OceanBlue, modifier = Modifier.size(22.dp))
+                    Icon(Icons.Default.Analytics, contentDescription = null, tint = colorScheme.primary, modifier = Modifier.size(22.dp))
                     Spacer(modifier = Modifier.width(8.dp))
                     Column {
                         Text(
                             text = if (isOdia) "ରେଟିଂ ଓ ମତାମତ ବିଶ୍ଳେଷଣ (Analytics)" else "Ratings & Feedback Analytics Hub",
                             fontWeight = FontWeight.ExtraBold,
-                            fontSize = 15.sp
+                            fontSize = 15.sp,
+                            color = colorScheme.onSurface
                         )
                         Text(
                             text = if (isOdia) "ପର୍ଯ୍ୟଟନ ସ୍ଥଳୀ, ଖବର ଓ ଆପ୍ ମତାମତ ତଥ୍ୟ" else "Stored ratings across Hotspots, News & General App Feedback",
                             fontSize = 11.sp,
-                            color = BentoSlate600
+                            color = colorScheme.onSurfaceVariant
                         )
                     }
                 }
                 Surface(
                     shape = RoundedCornerShape(10.dp),
-                    color = Color(0xFFFEF3C7)
+                    color = bentoPalette.warningBg,
+                    border = BorderStroke(1.dp, bentoPalette.warningBorder)
                 ) {
                     Text(
                         text = String.format(Locale.US, "★ %.1f Avg (%d)", overallAvg, allReviews.size),
                         fontWeight = FontWeight.ExtraBold,
                         fontSize = 12.sp,
-                        color = Color(0xFFB45309),
+                        color = bentoPalette.warningText,
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                     )
                 }
@@ -2287,12 +2304,12 @@ private fun FeedbackAnalyticsSummaryCard(
             }
 
             if (allReviews.isNotEmpty()) {
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                HorizontalDivider(color = colorScheme.outlineVariant.copy(alpha = 0.6f))
                 Text(
                     text = if (isOdia) "ସାମ୍ପ୍ରତିକ ସଂରକ୍ଷିତ ମତାମତ:" else "Recent Stored Ratings & Feedback:",
                     fontSize = 11.5.sp,
                     fontWeight = FontWeight.Bold,
-                    color = BentoSlate700
+                    color = colorScheme.onSurface
                 )
                 allReviews
                     .filterNot { ContentModerationRepository.isContentRejected(it.targetType, it.targetId, it.comment) }
@@ -2302,7 +2319,7 @@ private fun FeedbackAnalyticsSummaryCard(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(10.dp))
-                                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f))
+                                .background(colorScheme.surfaceContainerHigh)
                                 .padding(horizontal = 10.dp, vertical = 6.dp),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
@@ -2312,12 +2329,13 @@ private fun FeedbackAnalyticsSummaryCard(
                                     text = "[${rev.targetType}] ${rev.targetTitle}",
                                     fontWeight = FontWeight.SemiBold,
                                     fontSize = 11.5.sp,
+                                    color = colorScheme.onSurface,
                                     maxLines = 1
                                 )
                                 Text(
                                     text = "\"${rev.comment}\" — ${rev.userName}",
                                     fontSize = 11.sp,
-                                    color = BentoSlate600,
+                                    color = colorScheme.onSurfaceVariant,
                                     maxLines = 1
                                 )
                             }
@@ -2346,22 +2364,29 @@ private fun AnalyticsMetricPill(
     avg: Double,
     modifier: Modifier = Modifier
 ) {
+    val colorScheme = MaterialTheme.colorScheme
     Surface(
         modifier = modifier,
         shape = RoundedCornerShape(12.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
+        color = colorScheme.surfaceContainerHigh,
+        border = BorderStroke(0.8.dp, colorScheme.outlineVariant)
     ) {
         Column(
             modifier = Modifier.padding(10.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Text(text = title, fontSize = 10.5.sp, color = BentoSlate600, fontWeight = FontWeight.Medium)
+            Text(
+                text = title,
+                fontSize = 10.5.sp,
+                color = colorScheme.onSurfaceVariant,
+                fontWeight = FontWeight.Medium
+            )
             Spacer(modifier = Modifier.height(2.dp))
             Text(
                 text = String.format(Locale.US, "%.1f★ (%d)", avg, count),
                 fontWeight = FontWeight.ExtraBold,
                 fontSize = 13.sp,
-                color = OceanBlue
+                color = colorScheme.primary
             )
         }
     }
@@ -2421,7 +2446,7 @@ private fun HotspotRatingDialog(
                             Icon(
                                 imageVector = if (s <= selectedStars) Icons.Filled.Star else Icons.Outlined.StarBorder,
                                 contentDescription = "$s Stars",
-                                tint = if (s <= selectedStars) AmberGold else BentoSlate600,
+                                tint = if (s <= selectedStars) AmberGold else MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.size(30.dp)
                             )
                         }
@@ -2509,7 +2534,7 @@ private fun HotspotRatingDialog(
                             Text(
                                 text = "★${r.rating} ${r.userName}: ${r.comment}",
                                 fontSize = 11.sp,
-                                color = BentoSlate700,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.weight(1f)
                             )
                             Spacer(modifier = Modifier.width(6.dp))
@@ -2582,6 +2607,10 @@ fun WeatherScreen(
     val currentUser by authManager.currentUser.collectAsStateWithLifecycle()
     val activeUid = currentUser?.uid ?: activeSessionUser?.id ?: "local_weather_user"
 
+    val openWeatherRepo = remember(context) { com.example.data.repository.OpenWeatherRepository(context) }
+    var airPollution by remember { mutableStateOf(openWeatherRepo.createBaselineAirPollution()) }
+    var aqiRefreshTrigger by remember { mutableIntStateOf(0) }
+
     var weatherPrefs by remember { mutableStateOf(UserWeatherPreferences(userId = activeUid)) }
     val isOdia = language == AppLanguage.ODIA || com.example.ui.components.LocalAppLanguage.current.isOdia
 
@@ -2590,6 +2619,11 @@ fun WeatherScreen(
         if (fetched != null) {
             weatherPrefs = fetched
         }
+    }
+
+    LaunchedEffect(aqiRefreshTrigger) {
+        val result = openWeatherRepo.fetchAirPollution()
+        result.getOrNull()?.let { airPollution = it }
     }
 
     var weatherSectionIndex by remember { mutableIntStateOf(0) }
@@ -2711,8 +2745,25 @@ fun WeatherScreen(
                         onRefresh = {
                             onRefreshWeather()
                             onRefreshOpenWeather()
+                            aqiRefreshTrigger++
                         },
                         modifier = Modifier.testTag("weather_tab_weather_details_card")
+                    )
+                }
+                item {
+                    val currentAqi = airPollution.list.firstOrNull()?.main?.aqi ?: 2
+                    val safeWindows = remember(currentAqi) {
+                        openWeatherRepo.getOutdoorSafeHealthWindows(currentAqi)
+                    }
+                    com.example.ui.components.BalasoreAirQualityCard(
+                        airPollution = airPollution,
+                        safeHealthWindows = safeWindows,
+                        language = language,
+                        onRefresh = {
+                            aqiRefreshTrigger++
+                            onRefreshOpenWeather()
+                        },
+                        modifier = Modifier.testTag("weather_tab_aqi_telemetry_card")
                     )
                 }
                 item {

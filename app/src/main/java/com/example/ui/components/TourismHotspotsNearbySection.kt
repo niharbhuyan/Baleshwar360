@@ -68,6 +68,7 @@ fun TourismHotspotsNearbySection(
     // Filter and Sort State
     var selectedCategory by remember { mutableStateOf("All") }
     var searchQuery by remember { mutableStateOf("") }
+    var showAllSpots by remember { mutableStateOf(false) }
     var selectedHotspotDetail by remember { mutableStateOf<TouristLocationItem?>(null) }
 
     val locationPermissionLauncher = rememberLauncherForActivityResult(
@@ -442,12 +443,14 @@ fun TourismHotspotsNearbySection(
                     }
                 }
             } else {
+                val visibleHotspots = if (showAllSpots) computedHotspots else computedHotspots.take(6)
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    computedHotspots.take(6).forEach { spot ->
+                    visibleHotspots.forEach { spot ->
                         HotspotNearbyListItem(
                             spot = spot,
                             language = language,
                             onViewDetails = { selectedHotspotDetail = spot },
+                            onOpenMap = onOpenFullMap,
                             onNavigate = { openDirections(spot) }
                         )
                     }
@@ -455,7 +458,31 @@ fun TourismHotspotsNearbySection(
             }
 
             if (computedHotspots.size > 6) {
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(10.dp))
+                OutlinedButton(
+                    onClick = { showAllSpots = !showAllSpots },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .minimumInteractiveComponentSize()
+                        .testTag("tourism_hotspots_toggle_all_btn"),
+                    shape = RoundedCornerShape(14.dp)
+                ) {
+                    Icon(
+                        imageVector = if (showAllSpots) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = if (showAllSpots) {
+                            if (isOdia) "କମ୍ ସ୍ଥାନ ଦେଖାନ୍ତୁ (Top 6)" else "Show Top 6 Nearest Attractions"
+                        } else {
+                            if (isOdia) "ସମସ୍ତ ${computedHotspots.size} ଆକର୍ଷଣ ଦେଖାନ୍ତୁ" else "Show All ${computedHotspots.size} Balasore Attractions"
+                        },
+                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)
+                    )
+                }
+                Spacer(modifier = Modifier.height(8.dp))
                 Button(
                     onClick = onOpenFullMap,
                     modifier = Modifier
@@ -741,6 +768,7 @@ fun HotspotNearbyListItem(
     spot: TouristLocationItem,
     language: AppLanguage,
     onViewDetails: () -> Unit,
+    onOpenMap: () -> Unit = {},
     onNavigate: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -772,7 +800,7 @@ fun HotspotNearbyListItem(
             ) {
                 Box(
                     modifier = Modifier
-                        .size(64.dp)
+                        .size(72.dp)
                         .clip(RoundedCornerShape(12.dp))
                 ) {
                     Image(
@@ -817,7 +845,7 @@ fun HotspotNearbyListItem(
                         overflow = TextOverflow.Ellipsis
                     )
 
-                    Spacer(modifier = Modifier.height(6.dp))
+                    Spacer(modifier = Modifier.height(5.dp))
 
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -841,21 +869,50 @@ fun HotspotNearbyListItem(
                             color = MaterialTheme.colorScheme.tertiary
                         )
                     }
+
+                    Spacer(modifier = Modifier.height(3.dp))
+
+                    Text(
+                        text = "🕒 ${spot.timings} • ${spot.entryFee}",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontSize = 10.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
             }
 
             Spacer(modifier = Modifier.width(6.dp))
 
-            FilledTonalIconButton(
-                onClick = onNavigate,
-                modifier = Modifier
-                    .minimumInteractiveComponentSize()
-                    .testTag("navigate_hotspot_${spot.id}")
+            Column(
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Icon(
-                    imageVector = Icons.Default.Directions,
-                    contentDescription = "Navigate to ${spot.nameEn}"
-                )
+                FilledTonalIconButton(
+                    onClick = onNavigate,
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .testTag("navigate_hotspot_${spot.id}")
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Directions,
+                        contentDescription = "Navigate to ${spot.nameEn}"
+                    )
+                }
+                IconButton(
+                    onClick = onOpenMap,
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .testTag("map_hotspot_${spot.id}")
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Map,
+                        contentDescription = "View ${spot.nameEn} on Map",
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
             }
         }
     }

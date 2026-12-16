@@ -2,6 +2,10 @@ package com.example
 
 import android.content.Context
 import android.content.SharedPreferences
+import com.example.ui.theme.BentoPalette
+import com.example.ui.theme.DarkColorScheme
+import com.example.ui.theme.HighContrastDarkColorScheme
+import com.example.ui.theme.ThemeContrastUtils
 import com.example.ui.theme.ThemePreferenceManager
 import com.example.ui.viewmodel.ThemeMode
 import com.example.widget.BalasoreQuickRainTempWidgetProvider
@@ -178,5 +182,69 @@ class DarkThemeAndQuickWeatherWidgetTest {
 
         val summaryF = com.example.widget.BalasoreMiniTempRainWidgetProvider.compactNextSlotsSummary(slots, isFahrenheit = true)
         assertTrue(summaryF.contains("+3h 88° (25%)"))
+    }
+
+    @Test
+    fun darkAndHighContrastSchemes_meetWcagAaaPrimaryAndClearCardElevationHierarchy() {
+        listOf(DarkColorScheme, HighContrastDarkColorScheme).forEach { scheme ->
+            // Primary ink must meet WCAG AAA (>= 7.0:1) on canvas and all card surfaces
+            assertTrue(ThemeContrastUtils.contrastRatio(scheme.onBackground, scheme.background) >= 7.0)
+            assertTrue(ThemeContrastUtils.contrastRatio(scheme.onSurface, scheme.surface) >= 7.0)
+            assertTrue(ThemeContrastUtils.contrastRatio(scheme.onSurface, scheme.surfaceContainer) >= 7.0)
+            assertTrue(ThemeContrastUtils.contrastRatio(scheme.onSurface, scheme.surfaceContainerHigh) >= 7.0)
+
+            // Secondary ink must remain comfortably above WCAG AA (target >= 6.5:1) on card surfaces
+            assertTrue(ThemeContrastUtils.contrastRatio(scheme.onSurfaceVariant, scheme.surface) >= 6.5)
+            assertTrue(ThemeContrastUtils.contrastRatio(scheme.onSurfaceVariant, scheme.surfaceContainer) >= 6.5)
+            assertTrue(ThemeContrastUtils.contrastRatio(scheme.onSurfaceVariant, scheme.surfaceContainerHigh) >= 6.5)
+
+            // Interactive primary/secondary/tertiary/error pairs must meet WCAG AA (>= 4.5:1)
+            assertTrue(ThemeContrastUtils.contrastRatio(scheme.onPrimary, scheme.primary) >= 4.5)
+            assertTrue(ThemeContrastUtils.contrastRatio(scheme.onPrimaryContainer, scheme.primaryContainer) >= 4.5)
+            assertTrue(ThemeContrastUtils.contrastRatio(scheme.onSecondary, scheme.secondary) >= 4.5)
+            assertTrue(ThemeContrastUtils.contrastRatio(scheme.onSecondaryContainer, scheme.secondaryContainer) >= 4.5)
+            assertTrue(ThemeContrastUtils.contrastRatio(scheme.onTertiary, scheme.tertiary) >= 4.5)
+            assertTrue(ThemeContrastUtils.contrastRatio(scheme.onTertiaryContainer, scheme.tertiaryContainer) >= 4.5)
+            assertTrue(ThemeContrastUtils.contrastRatio(scheme.onError, scheme.error) >= 4.5)
+            assertTrue(ThemeContrastUtils.contrastRatio(scheme.onErrorContainer, scheme.errorContainer) >= 4.5)
+
+            // Surface luminance must step strictly upward from background -> low -> card -> high -> highest
+            val lBg = ThemeContrastUtils.relativeLuminance(scheme.background)
+            val lLow = ThemeContrastUtils.relativeLuminance(scheme.surfaceContainerLow)
+            val lCard = ThemeContrastUtils.relativeLuminance(scheme.surface)
+            val lHigh = ThemeContrastUtils.relativeLuminance(scheme.surfaceContainerHigh)
+            val lHighest = ThemeContrastUtils.relativeLuminance(scheme.surfaceContainerHighest)
+            assertTrue("Expected surfaceContainerLow > background", lLow > lBg)
+            assertTrue("Expected surface > surfaceContainerLow", lCard > lLow)
+            assertTrue("Expected surfaceContainerHigh > surface", lHigh > lCard)
+            assertTrue("Expected surfaceContainerHighest > surfaceContainerHigh", lHighest > lHigh)
+
+            // Card border must be visibly brighter than card surface
+            assertTrue(
+                ThemeContrastUtils.relativeLuminance(scheme.outlineVariant) >
+                    ThemeContrastUtils.relativeLuminance(scheme.surface)
+            )
+        }
+    }
+
+    @Test
+    fun darkBentoPalette_semanticPillsAndTextMeetWcagAaReadability() {
+        listOf(
+            BentoPalette(isDark = true, isHighContrast = false),
+            BentoPalette(isDark = true, isHighContrast = true)
+        ).forEach { palette ->
+            assertTrue(ThemeContrastUtils.contrastRatio(palette.textPrimary, palette.cardBackground) >= 7.0)
+            assertTrue(ThemeContrastUtils.contrastRatio(palette.textSecondary, palette.cardBackground) >= 6.5)
+            assertTrue(ThemeContrastUtils.contrastRatio(palette.textMuted, palette.cardBackground) >= 4.5)
+            assertTrue(ThemeContrastUtils.contrastRatio(palette.textPrimary, palette.cardElevatedBackground) >= 7.0)
+
+            // All semantic badge/tile foreground-background pairs must pass WCAG AA (>= 4.5:1)
+            assertTrue(ThemeContrastUtils.contrastRatio(palette.infoText, palette.infoBg) >= 4.5)
+            assertTrue(ThemeContrastUtils.contrastRatio(palette.successText, palette.successBg) >= 4.5)
+            assertTrue(ThemeContrastUtils.contrastRatio(palette.warningText, palette.warningBg) >= 4.5)
+            assertTrue(ThemeContrastUtils.contrastRatio(palette.coralText, palette.coralBg) >= 4.5)
+            assertTrue(ThemeContrastUtils.contrastRatio(palette.dangerText, palette.dangerBg) >= 4.5)
+            assertTrue(ThemeContrastUtils.contrastRatio(palette.purpleText, palette.purpleBg) >= 4.5)
+        }
     }
 }

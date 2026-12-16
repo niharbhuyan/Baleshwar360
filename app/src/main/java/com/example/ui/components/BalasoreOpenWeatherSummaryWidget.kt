@@ -751,12 +751,15 @@ fun BalasoreOpenWeatherSummaryWidget(
                 ) {
                     // Left Column: Large Current Temperature & Condition Text
                     Column(modifier = Modifier.weight(1f)) {
+                        val displayRawTempNumeric = if (isFahrenheit) (rawTemp * 9.0 / 5.0) + 32.0 else rawTemp
+                        val displayFeelsNumeric = if (isFahrenheit) (feelsLikeTemp * 9.0 / 5.0) + 32.0 else feelsLikeTemp
                         Row(
                             verticalAlignment = Alignment.Bottom,
                             modifier = Modifier.testTag("open_weather_temperature_row")
                         ) {
-                            Text(
-                                text = formatTemp(rawTemp),
+                            AnimatedLiveTemperatureText(
+                                formattedTemperature = formatTemp(rawTemp),
+                                numericTemperature = displayRawTempNumeric,
                                 style = MaterialTheme.typography.displaySmall.copy(
                                     fontWeight = FontWeight.Black,
                                     color = Color.White,
@@ -789,11 +792,12 @@ fun BalasoreOpenWeatherSummaryWidget(
 
                         Spacer(modifier = Modifier.height(2.dp))
 
-                        Text(
-                            text = if (isOdia)
+                        AnimatedLiveTemperatureText(
+                            formattedTemperature = if (isOdia)
                                 "ଅନୁଭୂତ: ${formatTemp(feelsLikeTemp)} • ବାୟୁ: $windKmh କିମି/ଘଣ୍ଟା • ଚାପ: $pressureHpa hPa"
                             else
                                 "Feels like: ${formatTemp(feelsLikeTemp)} • Wind: $windKmh km/h • $pressureHpa hPa",
+                            numericTemperature = displayFeelsNumeric,
                             style = MaterialTheme.typography.bodySmall.copy(
                                 color = Color(0xFFBAE6FD),
                                 fontSize = 11.sp
@@ -801,19 +805,15 @@ fun BalasoreOpenWeatherSummaryWidget(
                         )
                     }
 
-                    // Right Side: Brief Weather Condition Icon with OpenWeatherMap remote art & vector fallback
-                    Box(
-                        modifier = Modifier
-                            .size(68.dp)
-                            .graphicsLayer {
-                                scaleX = heroIconPulseScale
-                                scaleY = heroIconPulseScale
-                            }
-                            .clip(CircleShape)
-                            .background(Color.White.copy(alpha = 0.15f))
-                            .border(1.dp, Color.White.copy(alpha = 0.3f), CircleShape)
-                            .testTag("open_weather_condition_icon"),
-                        contentAlignment = Alignment.Center
+                    // Right Side: Animated Weather Condition Icon with pulse & remote/vector fallback
+                    WeatherAnimatedConditionIcon(
+                        conditionKey = iconCode,
+                        badgeSize = 68.dp,
+                        shape = CircleShape,
+                        containerColor = Color.White.copy(alpha = 0.16f),
+                        borderColor = Color.White.copy(alpha = 0.35f),
+                        pulseTint = Color(0xFF7DD3FC).copy(alpha = 0.7f),
+                        modifier = Modifier.testTag("open_weather_condition_icon")
                     ) {
                         SubcomposeAsyncImage(
                             model = ImageRequest.Builder(context)
@@ -822,7 +822,12 @@ fun BalasoreOpenWeatherSummaryWidget(
                                 .build(),
                             contentDescription = "OpenWeather condition icon: $conditionTitle",
                             contentScale = ContentScale.Fit,
-                            modifier = Modifier.size(54.dp),
+                            modifier = Modifier
+                                .size(54.dp)
+                                .graphicsLayer {
+                                    scaleX = heroIconPulseScale
+                                    scaleY = heroIconPulseScale
+                                },
                             loading = {
                                 Box(contentAlignment = Alignment.Center) {
                                     CircularProgressIndicator(
@@ -853,12 +858,13 @@ fun BalasoreOpenWeatherSummaryWidget(
                     OpenWeatherRepository().getCuratedBalasoreFiveDayForecastFallback()
                 }
             }
+            val summaryColorScheme = MaterialTheme.colorScheme
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(14.dp))
-                    .background(Color(0xFFF8FAFC))
-                    .border(BorderStroke(1.dp, Color(0xFFE2E8F0)), RoundedCornerShape(14.dp))
+                    .background(summaryColorScheme.surfaceContainerLow)
+                    .border(BorderStroke(1.dp, summaryColorScheme.outlineVariant), RoundedCornerShape(14.dp))
                     .padding(10.dp)
                     .testTag("weather_widget_five_day_forecast_section")
             ) {
@@ -871,7 +877,7 @@ fun BalasoreOpenWeatherSummaryWidget(
                         Icon(
                             imageVector = Icons.Default.CalendarMonth,
                             contentDescription = "5-Day Baleshwar Forecast",
-                            tint = Color(0xFF0284C7),
+                            tint = summaryColorScheme.primary,
                             modifier = Modifier.size(14.dp)
                         )
                         Spacer(modifier = Modifier.width(5.dp))
@@ -879,14 +885,14 @@ fun BalasoreOpenWeatherSummaryWidget(
                             text = if (isOdia) "୫-ଦିନିଆ ବାଲେଶ୍ୱର ପାଣିପାଗ ପୂର୍ବାନୁମାନ" else "5-Day Baleshwar District Forecast",
                             fontSize = 11.5.sp,
                             fontWeight = FontWeight.ExtraBold,
-                            color = BentoSlate900
+                            color = summaryColorScheme.onSurface
                         )
                     }
                     Text(
                         text = if (isOdia) "OpenWeather 2.5" else "OWM 5-Day / 3-Hr",
                         fontSize = 9.5.sp,
                         fontWeight = FontWeight.Bold,
-                        color = Color(0xFF0284C7)
+                        color = summaryColorScheme.primary
                     )
                 }
 
@@ -907,15 +913,15 @@ fun BalasoreOpenWeatherSummaryWidget(
                             else -> Icons.Default.WbSunny
                         }
                         val dayTint = when {
-                            day.conditionMain.contains("Thunder", true) -> Color(0xFFD97706)
-                            day.conditionMain.contains("Rain", true) -> Color(0xFF0284C7)
-                            day.conditionMain.contains("Cloud", true) -> Color(0xFF475569)
-                            else -> Color(0xFFEAB308)
+                            day.conditionMain.contains("Thunder", true) -> Color(0xFFF59E0B)
+                            day.conditionMain.contains("Rain", true) -> summaryColorScheme.primary
+                            day.conditionMain.contains("Cloud", true) -> summaryColorScheme.onSurfaceVariant
+                            else -> Color(0xFFFBBF24)
                         }
                         Surface(
                             shape = RoundedCornerShape(10.dp),
-                            color = Color.White,
-                            border = BorderStroke(1.dp, Color(0xFFE2E8F0)),
+                            color = summaryColorScheme.surface,
+                            border = BorderStroke(1.dp, summaryColorScheme.outlineVariant),
                             modifier = Modifier.width(96.dp)
                         ) {
                             Column(
@@ -926,7 +932,7 @@ fun BalasoreOpenWeatherSummaryWidget(
                                     text = if (isOdia) day.odiaDayName else day.dayName,
                                     fontSize = 10.5.sp,
                                     fontWeight = FontWeight.ExtraBold,
-                                    color = BentoSlate900,
+                                    color = summaryColorScheme.onSurface,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
@@ -942,12 +948,12 @@ fun BalasoreOpenWeatherSummaryWidget(
                                     text = "${formatTemp(day.tempMax)} / ${formatTemp(day.tempMin)}",
                                     fontSize = 10.5.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = BentoSlate900
+                                    color = summaryColorScheme.onSurface
                                 )
                                 Text(
                                     text = "💧 ${day.popPercent}% • ${day.conditionMain}",
                                     fontSize = 9.sp,
-                                    color = BentoSlate500,
+                                    color = summaryColorScheme.onSurfaceVariant,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )

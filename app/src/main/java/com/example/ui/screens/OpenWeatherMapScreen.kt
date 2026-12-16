@@ -99,9 +99,12 @@ import com.example.data.remote.OpenWeatherAirPollutionResponse
 import com.example.data.remote.OutdoorSafeHealthWindow
 import com.example.data.repository.OpenWeatherRepository
 import com.example.data.service.BalasoreOpenWeatherAlertService
+import com.example.ui.components.AnimatedLiveTemperatureText
 import com.example.ui.components.BalasoreAirQualityCard
 import com.example.ui.components.BalasoreLocationWeatherAlertCard
 import com.example.ui.components.BalasoreSevenDayWeatherForecastCard
+import com.example.ui.components.WeatherAnimatedConditionIcon
+import com.example.ui.components.WeatherCardEntrance
 import com.example.ui.theme.AmberGold
 import com.example.ui.theme.BentoPrimaryBlue
 import com.example.ui.theme.BentoSlate100
@@ -557,111 +560,123 @@ fun OpenWeatherMapScreen(
                     val iconCode = condition?.icon ?: "02d"
                     val iconUrl = "https://openweathermap.org/img/wn/$iconCode@4x.png"
 
-                    Card(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("openweather_hero_card"),
-                        shape = RoundedCornerShape(22.dp),
-                        colors = CardDefaults.cardColors(
-                            containerColor = Color.White.copy(alpha = 0.12f)
-                        ),
-                        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.2f))
-                    ) {
-                        Column(
+                    WeatherCardEntrance {
+                        Card(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(18.dp)
+                                .testTag("openweather_hero_card"),
+                            shape = RoundedCornerShape(22.dp),
+                            colors = CardDefaults.cardColors(
+                                containerColor = Color.White.copy(alpha = 0.12f)
+                            ),
+                            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.2f))
                         ) {
-                            // Location and Live Indicator
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(18.dp)
                             ) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(
-                                        imageVector = Icons.Default.LocationOn,
-                                        contentDescription = null,
-                                        tint = AmberGold,
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(4.dp))
-                                    Text(
-                                        text = if (isOdia) "ବାଲେଶ୍ୱର, ଓଡ଼ିଶା" else "Baleshwar, Odisha",
-                                        style = MaterialTheme.typography.titleMedium.copy(
-                                            fontWeight = FontWeight.Bold,
-                                            color = Color.White
-                                        )
-                                    )
-                                }
-
-                                Surface(
-                                    shape = RoundedCornerShape(6.dp),
-                                    color = Color.Black.copy(alpha = 0.35f)
+                                // Location and Live Indicator
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Text(
-                                        text = "21.49°N, 86.91°E",
-                                        fontSize = 10.sp,
-                                        color = Color.White.copy(alpha = 0.8f),
-                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp)
-                                    )
-                                }
-                            }
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Icon(
+                                            imageVector = Icons.Default.LocationOn,
+                                            contentDescription = null,
+                                            tint = AmberGold,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(4.dp))
+                                        Text(
+                                            text = if (isOdia) "ବାଲେଶ୍ୱର, ଓଡ଼ିଶା" else "Baleshwar, Odisha",
+                                            style = MaterialTheme.typography.titleMedium.copy(
+                                                fontWeight = FontWeight.Bold,
+                                                color = Color.White
+                                            )
+                                        )
+                                    }
 
-                            Spacer(modifier = Modifier.height(14.dp))
-
-                            // Big Temp and Icon Row
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Column {
-                                    Text(
-                                        text = formatTemp(temp),
-                                        style = MaterialTheme.typography.displayMedium.copy(
-                                            fontWeight = FontWeight.ExtraBold,
-                                            color = Color.White,
-                                            fontSize = 54.sp
+                                    Surface(
+                                        shape = RoundedCornerShape(6.dp),
+                                        color = Color.Black.copy(alpha = 0.35f)
+                                    ) {
+                                        Text(
+                                            text = "21.49°N, 86.91°E",
+                                            fontSize = 10.sp,
+                                            color = Color.White.copy(alpha = 0.8f),
+                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp)
                                         )
-                                    )
-                                    Text(
-                                        text = "Feels like ${formatTemp(feelsLike)}",
-                                        style = MaterialTheme.typography.bodyMedium.copy(
-                                            color = Color.White.copy(alpha = 0.85f),
-                                            fontWeight = FontWeight.Medium
-                                        )
-                                    )
-                                    Spacer(modifier = Modifier.height(4.dp))
-                                    Text(
-                                        text = desc,
-                                        style = MaterialTheme.typography.titleSmall.copy(
-                                            color = AmberGold,
-                                            fontWeight = FontWeight.Bold
-                                        )
-                                    )
+                                    }
                                 }
 
-                                // OpenWeatherMap Condition Icon
-                                Box(
-                                    modifier = Modifier
-                                        .size(96.dp)
-                                        .clip(CircleShape)
-                                        .background(Color.White.copy(alpha = 0.1f)),
-                                    contentAlignment = Alignment.Center
+                                Spacer(modifier = Modifier.height(14.dp))
+
+                                // Big Temp and Animated Condition Icon Row
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    AsyncImage(
-                                        model = com.example.util.UltraHd4kEngine.build4kImageRequest(
-                                            context = context,
-                                            data = iconUrl,
-                                            tier = com.example.ui.components.LocalUltraHd4kState.current.activeTier
-                                        ),
-                                        contentDescription = desc,
-                                        filterQuality = androidx.compose.ui.graphics.FilterQuality.High,
-                                        modifier = Modifier.size(80.dp)
-                                    )
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        val displayNumericTemp = temp?.let {
+                                            if (isFahrenheit) (it * 9.0 / 5.0) + 32.0 else it
+                                        }
+                                        val displayFeelsNumeric = feelsLike?.let {
+                                            if (isFahrenheit) (it * 9.0 / 5.0) + 32.0 else it
+                                        }
+                                        AnimatedLiveTemperatureText(
+                                            formattedTemperature = formatTemp(temp),
+                                            numericTemperature = displayNumericTemp,
+                                            style = MaterialTheme.typography.displayMedium.copy(
+                                                fontWeight = FontWeight.ExtraBold,
+                                                color = Color.White,
+                                                fontSize = 54.sp
+                                            ),
+                                            modifier = Modifier.testTag("openweather_hero_temp_text")
+                                        )
+                                        AnimatedLiveTemperatureText(
+                                            formattedTemperature = "Feels like ${formatTemp(feelsLike)}",
+                                            numericTemperature = displayFeelsNumeric,
+                                            style = MaterialTheme.typography.bodyMedium.copy(
+                                                color = Color.White.copy(alpha = 0.85f),
+                                                fontWeight = FontWeight.Medium
+                                            )
+                                        )
+                                        Spacer(modifier = Modifier.height(4.dp))
+                                        Text(
+                                            text = desc,
+                                            style = MaterialTheme.typography.titleSmall.copy(
+                                                color = AmberGold,
+                                                fontWeight = FontWeight.Bold
+                                            )
+                                        )
+                                    }
+
+                                    // OpenWeatherMap Condition Icon with Entrance + Breathing Pulse
+                                    WeatherAnimatedConditionIcon(
+                                        conditionKey = iconCode,
+                                        badgeSize = 96.dp,
+                                        shape = CircleShape,
+                                        containerColor = Color.White.copy(alpha = 0.12f),
+                                        borderColor = Color.White.copy(alpha = 0.3f),
+                                        pulseTint = Color(0xFF38BDF8).copy(alpha = 0.65f),
+                                        modifier = Modifier.testTag("openweather_hero_condition_icon")
+                                    ) {
+                                        AsyncImage(
+                                            model = com.example.util.UltraHd4kEngine.build4kImageRequest(
+                                                context = context,
+                                                data = iconUrl,
+                                                tier = com.example.ui.components.LocalUltraHd4kState.current.activeTier
+                                            ),
+                                            contentDescription = desc,
+                                            filterQuality = androidx.compose.ui.graphics.FilterQuality.High,
+                                            modifier = Modifier.size(80.dp)
+                                        )
+                                    }
                                 }
-                            }
 
                             Spacer(modifier = Modifier.height(14.dp))
 
@@ -683,6 +698,7 @@ fun OpenWeatherMapScreen(
                                     color = Color(0xFF38BDF8)
                                 )
                             }
+                        }
                         }
                     }
                 }

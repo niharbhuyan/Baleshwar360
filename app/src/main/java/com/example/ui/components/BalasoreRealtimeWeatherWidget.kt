@@ -560,11 +560,11 @@ fun BalasoreRealtimeWeatherWidget(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
-                            Icon(
+                            PulsingConditionVectorIcon(
                                 imageVector = conditionToIcon(snapshot.condition),
                                 contentDescription = snapshot.condition,
                                 tint = colorScheme.primary,
-                                modifier = Modifier.size(18.dp)
+                                iconSize = 19.dp
                             )
                             Text(
                                 text = if (isOdia) {
@@ -578,25 +578,23 @@ fun BalasoreRealtimeWeatherWidget(
                             )
                         }
 
-                        AnimatedContent(
-                            targetState = BalasoreRealtimeWeatherTelemetryHelper.formatTemperature(
+                        val displayTempNumeric = if (isFahrenheit) {
+                            (snapshot.temperatureC * 9.0 / 5.0) + 32.0
+                        } else {
+                            snapshot.temperatureC
+                        }
+                        AnimatedLiveTemperatureText(
+                            formattedTemperature = BalasoreRealtimeWeatherTelemetryHelper.formatTemperature(
                                 tempC = snapshot.temperatureC,
                                 isFahrenheit = isFahrenheit
                             ),
-                            transitionSpec = {
-                                fadeIn(tween(220)) togetherWith fadeOut(tween(180))
-                            },
-                            label = "realtime_temp_anim"
-                        ) { formattedTemp ->
-                            Text(
-                                text = formattedTemp,
-                                style = MaterialTheme.typography.headlineMedium,
-                                fontFamily = DisplayFontFamily,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = colorScheme.onSurface,
-                                modifier = Modifier.testTag("realtime_weather_temp_value")
-                            )
-                        }
+                            numericTemperature = displayTempNumeric,
+                            style = MaterialTheme.typography.headlineMedium,
+                            fontFamily = DisplayFontFamily,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = colorScheme.onSurface,
+                            modifier = Modifier.testTag("realtime_weather_temp_value")
+                        )
 
                         Text(
                             text = snapshot.condition,

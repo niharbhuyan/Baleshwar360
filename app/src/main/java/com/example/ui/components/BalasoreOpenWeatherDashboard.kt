@@ -425,10 +425,11 @@ fun BalasoreOpenWeatherDashboard(
                 }
 
                 // OpenWeatherMap API Connection Badge & Details
+                val bannerColor = MaterialTheme.colorScheme
                 Surface(
                     shape = RoundedCornerShape(12.dp),
-                    color = if (hasValidApiKey) Color(0xFFF0FDF4) else Color(0xFFF8FAFC),
-                    border = BorderStroke(1.dp, if (hasValidApiKey) Color(0xFFBBF7D0) else Color(0xFFCBD5E1)),
+                    color = if (hasValidApiKey) bannerColor.tertiaryContainer else bannerColor.surfaceContainerLow,
+                    border = BorderStroke(1.dp, if (hasValidApiKey) bannerColor.tertiary.copy(alpha = 0.45f) else bannerColor.outlineVariant),
                     modifier = Modifier
                         .fillMaxWidth()
                         .clickable { showApiKeyInfoDialog = true }
@@ -446,7 +447,7 @@ fun BalasoreOpenWeatherDashboard(
                                 modifier = Modifier
                                     .size(8.dp)
                                     .clip(CircleShape)
-                                    .background(if (hasValidApiKey) Color(0xFF16A34A) else Color(0xFF0284C7))
+                                    .background(if (hasValidApiKey) bannerColor.tertiary else bannerColor.primary)
                             )
                             Spacer(Modifier.width(8.dp))
                             Text(
@@ -457,7 +458,7 @@ fun BalasoreOpenWeatherDashboard(
                                 },
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.SemiBold,
-                                color = if (hasValidApiKey) Color(0xFF15803D) else Color(0xFF0F172A)
+                                color = if (hasValidApiKey) bannerColor.onTertiaryContainer else bannerColor.onSurface
                             )
                         }
 
@@ -485,65 +486,74 @@ fun BalasoreOpenWeatherDashboard(
         val clouds = weather?.clouds?.all ?: 24
         val visibilityKm = (weather?.visibility ?: 10000) / 1000.0
 
-        Card(
-            shape = RoundedCornerShape(22.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-            border = BorderStroke(1.dp, OceanBlue.copy(alpha = 0.2f)),
-            modifier = Modifier
-                .fillMaxWidth()
-                .testTag("dashboard_current_conditions_card")
-        ) {
-            Column(
+        WeatherCardEntrance {
+            Card(
+                shape = RoundedCornerShape(22.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(18.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
+                    .testTag("dashboard_current_conditions_card")
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(18.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
-                    Column {
-                        Text(
-                            text = formatTemp(tempC),
-                            fontSize = 44.sp,
-                            fontWeight = FontWeight.Black,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.testTag("dashboard_current_temp_text")
-                        )
-                        Text(
-                            text = cond?.description?.replaceFirstChar { it.uppercase() } ?: "Pleasant Coastal Weather",
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = OceanBlue
-                        )
-                        Text(
-                            text = "Feels like ${formatTemp(feelsC)} • Low ${formatTemp(minC)} / High ${formatTemp(maxC)}",
-                            fontSize = 12.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-
-                    // OpenWeatherMap Icon with fallback
-                    val iconCode = cond?.icon ?: "02d"
-                    Box(
-                        modifier = Modifier
-                            .size(76.dp)
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(OceanBlue.copy(alpha = 0.12f)),
-                        contentAlignment = Alignment.Center
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        AsyncImage(
-                            model = ImageRequest.Builder(context)
-                                .data("https://openweathermap.org/img/wn/$iconCode@2x.png")
-                                .crossfade(true)
-                                .build(),
-                            contentDescription = cond?.description ?: "Weather icon",
-                            modifier = Modifier.size(64.dp)
-                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            val displayNumericTemp = if (isFahrenheit) (tempC * 9.0 / 5.0) + 32.0 else tempC
+                            val displayFeelsNumeric = if (isFahrenheit) (feelsC * 9.0 / 5.0) + 32.0 else feelsC
+                            AnimatedLiveTemperatureText(
+                                formattedTemperature = formatTemp(tempC),
+                                numericTemperature = displayNumericTemp,
+                                style = MaterialTheme.typography.displayMedium.copy(
+                                    fontSize = 44.sp,
+                                    fontWeight = FontWeight.Black
+                                ),
+                                color = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.testTag("dashboard_current_temp_text")
+                            )
+                            Text(
+                                text = cond?.description?.replaceFirstChar { it.uppercase() } ?: "Pleasant Coastal Weather",
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                            AnimatedLiveTemperatureText(
+                                formattedTemperature = "Feels like ${formatTemp(feelsC)} • Low ${formatTemp(minC)} / High ${formatTemp(maxC)}",
+                                numericTemperature = displayFeelsNumeric,
+                                style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+
+                        // OpenWeatherMap Icon with Entrance + Breathing Pulse
+                        val iconCode = cond?.icon ?: "02d"
+                        WeatherAnimatedConditionIcon(
+                            conditionKey = iconCode,
+                            badgeSize = 76.dp,
+                            shape = RoundedCornerShape(18.dp),
+                            containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f),
+                            borderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.3f),
+                            pulseTint = MaterialTheme.colorScheme.primary.copy(alpha = 0.55f),
+                            modifier = Modifier.testTag("dashboard_current_condition_icon")
+                        ) {
+                            AsyncImage(
+                                model = ImageRequest.Builder(context)
+                                    .data("https://openweathermap.org/img/wn/$iconCode@2x.png")
+                                    .crossfade(true)
+                                    .build(),
+                                contentDescription = cond?.description ?: "Weather icon",
+                                modifier = Modifier.size(64.dp)
+                            )
+                        }
                     }
-                }
 
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
 
@@ -593,8 +603,8 @@ fun BalasoreOpenWeatherDashboard(
                 // Chandipur Tidal State & Seabed Safe Walk Integration
                 Surface(
                     shape = RoundedCornerShape(14.dp),
-                    color = Color(0xFFF0F9FF),
-                    border = BorderStroke(1.dp, Color(0xFFBAE6FD)),
+                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(
@@ -615,7 +625,7 @@ fun BalasoreOpenWeatherDashboard(
                                     text = if (isOdia) "ଚାନ୍ଦିପୁର ସମୁଦ୍ର ଭଟ୍ଟା ସ୍ଥିତି" else "Chandipur Receding Seabed Status",
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = Color(0xFF0369A1)
+                                    color = MaterialTheme.colorScheme.primary
                                 )
                                 Text(
                                     text = if (isOdia)
@@ -623,13 +633,14 @@ fun BalasoreOpenWeatherDashboard(
                                     else
                                         "Sea receded ~4.8 km into horizon • Safe seabed walk active",
                                     fontSize = 11.sp,
-                                    color = Color(0xFF0C4A6E)
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
                         }
                     }
                 }
             }
+        }
         }
 
         // ================= SEVERE WEATHER ALERTS SECTION FOR BALASORE =================

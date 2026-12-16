@@ -383,8 +383,8 @@ fun CompactWeatherForecastWidget(
 
     val cardGradient = Brush.linearGradient(
         colors = listOf(
-            colorScheme.primaryContainer.copy(alpha = 0.55f),
-            colorScheme.surfaceContainerLow
+            colorScheme.primaryContainer.copy(alpha = 0.42f),
+            colorScheme.surfaceContainer
         )
     )
 
@@ -398,9 +398,15 @@ fun CompactWeatherForecastWidget(
             .animateContentSize()
             .testTag("compact_weather_forecast_widget"),
         shape = RoundedCornerShape(22.dp),
-        colors = CardDefaults.elevatedCardColors(containerColor = colorScheme.surfaceContainerLow),
+        colors = CardDefaults.elevatedCardColors(containerColor = colorScheme.surfaceContainer),
         elevation = CardDefaults.elevatedCardElevation(defaultElevation = 2.dp)
     ) {
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(22.dp),
+            color = androidx.compose.ui.graphics.Color.Transparent,
+            border = BorderStroke(1.dp, colorScheme.outlineVariant)
+        ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -1047,6 +1053,7 @@ fun CompactWeatherForecastWidget(
                 }
                 }
             }
+        }
         }
     }
 }

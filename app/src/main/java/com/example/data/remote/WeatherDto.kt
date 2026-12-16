@@ -50,3 +50,23 @@ data class DailyWeatherDto(
     @field:Json(name = "wind_speed_10m_max") val windSpeedMax: List<Double>? = null,
     @field:Json(name = "wind_direction_10m_dominant") val windDirectionDominant: List<Int>? = null
 )
+
+@JsonClass(generateAdapter = true)
+data class OpenMeteoAirQualityResponse(
+    @field:Json(name = "latitude") val latitude: Double? = null,
+    @field:Json(name = "longitude") val longitude: Double? = null,
+    @field:Json(name = "timezone") val timezone: String? = null,
+    @field:Json(name = "current") val current: CurrentAirQualityDto? = null
+)
+
+@JsonClass(generateAdapter = true)
+data class CurrentAirQualityDto(
+    @field:Json(name = "time") val time: String? = null,
+    @field:Json(name = "pm10") val pm10: Double? = null,
+    @field:Json(name = "pm2_5") val pm25: Double? = null,
+    @field:Json(name = "carbon_monoxide") val carbonMonoxide: Double? = null,
+    @field:Json(name = "nitrogen_dioxide") val nitrogenDioxide: Double? = null,
+    @field:Json(name = "sulphur_dioxide") val sulphurDioxide: Double? = null,
+    @field:Json(name = "ozone") val ozone: Double? = null,
+    @field:Json(name = "european_aqi") val europeanAqi: Int? = null
+)

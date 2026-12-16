@@ -11,15 +11,29 @@ val AmberGold = Color(0xFFE09F3E)          // Warm Golden Hour Sand
 val EmeraldGreen = Color(0xFF0E8A6D)       // Bichitrapur Mangrove Emerald
 val SlateGray = Color(0xFF5A6B7A)
 
-// Extended Coastal Editorial Semantic Surfaces
+// Extended Coastal Editorial Semantic Surfaces (Light & Refined Nocturnal Dark)
 val CoastalAlabaster = Color(0xFFF5F7F8)
 val SeafoamMist = Color(0xFFE6F4F7)
 val SandstoneBlush = Color(0xFFFDF2EC)
-val DeepBayNight = Color(0xFF07131B)
-val CoastalMidnightSurface = Color(0xFF0F202C)
-val CoastalMidnightCard = Color(0xFF152A3A)
-val LuminousAqua = Color(0xFF4DD0E1)
-val SunsetCoralDark = Color(0xFFFF8A65)
+
+// Refined Night-Time Dark Palette: layered coastal midnight tones for crisp card separation & WCAG AAA legibility
+val DeepBayNight = Color(0xFF08111A)            // Primary dark scaffold canvas
+val CoastalMidnightLowest = Color(0xFF050B11)   // Recessed dark wells / dividers
+val CoastalMidnightLow = Color(0xFF101D2B)      // Elevated low card canvas (clearly lifted from canvas)
+val CoastalMidnightSurface = Color(0xFF132333)  // Primary card surface
+val CoastalMidnightCard = Color(0xFF1A2F44)     // Elevated nested card / pill surface
+val CoastalMidnightHighest = Color(0xFF233D56)  // Selected chip / interactive hover surface
+val CoastalMidnightBorder = Color(0xFF2C4760)   // Crisp card outline in dark mode
+val CoastalMidnightOutline = Color(0xFF5D7F9C)  // Interactive input / button border in dark mode
+
+// Glare-free Night Ink & Luminous Accents (calibrated for >= 7:1 primary & >= 4.5:1 muted contrast)
+val NightInkPrimary = Color(0xFFF4F8FC)
+val NightInkSecondary = Color(0xFFC7D8E8)
+val NightInkMuted = Color(0xFF9EB5C9)
+val LuminousAqua = Color(0xFF5CE1F0)
+val SunsetCoralDark = Color(0xFFFF9673)
+val MangroveEmeraldDark = Color(0xFF4ADE9F)
+val AlertCoralDark = Color(0xFFFF8080)
 
 // Refined Slate Scale (preserving all existing tokens for full compatibility)
 val BentoSlate900 = Color(0xFF0D1B24)

@@ -41,21 +41,86 @@ import com.example.util.AudioPhraseHelper
  * and today's Fakir Mohan Senapati proverb.
  */
 @Composable
+private fun DailyPulseToneTile(
+    title: String,
+    primaryValue: String,
+    subtitle: String,
+    bgColor: Color,
+    borderColor: Color,
+    titleColor: Color,
+    dotColor: Color,
+    valueColor: Color = MaterialTheme.colorScheme.onSurface,
+    subtitleColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        modifier = modifier
+            .clip(RoundedCornerShape(12.dp))
+            .clickable(onClick = onClick),
+        color = bgColor,
+        border = BorderStroke(1.dp, borderColor)
+    ) {
+        Column(modifier = Modifier.padding(10.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = title,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = titleColor,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false)
+                )
+                Surface(
+                    shape = CircleShape,
+                    color = dotColor,
+                    modifier = Modifier.size(6.dp)
+                ) {}
+            }
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = primaryValue,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold,
+                color = valueColor,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = subtitle,
+                fontSize = 9.5.sp,
+                color = subtitleColor,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
+@Composable
 fun DailyAutoUpdateCard(
     dailyPulse: DailyBalasorePulse,
     onRefresh: () -> Unit,
     onFeatureClick: (UniqueFeatureSheetType) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val colorScheme = MaterialTheme.colorScheme
+    val palette = LocalBentoPalette.current
+
     Card(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 6.dp)
             .testTag("daily_auto_update_card"),
         shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.5.dp, Color(0xFFBAE6FD)),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+        colors = CardDefaults.cardColors(containerColor = colorScheme.surface),
+        border = BorderStroke(1.dp, palette.cardBorder),
+        elevation = CardDefaults.cardElevation(defaultElevation = if (palette.isDark) 0.dp else 2.dp)
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
             // Header Bar
@@ -67,7 +132,7 @@ fun DailyAutoUpdateCard(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Surface(
                         shape = CircleShape,
-                        color = Color(0xFF22C55E),
+                        color = colorScheme.tertiary,
                         modifier = Modifier.size(10.dp)
                     ) {}
                     Spacer(modifier = Modifier.width(6.dp))
@@ -75,7 +140,7 @@ fun DailyAutoUpdateCard(
                         text = "LIVE TODAY IN BALASORE",
                         style = MaterialTheme.typography.labelSmall.copy(
                             fontWeight = FontWeight.Bold,
-                            color = Color(0xFF0369A1),
+                            color = palette.infoText,
                             letterSpacing = 1.sp
                         )
                     )
@@ -84,7 +149,8 @@ fun DailyAutoUpdateCard(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Surface(
                         shape = RoundedCornerShape(12.dp),
-                        color = Color(0xFFE0F2FE)
+                        color = palette.infoBg,
+                        border = BorderStroke(1.dp, palette.infoBorder)
                     ) {
                         Text(
                             text = "AUTO-UPDATED",
@@ -92,7 +158,7 @@ fun DailyAutoUpdateCard(
                             style = MaterialTheme.typography.labelSmall.copy(
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 9.sp,
-                                color = Color(0xFF0284C7)
+                                color = palette.infoText
                             )
                         )
                     }
@@ -106,7 +172,7 @@ fun DailyAutoUpdateCard(
                         Icon(
                             imageVector = Icons.Default.Refresh,
                             contentDescription = "Refresh Today's Data",
-                            tint = Color(0xFF0284C7),
+                            tint = colorScheme.primary,
                             modifier = Modifier.size(18.dp)
                         )
                     }
@@ -117,7 +183,7 @@ fun DailyAutoUpdateCard(
                 text = dailyPulse.formattedDate,
                 style = MaterialTheme.typography.titleMedium.copy(
                     fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface
+                    color = colorScheme.onSurface
                 )
             )
 
@@ -129,8 +195,8 @@ fun DailyAutoUpdateCard(
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(12.dp))
                     .clickable { onFeatureClick(UniqueFeatureSheetType.BALESWARIYA_DIALECT_PROVERBS) },
-                color = Color(0xFFFAF5FF),
-                border = BorderStroke(1.dp, Color(0xFFE9D5FF))
+                color = palette.purpleBg,
+                border = BorderStroke(1.dp, palette.purpleBorder)
             ) {
                 Column(modifier = Modifier.padding(12.dp)) {
                     Row(
@@ -145,13 +211,13 @@ fun DailyAutoUpdateCard(
                                 text = "Today's Fakir Mohan Proverb (ଆଜିର ଢଗ)",
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = Color(0xFF7C3AED)
+                                color = palette.purpleText
                             )
                         }
                         Icon(
                             Icons.AutoMirrored.Filled.ArrowForward,
                             contentDescription = null,
-                            tint = Color(0xFF7C3AED),
+                            tint = palette.purpleText,
                             modifier = Modifier.size(14.dp)
                         )
                     }
@@ -159,16 +225,16 @@ fun DailyAutoUpdateCard(
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
                         text = "“${dailyPulse.proverbOfTheDay.odiaText}”",
-                        fontSize = 12.sp,
+                        fontSize = 12.5.sp,
                         fontWeight = FontWeight.Bold,
-                        color = Color(0xFF4C1D95),
-                        lineHeight = 16.sp
+                        color = colorScheme.onSurface,
+                        lineHeight = 17.sp
                     )
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
                         text = dailyPulse.proverbOfTheDay.englishTranslation,
-                        fontSize = 10.sp,
-                        color = Color(0xFF475569),
+                        fontSize = 10.5.sp,
+                        color = colorScheme.onSurfaceVariant,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -182,79 +248,28 @@ fun DailyAutoUpdateCard(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                // Feature 1: Chandipur Sea Walk Window
-                Surface(
-                    modifier = Modifier
-                        .weight(1f)
-                        .clip(RoundedCornerShape(12.dp))
-                        .clickable { onFeatureClick(UniqueFeatureSheetType.CHANDIPUR_TIDE_TIMER) },
-                    color = Color(0xFFF0F9FF),
-                    border = BorderStroke(1.dp, Color(0xFFBAE6FD))
-                ) {
-                    Column(modifier = Modifier.padding(10.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text("🌊 Sea Walk Clock", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFF0369A1))
-                            Surface(
-                                shape = CircleShape,
-                                color = Color(0xFF0284C7),
-                                modifier = Modifier.size(6.dp)
-                            ) {}
-                        }
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text(
-                            text = "Safe Walk Window",
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color(0xFF0C4A6E)
-                        )
-                        Text(
-                            text = "1-4 km Vanishing Sea",
-                            fontSize = 9.sp,
-                            color = Color(0xFF0284C7)
-                        )
-                    }
-                }
-
-                // Feature 2: Balasore Station Transit & Auto Rate Card
-                Surface(
-                    modifier = Modifier
-                        .weight(1f)
-                        .clip(RoundedCornerShape(12.dp))
-                        .clickable { onFeatureClick(UniqueFeatureSheetType.TRANSIT_FARE_ESTIMATOR) },
-                    color = Color(0xFFFEF3C7),
-                    border = BorderStroke(1.dp, Color(0xFFFDE68A))
-                ) {
-                    Column(modifier = Modifier.padding(10.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text("🚖 Station Transit", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFFB45309))
-                            Surface(
-                                shape = CircleShape,
-                                color = Color(0xFFF59E0B),
-                                modifier = Modifier.size(6.dp)
-                            ) {}
-                        }
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text(
-                            text = "Auto / Toto Rate Card",
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color(0xFF78350F)
-                        )
-                        Text(
-                            text = "Fair Fare Calculator",
-                            fontSize = 9.sp,
-                            color = Color(0xFF92400E)
-                        )
-                    }
-                }
+                DailyPulseToneTile(
+                    title = "🌊 Sea Walk Clock",
+                    primaryValue = "Safe Walk Window",
+                    subtitle = "1-4 km Vanishing Sea",
+                    bgColor = palette.infoBg,
+                    borderColor = palette.infoBorder,
+                    titleColor = palette.infoText,
+                    dotColor = colorScheme.primary,
+                    onClick = { onFeatureClick(UniqueFeatureSheetType.CHANDIPUR_TIDE_TIMER) },
+                    modifier = Modifier.weight(1f)
+                )
+                DailyPulseToneTile(
+                    title = "🚖 Station Transit",
+                    primaryValue = "Auto / Toto Rate Card",
+                    subtitle = "Fair Fare Calculator",
+                    bgColor = palette.warningBg,
+                    borderColor = palette.warningBorder,
+                    titleColor = palette.warningText,
+                    dotColor = palette.gold,
+                    onClick = { onFeatureClick(UniqueFeatureSheetType.TRANSIT_FARE_ESTIMATOR) },
+                    modifier = Modifier.weight(1f)
+                )
             }
 
             Spacer(modifier = Modifier.height(8.dp))
@@ -264,79 +279,28 @@ fun DailyAutoUpdateCard(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                // Feature 3: Kuldiha Safari & Elephant Corridor
-                Surface(
-                    modifier = Modifier
-                        .weight(1f)
-                        .clip(RoundedCornerShape(12.dp))
-                        .clickable { onFeatureClick(UniqueFeatureSheetType.KULDIHA_SAFARI_COMPANION) },
-                    color = Color(0xFFECFDF5),
-                    border = BorderStroke(1.dp, Color(0xFFA7F3D0))
-                ) {
-                    Column(modifier = Modifier.padding(10.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text("🐘 Kuldiha Safari", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFF047857))
-                            Surface(
-                                shape = CircleShape,
-                                color = Color(0xFF10B981),
-                                modifier = Modifier.size(6.dp)
-                            ) {}
-                        }
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text(
-                            text = "Elephant Corridor",
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color(0xFF064E3B)
-                        )
-                        Text(
-                            text = "Rissia Camp & Guide",
-                            fontSize = 9.sp,
-                            color = Color(0xFF059669)
-                        )
-                    }
-                }
-
-                // Feature 4: Remuna Khira & Balasore Food Trail
-                Surface(
-                    modifier = Modifier
-                        .weight(1f)
-                        .clip(RoundedCornerShape(12.dp))
-                        .clickable { onFeatureClick(UniqueFeatureSheetType.BALASORE_FOOD_TRAIL) },
-                    color = Color(0xFFFFF7ED),
-                    border = BorderStroke(1.dp, Color(0xFFFED7AA))
-                ) {
-                    Column(modifier = Modifier.padding(10.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text("🍲 Food & Sweets", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFFC2410C))
-                            Surface(
-                                shape = CircleShape,
-                                color = Color(0xFFEA580C),
-                                modifier = Modifier.size(6.dp)
-                            ) {}
-                        }
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text(
-                            text = "Remuna Khira Trail",
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color(0xFF7C2D12)
-                        )
-                        Text(
-                            text = "Chhena Poda & Mud Crabs",
-                            fontSize = 9.sp,
-                            color = Color(0xFF9A3412)
-                        )
-                    }
-                }
+                DailyPulseToneTile(
+                    title = "🐘 Kuldiha Safari",
+                    primaryValue = "Elephant Corridor",
+                    subtitle = "Rissia Camp & Guide",
+                    bgColor = palette.successBg,
+                    borderColor = palette.successBorder,
+                    titleColor = palette.successText,
+                    dotColor = colorScheme.tertiary,
+                    onClick = { onFeatureClick(UniqueFeatureSheetType.KULDIHA_SAFARI_COMPANION) },
+                    modifier = Modifier.weight(1f)
+                )
+                DailyPulseToneTile(
+                    title = "🍲 Food & Sweets",
+                    primaryValue = "Remuna Khira Trail",
+                    subtitle = "Chhena Poda & Mud Crabs",
+                    bgColor = palette.coralBg,
+                    borderColor = palette.coralBorder,
+                    titleColor = palette.coralText,
+                    dotColor = colorScheme.secondary,
+                    onClick = { onFeatureClick(UniqueFeatureSheetType.BALASORE_FOOD_TRAIL) },
+                    modifier = Modifier.weight(1f)
+                )
             }
 
             Spacer(modifier = Modifier.height(8.dp))
@@ -346,79 +310,29 @@ fun DailyAutoUpdateCard(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                // Ticker 1: Fish Auction
-                Surface(
-                    modifier = Modifier
-                        .weight(1f)
-                        .clip(RoundedCornerShape(12.dp))
-                        .clickable { onFeatureClick(UniqueFeatureSheetType.TALASARI_AUCTION_MONITOR) },
-                    color = Color(0xFFEFF6FF),
-                    border = BorderStroke(1.dp, Color(0xFFBFDBFE))
-                ) {
-                    Column(modifier = Modifier.padding(10.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text("🐟 Fish Auction", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFF1D4ED8))
-                            Surface(
-                                shape = CircleShape,
-                                color = if (dailyPulse.isAuctionLiveNow) Color(0xFF22C55E) else Color(0xFF94A3B8),
-                                modifier = Modifier.size(6.dp)
-                            ) {}
-                        }
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text(
-                            text = if (dailyPulse.isAuctionLiveNow) "Live on Beach" else dailyPulse.auctionCountdownText,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = if (dailyPulse.isAuctionLiveNow) Color(0xFF15803D) else Color(0xFF1E40AF)
-                        )
-                        Text(
-                            text = "Hilsa & Tiger Prawns",
-                            fontSize = 9.sp,
-                            color = Color(0xFF64748B)
-                        )
-                    }
-                }
-
-                // Ticker 2: Red Crab Window
-                Surface(
-                    modifier = Modifier
-                        .weight(1f)
-                        .clip(RoundedCornerShape(12.dp))
-                        .clickable { onFeatureClick(UniqueFeatureSheetType.KASAFAL_RED_CRABS) },
-                    color = Color(0xFFFFF1F2),
-                    border = BorderStroke(1.dp, Color(0xFFFECDD3))
-                ) {
-                    Column(modifier = Modifier.padding(10.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text("🦀 Red Crab Trail", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFFBE123C))
-                            Surface(
-                                shape = CircleShape,
-                                color = if (dailyPulse.isRedCrabWindowActive) Color(0xFFE11D48) else Color(0xFF94A3B8),
-                                modifier = Modifier.size(6.dp)
-                            ) {}
-                        }
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text(
-                            text = if (dailyPulse.isRedCrabWindowActive) "Prime Emergence" else "Low Tide Window",
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color(0xFF9F1239)
-                        )
-                        Text(
-                            text = dailyPulse.redCrabEveningWindow,
-                            fontSize = 9.sp,
-                            color = Color(0xFF64748B)
-                        )
-                    }
-                }
+                DailyPulseToneTile(
+                    title = "🐟 Fish Auction",
+                    primaryValue = if (dailyPulse.isAuctionLiveNow) "Live on Beach" else dailyPulse.auctionCountdownText,
+                    subtitle = "Hilsa & Tiger Prawns",
+                    bgColor = palette.infoBg,
+                    borderColor = palette.infoBorder,
+                    titleColor = palette.infoText,
+                    dotColor = if (dailyPulse.isAuctionLiveNow) colorScheme.tertiary else colorScheme.outline,
+                    valueColor = if (dailyPulse.isAuctionLiveNow) palette.successText else colorScheme.onSurface,
+                    onClick = { onFeatureClick(UniqueFeatureSheetType.TALASARI_AUCTION_MONITOR) },
+                    modifier = Modifier.weight(1f)
+                )
+                DailyPulseToneTile(
+                    title = "🦀 Red Crab Trail",
+                    primaryValue = if (dailyPulse.isRedCrabWindowActive) "Prime Emergence" else "Low Tide Window",
+                    subtitle = dailyPulse.redCrabEveningWindow,
+                    bgColor = palette.dangerBg,
+                    borderColor = palette.dangerBorder,
+                    titleColor = palette.dangerText,
+                    dotColor = if (dailyPulse.isRedCrabWindowActive) colorScheme.error else colorScheme.outline,
+                    onClick = { onFeatureClick(UniqueFeatureSheetType.KASAFAL_RED_CRABS) },
+                    modifier = Modifier.weight(1f)
+                )
             }
 
             Spacer(modifier = Modifier.height(8.dp))
@@ -428,85 +342,30 @@ fun DailyAutoUpdateCard(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                // Ticker 3: Bichitrapur Mangrove High Tide
-                Surface(
-                    modifier = Modifier
-                        .weight(1f)
-                        .clip(RoundedCornerShape(12.dp))
-                        .clickable { onFeatureClick(UniqueFeatureSheetType.BICHITRAPUR_MANGROVE_BOATING) },
-                    color = Color(0xFFF0FDF4),
-                    border = BorderStroke(1.dp, Color(0xFFBBF7D0))
-                ) {
-                    Column(modifier = Modifier.padding(10.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text("🛶 Mangrove Boating", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFF15803D))
-                            Surface(
-                                shape = CircleShape,
-                                color = if (dailyPulse.isBichitrapurBoatingActive) Color(0xFF22C55E) else Color(0xFFEAB308),
-                                modifier = Modifier.size(6.dp)
-                            ) {}
-                        }
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text(
-                            text = if (dailyPulse.isBichitrapurBoatingActive) "High-Tide Open" else "Low-Tide Docked",
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color(0xFF166534)
-                        )
-                        Text(
-                            text = dailyPulse.bichitrapurBoatingWindow,
-                            fontSize = 9.sp,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            color = Color(0xFF64748B)
-                        )
-                    }
-                }
-
-                // Ticker 4: Dark Sky & Sea Glow Watch
-                Surface(
-                    modifier = Modifier
-                        .weight(1f)
-                        .clip(RoundedCornerShape(12.dp))
-                        .clickable { onFeatureClick(UniqueFeatureSheetType.DARK_SKY_BIOLUMINESCENCE) },
-                    color = Color(0xFF0F172A),
-                    border = BorderStroke(1.dp, Color(0xFF0284C7))
-                ) {
-                    Column(modifier = Modifier.padding(10.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text("✨ Night Sky & Glow", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFF7DD3FC))
-                            Surface(
-                                shape = CircleShape,
-                                color = if (dailyPulse.isDarkSkyNightOptimal) Color(0xFF38BDF8) else Color(0xFF64748B),
-                                modifier = Modifier.size(6.dp)
-                            ) {}
-                        }
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text(
-                            text = dailyPulse.moonPhaseName,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color.White,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Text(
-                            text = "Glow: ${dailyPulse.bioluminescenceLikelihood}",
-                            fontSize = 9.sp,
-                            color = Color(0xFF38BDF8),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                }
+                DailyPulseToneTile(
+                    title = "🛶 Mangrove Boating",
+                    primaryValue = if (dailyPulse.isBichitrapurBoatingActive) "High-Tide Open" else "Low-Tide Docked",
+                    subtitle = dailyPulse.bichitrapurBoatingWindow,
+                    bgColor = palette.successBg,
+                    borderColor = palette.successBorder,
+                    titleColor = palette.successText,
+                    dotColor = if (dailyPulse.isBichitrapurBoatingActive) colorScheme.tertiary else palette.gold,
+                    onClick = { onFeatureClick(UniqueFeatureSheetType.BICHITRAPUR_MANGROVE_BOATING) },
+                    modifier = Modifier.weight(1f)
+                )
+                DailyPulseToneTile(
+                    title = "✨ Night Sky & Glow",
+                    primaryValue = dailyPulse.moonPhaseName,
+                    subtitle = "Glow: ${dailyPulse.bioluminescenceLikelihood}",
+                    bgColor = if (palette.isDark) colorScheme.surfaceContainerHigh else Color(0xFF0F172A),
+                    borderColor = if (palette.isDark) palette.infoBorder else Color(0xFF0284C7),
+                    titleColor = Color(0xFF7DD3FC),
+                    dotColor = if (dailyPulse.isDarkSkyNightOptimal) Color(0xFF38BDF8) else Color(0xFF94A3B8),
+                    valueColor = Color.White,
+                    subtitleColor = Color(0xFFBAE6FD),
+                    onClick = { onFeatureClick(UniqueFeatureSheetType.DARK_SKY_BIOLUMINESCENCE) },
+                    modifier = Modifier.weight(1f)
+                )
             }
 
             Spacer(modifier = Modifier.height(8.dp))
@@ -516,169 +375,59 @@ fun DailyAutoUpdateCard(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                // Ticker 5: Doctors & OPD Roster
-                Surface(
-                    modifier = Modifier
-                        .weight(1f)
-                        .clip(RoundedCornerShape(12.dp))
-                        .clickable { onFeatureClick(UniqueFeatureSheetType.DOCTORS_DIRECTORY) },
-                    color = Color(0xFFF0F9FF),
-                    border = BorderStroke(1.dp, Color(0xFFBAE6FD))
-                ) {
-                    Column(modifier = Modifier.padding(10.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text("🩺 Doctors & OPD", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFF0369A1))
-                            Surface(
-                                shape = CircleShape,
-                                color = Color(0xFF0284C7),
-                                modifier = Modifier.size(6.dp)
-                            ) {}
-                        }
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text(
-                            text = "OPD Chambers Active",
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color(0xFF0C4A6E)
-                        )
-                        Text(
-                            text = dailyPulse.todayOnDutyEmergencyDoctors,
-                            fontSize = 9.sp,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            color = Color(0xFF0284C7)
-                        )
-                    }
-                }
-
-                // Ticker 6: 24x7 Pharmacies & Anti-Venom
-                Surface(
-                    modifier = Modifier
-                        .weight(1f)
-                        .clip(RoundedCornerShape(12.dp))
-                        .clickable { onFeatureClick(UniqueFeatureSheetType.MEDICINE_STORES_DIRECTORY) },
-                    color = Color(0xFFF0FDF4),
-                    border = BorderStroke(1.dp, Color(0xFFBBF7D0))
-                ) {
-                    Column(modifier = Modifier.padding(10.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text("💊 24x7 Pharmacies", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFF15803D))
-                            Surface(
-                                shape = CircleShape,
-                                color = Color(0xFF22C55E),
-                                modifier = Modifier.size(6.dp)
-                            ) {}
-                        }
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text(
-                            text = "${dailyPulse.activePharmacies24x7Count} Stores Open 24/7",
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color(0xFF14532D)
-                        )
-                        Text(
-                            text = dailyPulse.antiVenomStockAdvisory,
-                            fontSize = 9.sp,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            color = Color(0xFF16A34A)
-                        )
-                    }
-                }
+                DailyPulseToneTile(
+                    title = "🩺 Doctors & OPD",
+                    primaryValue = "OPD Chambers Active",
+                    subtitle = dailyPulse.todayOnDutyEmergencyDoctors,
+                    bgColor = palette.infoBg,
+                    borderColor = palette.infoBorder,
+                    titleColor = palette.infoText,
+                    dotColor = colorScheme.primary,
+                    onClick = { onFeatureClick(UniqueFeatureSheetType.DOCTORS_DIRECTORY) },
+                    modifier = Modifier.weight(1f)
+                )
+                DailyPulseToneTile(
+                    title = "💊 24x7 Pharmacies",
+                    primaryValue = "${dailyPulse.activePharmacies24x7Count} Stores Open 24/7",
+                    subtitle = dailyPulse.antiVenomStockAdvisory,
+                    bgColor = palette.successBg,
+                    borderColor = palette.successBorder,
+                    titleColor = palette.successText,
+                    dotColor = colorScheme.tertiary,
+                    onClick = { onFeatureClick(UniqueFeatureSheetType.MEDICINE_STORES_DIRECTORY) },
+                    modifier = Modifier.weight(1f)
+                )
             }
 
             Spacer(modifier = Modifier.height(8.dp))
 
-            // Live Ticker Row 4: 🔬 Pathology Labs & Fasting Blood Tests
+            // Live Ticker Row 4: 🔬 Pathology Labs & Polyclinics
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                // Ticker 7: Pathology Labs & Fasting Roster
-                Surface(
-                    modifier = Modifier
-                        .weight(1f)
-                        .clip(RoundedCornerShape(12.dp))
-                        .clickable { onFeatureClick(UniqueFeatureSheetType.PATHOLOGY_LAB_DIRECTORY) },
-                    color = Color(0xFFFFF1F2),
-                    border = BorderStroke(1.dp, Color(0xFFFECDD3))
-                ) {
-                    Column(modifier = Modifier.padding(10.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text("🔬 Pathology Labs", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFF9F1239))
-                            Surface(
-                                shape = CircleShape,
-                                color = Color(0xFFE11D48),
-                                modifier = Modifier.size(6.dp)
-                            ) {}
-                        }
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text(
-                            text = "Fasting Blood & CBC",
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color(0xFF881337)
-                        )
-                        Text(
-                            text = dailyPulse.polyclinicSampleCollectionStatus,
-                            fontSize = 9.sp,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            color = Color(0xFFBE123C)
-                        )
-                    }
-                }
-
-                // Ticker 8: Polyclinics & Diagnostics
-                Surface(
-                    modifier = Modifier
-                        .weight(1f)
-                        .clip(RoundedCornerShape(12.dp))
-                        .clickable { onFeatureClick(UniqueFeatureSheetType.POLYCLINIC_DIRECTORY) },
-                    color = Color(0xFFFAF5FF),
-                    border = BorderStroke(1.dp, Color(0xFFDDD6FE))
-                ) {
-                    Column(modifier = Modifier.padding(10.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text("🏥 Polyclinics", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFF6B21A8))
-                            Surface(
-                                shape = CircleShape,
-                                color = Color(0xFF9333EA),
-                                modifier = Modifier.size(6.dp)
-                            ) {}
-                        }
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text(
-                            text = "USG & Daycare Active",
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color(0xFF581C87)
-                        )
-                        Text(
-                            text = "Digital reports on WhatsApp",
-                            fontSize = 9.sp,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            color = Color(0xFF7E22CE)
-                        )
-                    }
-                }
+                DailyPulseToneTile(
+                    title = "🔬 Pathology Labs",
+                    primaryValue = "Fasting Blood & CBC",
+                    subtitle = dailyPulse.polyclinicSampleCollectionStatus,
+                    bgColor = palette.dangerBg,
+                    borderColor = palette.dangerBorder,
+                    titleColor = palette.dangerText,
+                    dotColor = colorScheme.error,
+                    onClick = { onFeatureClick(UniqueFeatureSheetType.PATHOLOGY_LAB_DIRECTORY) },
+                    modifier = Modifier.weight(1f)
+                )
+                DailyPulseToneTile(
+                    title = "🏥 Polyclinics",
+                    primaryValue = "USG & Daycare Active",
+                    subtitle = "Digital reports on WhatsApp",
+                    bgColor = palette.purpleBg,
+                    borderColor = palette.purpleBorder,
+                    titleColor = palette.purpleText,
+                    dotColor = palette.purpleText,
+                    onClick = { onFeatureClick(UniqueFeatureSheetType.POLYCLINIC_DIRECTORY) },
+                    modifier = Modifier.weight(1f)
+                )
             }
 
             Spacer(modifier = Modifier.height(8.dp))
@@ -688,81 +437,28 @@ fun DailyAutoUpdateCard(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Surface(
-                    modifier = Modifier
-                        .weight(1f)
-                        .clip(RoundedCornerShape(12.dp))
-                        .clickable { onFeatureClick(UniqueFeatureSheetType.INCOIS_OCEAN_ADVISORY) },
-                    color = Color(0xFFE0F2FE),
-                    border = BorderStroke(1.dp, Color(0xFF7DD3FC))
-                ) {
-                    Column(modifier = Modifier.padding(10.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text("🌊 INCOIS Sea Swell", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFF0284C7))
-                            Surface(
-                                shape = CircleShape,
-                                color = if (dailyPulse.incoisSeaFlagColor.contains("GREEN")) Color(0xFF22C55E) else Color(0xFFEAB308),
-                                modifier = Modifier.size(6.dp)
-                            ) {}
-                        }
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text(
-                            text = "${dailyPulse.incoisSwellMeters}m Wave Swell",
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color(0xFF0369A1)
-                        )
-                        Text(
-                            text = dailyPulse.incoisSeaFlagColor,
-                            fontSize = 9.sp,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            color = Color(0xFF0284C7)
-                        )
-                    }
-                }
-
-                Surface(
-                    modifier = Modifier
-                        .weight(1f)
-                        .clip(RoundedCornerShape(12.dp))
-                        .clickable { onFeatureClick(UniqueFeatureSheetType.CHANDIPUR_TIDE_TIMER) },
-                    color = if (dailyPulse.isTideReversalAlarmImminent) Color(0xFFFEF2F2) else Color(0xFFF0FDF4),
-                    border = BorderStroke(1.dp, if (dailyPulse.isTideReversalAlarmImminent) Color(0xFFFCA5A5) else Color(0xFF86EFAC))
-                ) {
-                    Column(modifier = Modifier.padding(10.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text("⏰ Tide Return Alarm", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = if (dailyPulse.isTideReversalAlarmImminent) Color(0xFFDC2626) else Color(0xFF16A34A))
-                            Surface(
-                                shape = CircleShape,
-                                color = if (dailyPulse.isTideReversalAlarmImminent) Color(0xFFEF4444) else Color(0xFF22C55E),
-                                modifier = Modifier.size(6.dp)
-                            ) {}
-                        }
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text(
-                            text = if (dailyPulse.isTideReversalAlarmImminent) "⚠️ REVERSAL IMMINENT" else "Safe Walk Active",
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = if (dailyPulse.isTideReversalAlarmImminent) Color(0xFFB91C1C) else Color(0xFF15803D)
-                        )
-                        Text(
-                            text = if (dailyPulse.isTideReversalAlarmImminent) "Return to shore immediately" else "Safe walk up to 4.8 km",
-                            fontSize = 9.sp,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            color = if (dailyPulse.isTideReversalAlarmImminent) Color(0xFFDC2626) else Color(0xFF16A34A)
-                        )
-                    }
-                }
+                DailyPulseToneTile(
+                    title = "🌊 INCOIS Sea Swell",
+                    primaryValue = "${dailyPulse.incoisSwellMeters}m Wave Swell",
+                    subtitle = dailyPulse.incoisSeaFlagColor,
+                    bgColor = palette.infoBg,
+                    borderColor = palette.infoBorder,
+                    titleColor = palette.infoText,
+                    dotColor = if (dailyPulse.incoisSeaFlagColor.contains("GREEN")) colorScheme.tertiary else palette.gold,
+                    onClick = { onFeatureClick(UniqueFeatureSheetType.INCOIS_OCEAN_ADVISORY) },
+                    modifier = Modifier.weight(1f)
+                )
+                DailyPulseToneTile(
+                    title = "⏰ Tide Return Alarm",
+                    primaryValue = if (dailyPulse.isTideReversalAlarmImminent) "⚠️ REVERSAL IMMINENT" else "Safe Walk Active",
+                    subtitle = if (dailyPulse.isTideReversalAlarmImminent) "Return to shore immediately" else "Safe walk up to 4.8 km",
+                    bgColor = if (dailyPulse.isTideReversalAlarmImminent) palette.dangerBg else palette.successBg,
+                    borderColor = if (dailyPulse.isTideReversalAlarmImminent) palette.dangerBorder else palette.successBorder,
+                    titleColor = if (dailyPulse.isTideReversalAlarmImminent) palette.dangerText else palette.successText,
+                    dotColor = if (dailyPulse.isTideReversalAlarmImminent) colorScheme.error else colorScheme.tertiary,
+                    onClick = { onFeatureClick(UniqueFeatureSheetType.CHANDIPUR_TIDE_TIMER) },
+                    modifier = Modifier.weight(1f)
+                )
             }
 
             Spacer(modifier = Modifier.height(8.dp))
@@ -772,81 +468,28 @@ fun DailyAutoUpdateCard(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Surface(
-                    modifier = Modifier
-                        .weight(1f)
-                        .clip(RoundedCornerShape(12.dp))
-                        .clickable { onFeatureClick(UniqueFeatureSheetType.BALASORE_MO_BUS_CRUT_NAVIGATOR) },
-                    color = Color(0xFFFFFBEB),
-                    border = BorderStroke(1.dp, Color(0xFFFDE68A))
-                ) {
-                    Column(modifier = Modifier.padding(10.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text("🚌 Mo Bus Live ETA", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFFD97706))
-                            Surface(
-                                shape = CircleShape,
-                                color = Color(0xFFF59E0B),
-                                modifier = Modifier.size(6.dp)
-                            ) {}
-                        }
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text(
-                            text = "Route 101 in ${dailyPulse.moBusRoute101EtaMins}m",
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color(0xFF92400E)
-                        )
-                        Text(
-                            text = "Station ⇄ Remuna • Rt 102: ${dailyPulse.moBusRoute102EtaMins}m",
-                            fontSize = 9.sp,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            color = Color(0xFFB45309)
-                        )
-                    }
-                }
-
-                Surface(
-                    modifier = Modifier
-                        .weight(1f)
-                        .clip(RoundedCornerShape(12.dp))
-                        .clickable { onFeatureClick(UniqueFeatureSheetType.RIVER_FERRY_SCHEDULE) },
-                    color = Color(0xFFF0FDF4),
-                    border = BorderStroke(1.dp, Color(0xFFBBF7D0))
-                ) {
-                    Column(modifier = Modifier.padding(10.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text("⛴️ River Ferry Ghat", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFF16A34A))
-                            Surface(
-                                shape = CircleShape,
-                                color = Color(0xFF22C55E),
-                                modifier = Modifier.size(6.dp)
-                            ) {}
-                        }
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text(
-                            text = "Balaramgadi Ghat",
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color(0xFF15803D)
-                        )
-                        Text(
-                            text = dailyPulse.riverFerryCrossingStatus,
-                            fontSize = 9.sp,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            color = Color(0xFF16A34A)
-                        )
-                    }
-                }
+                DailyPulseToneTile(
+                    title = "🚌 Mo Bus Live ETA",
+                    primaryValue = "Route 101 in ${dailyPulse.moBusRoute101EtaMins}m",
+                    subtitle = "Station ⇄ Remuna • Rt 102: ${dailyPulse.moBusRoute102EtaMins}m",
+                    bgColor = palette.warningBg,
+                    borderColor = palette.warningBorder,
+                    titleColor = palette.warningText,
+                    dotColor = palette.gold,
+                    onClick = { onFeatureClick(UniqueFeatureSheetType.BALASORE_MO_BUS_CRUT_NAVIGATOR) },
+                    modifier = Modifier.weight(1f)
+                )
+                DailyPulseToneTile(
+                    title = "⛴️ River Ferry Ghat",
+                    primaryValue = "Balaramgadi Ghat",
+                    subtitle = dailyPulse.riverFerryCrossingStatus,
+                    bgColor = palette.successBg,
+                    borderColor = palette.successBorder,
+                    titleColor = palette.successText,
+                    dotColor = colorScheme.tertiary,
+                    onClick = { onFeatureClick(UniqueFeatureSheetType.RIVER_FERRY_SCHEDULE) },
+                    modifier = Modifier.weight(1f)
+                )
             }
 
             Spacer(modifier = Modifier.height(8.dp))
@@ -856,81 +499,28 @@ fun DailyAutoUpdateCard(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Surface(
-                    modifier = Modifier
-                        .weight(1f)
-                        .clip(RoundedCornerShape(12.dp))
-                        .clickable { onFeatureClick(UniqueFeatureSheetType.BLOOD_AND_BED_PULSE) },
-                    color = Color(0xFFFEF2F2),
-                    border = BorderStroke(1.dp, Color(0xFFFECACA))
-                ) {
-                    Column(modifier = Modifier.padding(10.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text("🩸 Blood Bank Units", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFFDC2626))
-                            Surface(
-                                shape = CircleShape,
-                                color = Color(0xFFEF4444),
-                                modifier = Modifier.size(6.dp)
-                            ) {}
-                        }
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text(
-                            text = "${dailyPulse.dhhBloodUnitsStored} Units in Store",
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color(0xFF991B1B)
-                        )
-                        Text(
-                            text = "DHH & Red Cross 24x7 Registry",
-                            fontSize = 9.sp,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            color = Color(0xFFB91C1C)
-                        )
-                    }
-                }
-
-                Surface(
-                    modifier = Modifier
-                        .weight(1f)
-                        .clip(RoundedCornerShape(12.dp))
-                        .clickable { onFeatureClick(UniqueFeatureSheetType.FM_MCH_MEDICAL_COLLEGE_OPD) },
-                    color = Color(0xFFF8FAFC),
-                    border = BorderStroke(1.dp, Color(0xFFE2E8F0))
-                ) {
-                    Column(modifier = Modifier.padding(10.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text("🏥 Critical Ward Beds", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFF475569))
-                            Surface(
-                                shape = CircleShape,
-                                color = Color(0xFF22C55E),
-                                modifier = Modifier.size(6.dp)
-                            ) {}
-                        }
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text(
-                            text = "ICU: ${dailyPulse.fmmchIcuBedsVacant} • Dialysis: ${dailyPulse.fmmchDialysisBedsVacant}",
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color(0xFF1E293B)
-                        )
-                        Text(
-                            text = "FMMCH & DHH Live Casualty",
-                            fontSize = 9.sp,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            color = Color(0xFF64748B)
-                        )
-                    }
-                }
+                DailyPulseToneTile(
+                    title = "🩸 Blood Bank Units",
+                    primaryValue = "${dailyPulse.dhhBloodUnitsStored} Units in Store",
+                    subtitle = "DHH & Red Cross 24x7 Registry",
+                    bgColor = palette.dangerBg,
+                    borderColor = palette.dangerBorder,
+                    titleColor = palette.dangerText,
+                    dotColor = colorScheme.error,
+                    onClick = { onFeatureClick(UniqueFeatureSheetType.BLOOD_AND_BED_PULSE) },
+                    modifier = Modifier.weight(1f)
+                )
+                DailyPulseToneTile(
+                    title = "🏥 Critical Ward Beds",
+                    primaryValue = "ICU: ${dailyPulse.fmmchIcuBedsVacant} • Dialysis: ${dailyPulse.fmmchDialysisBedsVacant}",
+                    subtitle = "FMMCH & DHH Live Casualty",
+                    bgColor = palette.cardElevatedBackground,
+                    borderColor = palette.cardBorder,
+                    titleColor = colorScheme.onSurfaceVariant,
+                    dotColor = colorScheme.tertiary,
+                    onClick = { onFeatureClick(UniqueFeatureSheetType.FM_MCH_MEDICAL_COLLEGE_OPD) },
+                    modifier = Modifier.weight(1f)
+                )
             }
 
             Spacer(modifier = Modifier.height(8.dp))
@@ -944,8 +534,8 @@ fun DailyAutoUpdateCard(
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(12.dp))
                     .clickable { onFeatureClick(UniqueFeatureSheetType.BALESWARIYA_DIALECT_PROVERBS) },
-                color = Color(0xFFFDF4FF),
-                border = BorderStroke(1.dp, Color(0xFFF0ABFC))
+                color = palette.purpleBg,
+                border = BorderStroke(1.dp, palette.purpleBorder)
             ) {
                 Row(
                     modifier = Modifier
@@ -956,18 +546,18 @@ fun DailyAutoUpdateCard(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("🗣️ Baleswari Audio Phrase", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFFC026D3))
+                            Text("🗣️ Baleswari Audio Phrase", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = palette.purpleText)
                             Spacer(modifier = Modifier.width(6.dp))
                             Surface(
                                 shape = RoundedCornerShape(6.dp),
-                                color = Color(0xFFFAE8FF)
+                                color = palette.purpleBorder.copy(alpha = 0.35f)
                             ) {
                                 Text(
                                     text = "AUDIO TAP",
                                     fontSize = 8.5.sp,
                                     fontWeight = FontWeight.ExtraBold,
-                                    color = Color(0xFFA21CAF),
-                                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
+                                    color = palette.purpleText,
+                                    modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp)
                                 )
                             }
                         }
@@ -976,12 +566,12 @@ fun DailyAutoUpdateCard(
                             text = dailyPulse.dialectAudioPhraseTitle,
                             fontSize = 11.5.sp,
                             fontWeight = FontWeight.Bold,
-                            color = Color(0xFF701A75)
+                            color = colorScheme.onSurface
                         )
                         Text(
                             text = dailyPulse.dialectAudioPhraseMeaning,
-                            fontSize = 9.sp,
-                            color = Color(0xFF86198F)
+                            fontSize = 9.5.sp,
+                            color = colorScheme.onSurfaceVariant
                         )
                     }
 
@@ -999,12 +589,12 @@ fun DailyAutoUpdateCard(
                         modifier = Modifier
                             .size(36.dp)
                             .clip(CircleShape)
-                            .background(Color(0xFFF5D0FE))
+                            .background(palette.purpleBorder.copy(alpha = 0.4f))
                     ) {
                         Icon(
                             imageVector = if (isSpeakingPhrase) Icons.Default.Stop else Icons.Default.VolumeUp,
                             contentDescription = "Hear native pronunciation",
-                            tint = Color(0xFFA21CAF),
+                            tint = palette.purpleText,
                             modifier = Modifier.size(18.dp)
                         )
                     }
