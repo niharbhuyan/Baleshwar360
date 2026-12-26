@@ -1,5 +1,7 @@
 package com.example
 
+
+import com.example.core.R
 import android.content.Context
 import android.content.SharedPreferences
 import com.example.ui.theme.BentoPalette

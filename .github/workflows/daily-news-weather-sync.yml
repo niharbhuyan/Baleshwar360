@@ -1,0 +1,81 @@
+name: Balasore Daily News & Weather Sync
+
+on:
+  schedule:
+    # Runs automatically every day at 06:00 AM IST (00:30 UTC)
+    - cron: '30 0 * * *'
+    # Additional severe weather monitoring check every 6 hours
+    - cron: '30 6,12,18 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: balasore-daily-sync
+  cancel-in-progress: false
+
+jobs:
+  daily-sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      OPENWEATHERMAP_API_KEY: ${{ secrets.OPENWEATHERMAP_API_KEY }}
+      NEWS_API_KEY: ${{ secrets.NEWS_API_KEY }}
+      BALASORE_TIMEZONE: Asia/Kolkata
+      DAILY_CRON_SCHEDULE: '0 6 * * *'
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install optional Python Firebase Admin dependency
+        run: |
+          if [ -f backend/requirements.txt ]; then
+            pip install --no-cache-dir -r backend/requirements.txt || true
+          fi
+
+      - name: Prepare optional Firebase service account file
+        if: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON != '' }}
+        env:
+          FIREBASE_SERVICE_ACCOUNT_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}
+        run: |
+          SA_PATH="${{ runner.temp }}/firebase-service-account.json"
+          printf '%s' "$FIREBASE_SERVICE_ACCOUNT_JSON" > "$SA_PATH"
+          chmod 600 "$SA_PATH"
+          echo "FIREBASE_SERVICE_ACCOUNT_PATH=$SA_PATH" >> "$GITHUB_ENV"
+
+      - name: Run Node.js daily news & weather cron
+        if: ${{ github.event_name == 'workflow_dispatch' || github.event.schedule == '30 0 * * *' }}
+        run: |
+          mkdir -p backend/node-service/data
+          node backend/node-service/run_daily_cron.js --run-once
+
+      - name: Run Python daily news & weather aggregator
+        if: ${{ github.event_name == 'workflow_dispatch' || github.event.schedule == '30 0 * * *' }}
+        run: |
+          mkdir -p backend/data
+          python3 backend/scheduler.py --run-once
+
+      - name: Run Python periodic severe weather alert check
+        if: ${{ github.event.schedule == '30 6,12,18 * * *' }}
+        run: |
+          mkdir -p backend/data
+          python3 backend/scheduler.py --weather-only
+
+      - name: Clean up temporary credentials
+        if: always()
+        run: |
+          if [ -n "${FIREBASE_SERVICE_ACCOUNT_PATH:-}" ] && [ -f "$FIREBASE_SERVICE_ACCOUNT_PATH" ]; then
+            rm -f "$FIREBASE_SERVICE_ACCOUNT_PATH"
+          fi

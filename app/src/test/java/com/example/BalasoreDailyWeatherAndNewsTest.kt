@@ -1,5 +1,7 @@
 package com.example
 
+
+import com.example.core.R
 import com.example.data.parser.BalasoreDailyDataParser
 import com.example.data.service.BalasorePublicNewsWeatherService
 import com.example.data.sync.DailyNewsWeatherSyncWorker

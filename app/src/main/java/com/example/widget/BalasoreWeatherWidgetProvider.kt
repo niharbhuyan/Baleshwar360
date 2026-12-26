@@ -9,7 +9,7 @@ import android.content.Intent
 import android.view.View
 import android.widget.RemoteViews
 import com.example.MainActivity
-import com.example.R
+import com.example.core.R
 import com.example.data.model.AlertSeverity
 import com.example.data.repository.OpenWeatherRepository
 import com.example.data.service.BalasoreOpenWeatherAlertService

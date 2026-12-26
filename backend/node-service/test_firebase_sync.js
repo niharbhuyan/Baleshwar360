@@ -3,6 +3,8 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const {
+  FCM_WEATHER_ALERTS_TOPIC,
+  FCM_DAILY_UPDATES_TOPIC,
   sanitizeSafeId,
   sanitizeHttpUrl,
 } = require('./firebase_news_weather_sync');
@@ -176,13 +178,26 @@ test('createFirebaseNewsWeatherSyncService syncs NewsAPI + OpenWeatherMap to Mon
       firestoreWrites.map((w) => w.collection).sort(),
       ['news', 'weather_alerts', 'weather_snapshots']
     );
-    assert.equal(fcmSent.length, 1);
-    assert.equal(fcmSent[0].topic, FCM_WEATHER_TOPIC);
+    assert.equal(fcmSent.length, 2);
+    assert.deepEqual(
+      fcmSent.map((m) => m.topic).sort(),
+      [FCM_WEATHER_ALERTS_TOPIC, FCM_WEATHER_TOPIC].sort()
+    );
+
+    const dailyRun = await syncService.runSyncCycle({
+      trigger: 'DAILY_CRON_TEST',
+      sendDailyDigestPush: true,
+    });
+    assert.equal(dailyRun.dailyDigestSent, true);
+    assert.equal(dailyRun.dailyDigestMessageId, 'fcm-msg-balasore-001');
+    const dailyMsg = fcmSent.find((m) => m.topic === FCM_DAILY_UPDATES_TOPIC);
+    assert.ok(dailyMsg, 'Expected daily briefing push to balasore_daily_updates');
+    assert.equal(dailyMsg.data.type, 'DAILY_UPDATE');
 
     const mongoNews = mongoStore.queryStoredNews({ limit: 10 });
     assert.equal(mongoNews.articles.length, 1);
     const mongoAlerts = mongoStore.listStoredWeatherAlerts({ limit: 10 });
-    assert.equal(mongoAlerts.alerts.length, 1);
+    assert.equal(mongoAlerts.alerts.length, 2);
 
     const syncedData = syncService.getSyncedData();
     assert.equal(syncedData.collections.news.length, 1);

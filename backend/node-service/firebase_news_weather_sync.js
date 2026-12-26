@@ -8,6 +8,8 @@ const { DatabaseSync } = require('node:sqlite');
 const FIREBASE_PROJECT_ID = 'gen-lang-client-0068979333';
 const FIREBASE_DATABASE_ID = 'ai-studio-android-balasore-011eecca-ad37-48d7-9ed9-0ca2c072c765';
 const FCM_WEATHER_TOPIC = 'balasore_severe_weather';
+const FCM_WEATHER_ALERTS_TOPIC = 'balasore_weather_alerts';
+const FCM_DAILY_UPDATES_TOPIC = 'balasore_daily_updates';
 const DEFAULT_FIREBASE_SYNC_INTERVAL_MS = 15 * 60 * 1000; // 15 minutes
 const DEFAULT_FIREBASE_CRON = '*/15 * * * *';
 
@@ -360,7 +362,11 @@ function createFirebaseNewsWeatherSyncService({
     return true;
   }
 
-  async function runSyncCycle({ trigger = 'AUTO_FIREBASE_SYNC', bypassCache = true } = {}) {
+  async function runSyncCycle({
+    trigger = 'AUTO_FIREBASE_SYNC',
+    bypassCache = true,
+    sendDailyDigestPush = false,
+  } = {}) {
     if (typeof newsFetcher !== 'function' || typeof weatherFetcher !== 'function') {
       throw new Error('Firebase sync service requires both newsFetcher and weatherFetcher');
     }
@@ -494,25 +500,64 @@ function createFirebaseNewsWeatherSyncService({
     }
 
     const severeTrigger = formattedAlerts.find((a) => ['WARNING', 'EMERGENCY'].includes(a.severity));
+    let dailyDigestSent = false;
+    let dailyDigestMessageId = null;
+
     if (severeTrigger && adapters.messagingClient && typeof adapters.messagingClient.send === 'function') {
+      for (const topic of [FCM_WEATHER_TOPIC, FCM_WEATHER_ALERTS_TOPIC]) {
+        try {
+          const msgId = await adapters.messagingClient.send({
+            topic,
+            notification: {
+              title: severeTrigger.headline,
+              body: severeTrigger.description.slice(0, 180),
+            },
+            data: {
+              type: 'SEVERE_WEATHER',
+              channel: 'weather',
+              regionCode: 'BALASORE_ODISHA',
+              severity: severeTrigger.severity,
+              eventType: severeTrigger.eventType,
+              alertId: severeTrigger.alertId,
+            },
+          });
+          if (!fcmMessageId) fcmMessageId = msgId;
+          fcmBroadcastSent = true;
+        } catch (err) {
+          errors.push({ source: `fcm_messaging_${topic}`, message: err.message });
+        }
+      }
+    }
+
+    if (
+      sendDailyDigestPush &&
+      (formattedNews.length > 0 || formattedSnapshot) &&
+      adapters.messagingClient &&
+      typeof adapters.messagingClient.send === 'function'
+    ) {
       try {
-        fcmMessageId = await adapters.messagingClient.send({
-          topic: FCM_WEATHER_TOPIC,
+        const topHeadline = formattedNews[0]?.title || 'Daily Baleshwar civic & coastal briefing is ready.';
+        const tempSummary = formattedSnapshot
+          ? `${formattedSnapshot.temperatureC.toFixed(0)}°C ${formattedSnapshot.conditionSummary}`
+          : 'Weather updated';
+        dailyDigestMessageId = await adapters.messagingClient.send({
+          topic: FCM_DAILY_UPDATES_TOPIC,
           notification: {
-            title: severeTrigger.headline,
-            body: severeTrigger.description.slice(0, 180),
+            title: 'Daily Baleshwar Briefing',
+            body: `${tempSummary} • ${topHeadline}`.slice(0, 200),
           },
           data: {
-            channel: 'weather',
+            type: 'DAILY_UPDATE',
+            channel: 'daily_updates',
             regionCode: 'BALASORE_ODISHA',
-            severity: severeTrigger.severity,
-            eventType: severeTrigger.eventType,
-            alertId: severeTrigger.alertId,
+            headline: topHeadline.slice(0, 160),
+            articlesCount: String(formattedNews.length),
+            temperatureC: formattedSnapshot ? String(formattedSnapshot.temperatureC) : '',
           },
         });
-        fcmBroadcastSent = true;
+        dailyDigestSent = true;
       } catch (err) {
-        errors.push({ source: 'fcm_messaging', message: err.message });
+        errors.push({ source: 'fcm_daily_digest', message: err.message });
       }
     }
 
@@ -532,6 +577,8 @@ function createFirebaseNewsWeatherSyncService({
       firebaseProjectId: FIREBASE_PROJECT_ID,
       firestoreDatabaseId: FIREBASE_DATABASE_ID,
       fcmTopic: FCM_WEATHER_TOPIC,
+      fcmWeatherAlertsTopic: FCM_WEATHER_ALERTS_TOPIC,
+      fcmDailyUpdatesTopic: FCM_DAILY_UPDATES_TOPIC,
       newsSyncedCount: formattedNews.length,
       newsRemoteWrites,
       snapshotSynced: Boolean(formattedSnapshot),
@@ -540,6 +587,8 @@ function createFirebaseNewsWeatherSyncService({
       alertsRemoteWrites,
       fcmBroadcastSent,
       fcmMessageId,
+      dailyDigestSent,
+      dailyDigestMessageId,
       nextRunAt: new Date(nowMs + safeIntervalMs).toISOString(),
       errors,
     };
@@ -686,6 +735,8 @@ module.exports = {
   FIREBASE_PROJECT_ID,
   FIREBASE_DATABASE_ID,
   FCM_WEATHER_TOPIC,
+  FCM_WEATHER_ALERTS_TOPIC,
+  FCM_DAILY_UPDATES_TOPIC,
   DEFAULT_FIREBASE_SYNC_INTERVAL_MS,
   DEFAULT_FIREBASE_CRON,
   sanitizeSafeId,

@@ -8,7 +8,7 @@ import android.content.Context
 import android.content.Intent
 import android.widget.RemoteViews
 import com.example.MainActivity
-import com.example.R
+import com.example.core.R
 import com.example.data.service.ChandipurSafeWalkService
 import java.text.SimpleDateFormat
 import java.util.Date

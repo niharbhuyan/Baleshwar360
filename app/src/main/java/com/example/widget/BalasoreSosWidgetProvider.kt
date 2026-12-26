@@ -9,7 +9,7 @@ import android.content.Intent
 import android.net.Uri
 import android.widget.RemoteViews
 import com.example.MainActivity
-import com.example.R
+import com.example.core.R
 
 /**
  * SOS Home Screen Widget Provider for Baleshwar 360.

@@ -1,5 +1,7 @@
 package com.example.ui.components
 
+
+import com.example.core.R
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.Context

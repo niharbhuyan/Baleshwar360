@@ -55,12 +55,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
-import com.example.R
+import com.example.core.R
 import com.example.util.BalasoreHapticHelper
 import java.util.Locale
 
 @Composable
-internal fun CivicEyeOsmIncidentCalloutCard(
+fun CivicEyeOsmIncidentCalloutCard(
     pin: CivicOsmPinItem,
     distanceMeters: Double? = null,
     onRequestLocation: (() -> Unit)? = null,
@@ -487,7 +487,7 @@ internal fun CivicEyeOsmIncidentCalloutCard(
 }
 
 @Composable
-internal fun CivicEyeOsmLegendPill(
+fun CivicEyeOsmLegendPill(
     modifier: Modifier = Modifier
 ) {
     Surface(

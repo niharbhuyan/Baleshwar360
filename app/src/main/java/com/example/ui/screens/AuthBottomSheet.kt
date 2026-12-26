@@ -69,7 +69,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
-import com.example.R
+import com.example.core.R
 import com.example.data.local.UserEntity
 import com.example.ui.theme.BentoBorder
 import com.example.ui.theme.BentoCardWhite

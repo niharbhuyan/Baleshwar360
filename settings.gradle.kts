@@ -20,4 +20,4 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "Baleshwar 360"
-include(":app")
+include(":app", ":core-db", ":core", ":ui-components", ":ui-features-a", ":ui-features-b")

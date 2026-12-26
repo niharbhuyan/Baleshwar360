@@ -83,7 +83,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.R
+import com.example.core.R
 import com.example.data.model.AppLanguage
 import com.example.data.model.BalasoreForecastDay
 import com.example.data.model.BalasoreForecastHour
@@ -605,7 +605,8 @@ fun CompactWeatherForecastWidget(
                                 modifier = Modifier.padding(bottom = 3.dp)
                             )
                         }
-                        if (!currentWeather.cycloneAlert.isNullOrBlank()) {
+                        val alertText = currentWeather.cycloneAlert
+                        if (!alertText.isNullOrBlank()) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(4.dp)
@@ -617,7 +618,7 @@ fun CompactWeatherForecastWidget(
                                     modifier = Modifier.size(12.dp)
                                 )
                                 Text(
-                                    text = currentWeather.cycloneAlert,
+                                    text = alertText,
                                     style = MaterialTheme.typography.labelSmall,
                                     fontWeight = FontWeight.Bold,
                                     color = colorScheme.error,

@@ -77,10 +77,14 @@ import com.example.BuildConfig
 import com.example.data.local.CivicReportEntity
 import com.example.ui.components.BalasoreDistrictVectorMap
 import com.example.data.maps.BalasoreOfflineTileProvider
+import com.example.data.maps.OpenWeatherRadarLayer
+import com.example.data.maps.OpenWeatherRadarTileEngine
+import com.example.ui.components.PrecipitationRadarOverlayCard
 import com.example.ui.features.map.BalasoreHotspotMediaResolver
 import com.example.ui.features.map.CivicEyeMapFilterState
 import com.example.ui.features.map.CivicEyeStatusFilterBar
 import com.example.ui.features.map.rememberRoomCivicReportsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import java.util.Locale
 
 /**
@@ -116,6 +120,20 @@ fun TourismHotspotsSheet(
 
     var googleMapInstance by remember { mutableStateOf<GoogleMap?>(null) }
     var currentMapType by remember { mutableIntStateOf(GoogleMap.MAP_TYPE_NORMAL) }
+
+    // Live OpenWeatherMap Precipitation Radar Tile Layer State
+    var showPrecipitationRadar by remember { mutableStateOf(false) }
+    var selectedRadarLayer by remember { mutableStateOf(OpenWeatherRadarLayer.PRECIPITATION) }
+    var radarOpacity by remember { mutableFloatStateOf(0.75f) }
+    var radarRefreshNonce by remember { mutableIntStateOf(0) }
+    val radarSnapshot by OpenWeatherRadarTileEngine.snapshot.collectAsStateWithLifecycle()
+    val isOwmKeyConfigured = remember(context) { OpenWeatherRadarTileEngine.isApiKeyConfigured(context) }
+    val radarTileProvider = remember(context, selectedRadarLayer, radarRefreshNonce) {
+        OpenWeatherRadarTileEngine.buildGoogleTileProvider(
+            context = context.applicationContext ?: context,
+            layer = selectedRadarLayer
+        )
+    }
 
     // Selections
     var selectedBusRoute by remember { mutableStateOf<BusRouteOverlay?>(null) }
@@ -230,6 +248,18 @@ fun TourismHotspotsSheet(
                     .zIndex(1f)
             )
         } catch (_: Exception) {}
+
+        // 0b. Live OpenWeatherMap Precipitation / Weather Radar Tile Overlay
+        if (showPrecipitationRadar) {
+            try {
+                map.addTileOverlay(
+                    TileOverlayOptions()
+                        .tileProvider(radarTileProvider)
+                        .transparency((1.0f - radarOpacity).coerceIn(0f, 0.9f))
+                        .zIndex(2f)
+                )
+            } catch (_: Exception) {}
+        }
 
         // 1. Railway corridor & live train markers
         if (showTrains) {
@@ -349,6 +379,10 @@ fun TourismHotspotsSheet(
         selectedCivicReport,
         filteredCivicReports,
         civicFilterState,
+        showPrecipitationRadar,
+        selectedRadarLayer,
+        radarOpacity,
+        radarRefreshNonce,
         googleMapInstance
     ) {
         googleMapInstance?.let { map ->
@@ -770,6 +804,39 @@ fun TourismHotspotsSheet(
                             ),
                             shape = RoundedCornerShape(10.dp)
                         )
+                        // Live OpenWeatherMap Precipitation Radar Toggle
+                        FilterChip(
+                            selected = showPrecipitationRadar,
+                            onClick = {
+                                showPrecipitationRadar = !showPrecipitationRadar
+                                if (showPrecipitationRadar && useVectorEngine && isMapsKeyConfigured) {
+                                    useVectorEngine = false
+                                }
+                            },
+                            modifier = Modifier.testTag("tourism_sheet_precip_radar_toggle"),
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = Icons.Default.Radar,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(15.dp)
+                                )
+                            },
+                            label = {
+                                Text(
+                                    text = if (showPrecipitationRadar) "Radar ON" else "Rain Radar",
+                                    fontSize = 10.5.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = Color(0xFF0284C7),
+                                selectedLabelColor = Color.White,
+                                selectedLeadingIconColor = Color(0xFFBAE6FD),
+                                containerColor = BentoSlate100,
+                                labelColor = BentoSlate700
+                            ),
+                            shape = RoundedCornerShape(10.dp)
+                        )
                     }
 
                     AnimatedVisibility(visible = isCivicEyeVisibleOnMap) {
@@ -782,6 +849,22 @@ fun TourismHotspotsSheet(
                             onToggleResolved = { civicFilterState = civicFilterState.toggleResolved() },
                             tagPrefix = "tourism_sheet_civic_toggle",
                             showHeaderPill = false
+                        )
+                    }
+
+                    AnimatedVisibility(visible = showPrecipitationRadar) {
+                        PrecipitationRadarOverlayCard(
+                            snapshot = radarSnapshot,
+                            isKeyConfigured = isOwmKeyConfigured,
+                            selectedLayer = selectedRadarLayer,
+                            opacity = radarOpacity,
+                            language = language,
+                            onLayerSelected = { selectedRadarLayer = it },
+                            onOpacityChange = { radarOpacity = it },
+                            onRefresh = {
+                                OpenWeatherRadarTileEngine.invalidateCache(context, selectedRadarLayer)
+                                radarRefreshNonce += 1
+                            }
                         )
                     }
                 }

@@ -1119,14 +1119,15 @@ private fun BaleshwarMapPlaceDetailCard(
                     )
                 }
 
-                if (!pin.phone.isNullOrBlank()) {
+                val phoneVal = pin.phone
+                if (!phoneVal.isNullOrBlank()) {
                     OutlinedButton(
                         onClick = {
                             runCatching {
-                                val dialTarget = pin.phone.substringBefore("/").trim()
+                                val dialTarget = phoneVal.substringBefore("/").trim()
                                 context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$dialTarget")))
                             }.onFailure {
-                                Toast.makeText(context, "Phone: ${pin.phone}", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, "Phone: $phoneVal", Toast.LENGTH_SHORT).show()
                             }
                         },
                         shape = RoundedCornerShape(10.dp),

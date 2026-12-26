@@ -100,7 +100,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
-import com.example.R
+import com.example.core.R
 import com.example.data.local.CivicReportEntity
 import com.example.data.model.AppLanguage
 import com.example.data.model.FirestoreUserReport

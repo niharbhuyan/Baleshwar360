@@ -48,7 +48,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import coil.compose.AsyncImage
-import com.example.R
+import com.example.core.R
 import com.example.data.firebase.FirebaseAuthManager
 import com.example.data.local.CivicReportEntity
 import com.example.data.model.AppLanguage

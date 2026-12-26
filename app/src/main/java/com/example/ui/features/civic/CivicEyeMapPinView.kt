@@ -75,7 +75,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import com.example.R
+import com.example.core.R
 import com.example.data.local.CivicReportEntity
 import com.example.data.maps.BalasoreOfflineTileCacheManager
 import com.example.data.maps.BalasoreOsmOfflineTileProvider

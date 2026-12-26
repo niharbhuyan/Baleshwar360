@@ -22,11 +22,15 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.BuildConfig
-import com.example.R
+import com.example.core.R
 import com.example.data.local.CivicReportEntity
 import com.example.data.local.HotspotEntity
 import com.example.data.maps.BalasoreMapsApiKeyManager
 import com.example.data.maps.BalasoreWeatherAlertZone
+import com.example.data.maps.LiveAnimatedRadarGoogleTileProvider
+import com.example.data.maps.OpenWeatherRadarLayer
+import com.example.data.maps.OpenWeatherRadarTileEngine
+import com.example.data.maps.RadarAnimationFrame
 import com.example.data.maps.TourismHotspotSchema
 import com.example.data.maps.toTourismHotspotSchema
 import com.example.data.model.AppLanguage
@@ -41,6 +45,8 @@ import com.google.android.gms.maps.model.LatLng
 import com.google.android.gms.maps.model.LatLngBounds
 import com.google.android.gms.maps.model.Marker
 import com.google.android.gms.maps.model.MarkerOptions
+import com.google.android.gms.maps.model.TileOverlay
+import com.google.android.gms.maps.model.TileOverlayOptions
 
 /**
  * Checks whether a real Google Maps API key is configured via AI Studio Secrets / BuildConfig
@@ -145,6 +151,11 @@ fun BalasoreGoogleTourismMapView(
     selectedCivicReportId: String? = null,
     language: AppLanguage = AppLanguage.ENGLISH,
     mapType: Int = GoogleMap.MAP_TYPE_NORMAL,
+    showPrecipitationRadar: Boolean = false,
+    radarLayer: OpenWeatherRadarLayer = OpenWeatherRadarLayer.PRECIPITATION,
+    radarOpacity: Float = 0.75f,
+    radarRefreshNonce: Int = 0,
+    animatedRadarFrame: RadarAnimationFrame? = null,
     initialCenter: LatLng = LatLng(21.4934, 86.9335),
     initialZoom: Float = 11.2f,
     controller: BalasoreGoogleMapController = remember { BalasoreGoogleMapController() },
@@ -167,6 +178,20 @@ fun BalasoreGoogleTourismMapView(
 
     var googleMapInstance by remember { mutableStateOf<GoogleMap?>(null) }
     var hasInitializedCamera by remember { mutableStateOf(false) }
+    val radarTileProvider = remember(context, radarLayer, radarRefreshNonce) {
+        OpenWeatherRadarTileEngine.buildGoogleTileProvider(
+            context = context.applicationContext ?: context,
+            layer = radarLayer
+        )
+    }
+    val animatedRadarTileProvider = remember(context, animatedRadarFrame?.id) {
+        animatedRadarFrame?.let { frame ->
+            LiveAnimatedRadarGoogleTileProvider(
+                context = context.applicationContext ?: context,
+                frame = frame
+            )
+        }
+    }
 
     val mapView = remember(context) {
         runCatching { MapsInitializer.initialize(context.applicationContext) }
@@ -268,6 +293,21 @@ fun BalasoreGoogleTourismMapView(
             gMap.clear()
             controller.hotspotMarkers.clear()
             controller.civicMarkers.clear()
+
+            // 0. Optional Live Animated Doppler / OpenWeatherMap Precipitation Radar Tile Overlay
+            if (showPrecipitationRadar) {
+                val activeProvider = if (radarLayer == OpenWeatherRadarLayer.PRECIPITATION && animatedRadarTileProvider != null) {
+                    animatedRadarTileProvider
+                } else {
+                    radarTileProvider
+                }
+                gMap.addTileOverlay(
+                    TileOverlayOptions()
+                        .tileProvider(activeProvider)
+                        .transparency((1.0f - radarOpacity).coerceIn(0f, 0.9f))
+                        .zIndex(1.5f)
+                )
+            }
 
             // 1. Optional proximity filter radius ring (5km / 10km / 25km)
             if (radiusCenter != null && radiusKm != null && radiusKm > 0.0) {

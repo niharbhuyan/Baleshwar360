@@ -6,7 +6,6 @@ import java.time.Duration
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
-    alias(libs.plugins.ksp)
     alias(libs.plugins.google.services)
 }
 
@@ -18,8 +17,8 @@ android {
         applicationId = "com.niharsales.baleshwar360"
         minSdk = 24
         targetSdk = 36
-        versionCode = 7
-        versionName = "7.0"
+        versionCode = 8
+        versionName = "8.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
@@ -124,15 +123,12 @@ android {
         release {
             signingConfig = signingConfigs.getByName("release")
             isCrunchPngs = false
-            isMinifyEnabled = true
+            isMinifyEnabled = false
             isShrinkResources = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
-            ndk {
-                debugSymbolLevel = "SYMBOL_TABLE"
-            }
         }
     }
     compileOptions {
@@ -161,54 +157,10 @@ composeCompiler {
 }
 
 dependencies {
-    implementation(libs.androidx.core.ktx)
-    implementation(libs.androidx.lifecycle.runtime.ktx)
-    implementation(libs.androidx.lifecycle.viewmodel.compose)
-    implementation(libs.androidx.lifecycle.runtime.compose)
-    implementation(libs.androidx.activity.compose)
-    implementation(platform(libs.androidx.compose.bom))
-    implementation(libs.androidx.ui)
-    implementation(libs.androidx.ui.graphics)
-    implementation(libs.androidx.ui.tooling.preview)
-    implementation(libs.androidx.material3)
-    implementation(libs.androidx.material.icons.extended)
-    implementation(libs.androidx.room.runtime)
-    implementation(libs.androidx.room.ktx)
-    ksp(libs.androidx.room.compiler)
-    implementation(libs.play.services.ads)
-    implementation(libs.play.app.update)
-    implementation(libs.play.app.update.ktx)
-    implementation(libs.play.review)
-    implementation(libs.play.review.ktx)
-    implementation(libs.coil.compose)
-    implementation(libs.retrofit)
-    implementation(libs.retrofit.converter.moshi)
-    implementation(libs.okhttp)
-    implementation(libs.okhttp.logging)
-    implementation(libs.moshi)
-    implementation(libs.moshi.kotlin)
-    implementation(libs.androidx.work.runtime.ktx)
-    implementation(platform(libs.firebase.bom))
-    implementation(libs.firebase.ai)
-    implementation(libs.firebase.appcheck.recaptcha)
-    implementation(libs.firebase.appcheck.debug)
-    implementation(libs.firebase.auth)
-    implementation(libs.firebase.firestore)
-    implementation(libs.firebase.analytics)
-    implementation(libs.firebase.messaging)
-    implementation(libs.androidx.credentials)
-    implementation(libs.androidx.credentials.play.services.auth)
-    implementation(libs.googleid)
-    implementation(libs.play.services.maps)
-    implementation(libs.kotlinx.coroutines.play.services)
-    implementation(libs.mlkit.barcode.scanning)
-    // Unused CameraX dependencies commented out to speed up builds and reduce APK size
-    // implementation(libs.camera.camera2)
-    // implementation(libs.camera.lifecycle)
-    // implementation(libs.camera.view)
-    implementation(libs.play.services.code.scanner)
-    implementation(libs.osmdroid.android)
-    implementation(libs.zxing.core)
+    implementation(project(":core"))
+    implementation(project(":ui-components"))
+    implementation(project(":ui-features-a"))
+    implementation(project(":ui-features-b"))
 
     testImplementation(libs.junit)
     testImplementation(libs.mockito.core)
@@ -232,47 +184,13 @@ tasks.withType<Test> {
 
 tasks.configureEach {
     if (
-        (name.startsWith("merge") && name.contains("Dex", ignoreCase = true)) ||
-        name.startsWith("dexBuilder") ||
         name.startsWith("package") ||
         name.startsWith("bundle") ||
         name.startsWith("sign") ||
         name.startsWith("minify") ||
-        name.startsWith("shrink") ||
-        name.contains("ArtProfile", ignoreCase = true)
+        name.startsWith("shrink")
     ) {
-        outputs.doNotCacheIf("Avoid slow tar-packing of large DEX/APK/AAB outputs into local build cache") { true }
-    }
-}
-
-tasks.matching { it.name == "extractReleaseNativeSymbolTables" }.configureEach {
-    val mergedDir = layout.buildDirectory
-        .dir("intermediates/merged_native_libs/release/mergeReleaseNativeLibs/out/lib")
-        .get()
-        .asFile
-    val outDir = layout.buildDirectory
-        .dir("intermediates/native_symbol_tables/release/extractReleaseNativeSymbolTables/out")
-        .get()
-        .asFile
-    outputs.upToDateWhen {
-        val hasMergedSos = mergedDir.exists() && mergedDir.walkTopDown().any { it.isFile && it.extension == "so" }
-        if (!hasMergedSos) {
-            true
-        } else {
-            outDir.exists() && outDir.walkTopDown().any { it.isFile && it.name.endsWith(".so.sym") }
-        }
-    }
-    doLast {
-        val existingSymbols = outDir.exists() && outDir.walkTopDown().any { it.isFile && it.name.endsWith(".so.sym") }
-        if (!existingSymbols && mergedDir.exists()) {
-            mergedDir.listFiles()?.filter { it.isDirectory }?.forEach { abiDir ->
-                val targetAbiDir = outDir.resolve(abiDir.name)
-                abiDir.listFiles()?.filter { it.isFile && it.extension == "so" }?.forEach { soFile ->
-                    targetAbiDir.mkdirs()
-                    soFile.copyTo(targetAbiDir.resolve("${soFile.name}.sym"), overwrite = true)
-                }
-            }
-        }
+        outputs.doNotCacheIf("Avoid slow tar-packing of large APK/AAB outputs into local build cache") { true }
     }
 }
 

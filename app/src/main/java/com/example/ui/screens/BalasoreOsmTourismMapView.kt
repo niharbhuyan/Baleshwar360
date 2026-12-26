@@ -138,11 +138,25 @@ import com.example.data.maps.OfflineHotspotRoute
 import com.example.ui.components.OfflineHotspotNavigationHud
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.NearMe
+import androidx.compose.material.icons.filled.Radar
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.data.maps.AnimatedRadarFrameEngine
+import com.example.data.maps.AnimatedRadarOsmHelper
+import com.example.data.maps.AnimatedRadarOsmTileProvider
+import com.example.data.maps.HotspotPulseAnchor
+import com.example.data.maps.HotspotRadarPulseOverlay
+import com.example.data.maps.OpenWeatherRadarLayer
+import com.example.data.maps.OpenWeatherRadarOsmHelper
+import com.example.data.maps.OpenWeatherRadarOsmTileProvider
+import com.example.data.maps.OpenWeatherRadarTileEngine
+import com.example.ui.components.FloatingAnimatedRadarTogglePill
+import com.example.ui.components.PrecipitationRadarOverlayCard
 import com.example.data.remote.LiveCityBusDto
 import com.example.data.repository.LocalTransportRepository
 import kotlinx.coroutines.delay
+import org.osmdroid.views.overlay.TilesOverlay
 import java.util.Locale
 
 /**
@@ -196,6 +210,72 @@ fun BalasoreOsmTourismMapView(
     var showDetailSheet by remember { mutableStateOf(true) }
     var reviewModalSpot by remember { mutableStateOf<TouristLocationItem?>(null) }
     var mapViewInstance by remember { mutableStateOf<MapView?>(null) }
+
+    // Live Animated Doppler (RainViewer) + OpenWeatherMap Precipitation Radar Overlay State
+    var showPrecipitationRadar by remember { mutableStateOf(false) }
+    var selectedRadarLayer by remember { mutableStateOf(OpenWeatherRadarLayer.PRECIPITATION) }
+    var radarOpacity by remember { mutableFloatStateOf(0.75f) }
+    var radarRefreshNonce by remember { mutableIntStateOf(0) }
+    var isRadarPlaying by remember { mutableStateOf(true) }
+    var radarFrameIndex by remember { mutableIntStateOf(0) }
+    val radarSnapshot by OpenWeatherRadarTileEngine.snapshot.collectAsStateWithLifecycle()
+    val animatedRadarSnapshot by AnimatedRadarFrameEngine.snapshot.collectAsStateWithLifecycle()
+    val isOwmKeyConfigured = remember(context) { OpenWeatherRadarTileEngine.isApiKeyConfigured(context) }
+    var radarOsmOverlay by remember { mutableStateOf<TilesOverlay?>(null) }
+    var animatedRadarOsmOverlay by remember { mutableStateOf<TilesOverlay?>(null) }
+    val hotspotPulseOverlay = remember { HotspotRadarPulseOverlay() }
+
+    val activeRadarFrame = animatedRadarSnapshot.frames.getOrNull(
+        if (animatedRadarSnapshot.frames.isNotEmpty()) {
+            radarFrameIndex.coerceIn(0, animatedRadarSnapshot.frames.lastIndex)
+        } else 0
+    )
+
+    val radarOsmTileProvider = remember(context, selectedRadarLayer, radarRefreshNonce) {
+        OpenWeatherRadarOsmTileProvider(
+            rawContext = context.applicationContext ?: context,
+            layer = selectedRadarLayer,
+            onTileLoaded = { mapViewInstance?.invalidate() }
+        )
+    }
+    val animatedRadarOsmTileProvider = remember(context, radarRefreshNonce) {
+        AnimatedRadarOsmTileProvider(
+            rawContext = context.applicationContext ?: context,
+            onTileLoaded = { mapViewInstance?.invalidate() }
+        )
+    }
+
+    LaunchedEffect(showPrecipitationRadar, radarRefreshNonce) {
+        if (showPrecipitationRadar) {
+            AnimatedRadarFrameEngine.ensureFramesLoaded(
+                context = context,
+                forceRefresh = radarRefreshNonce > 0
+            )
+        }
+    }
+
+    LaunchedEffect(showPrecipitationRadar, isRadarPlaying, selectedRadarLayer, animatedRadarSnapshot.frames.size) {
+        if (showPrecipitationRadar &&
+            isRadarPlaying &&
+            selectedRadarLayer == OpenWeatherRadarLayer.PRECIPITATION &&
+            animatedRadarSnapshot.frames.size > 1
+        ) {
+            while (true) {
+                delay(950L)
+                radarFrameIndex = (radarFrameIndex + 1) % animatedRadarSnapshot.frames.size
+            }
+        }
+    }
+
+    DisposableEffect(radarOsmTileProvider, animatedRadarOsmTileProvider) {
+        onDispose {
+            runCatching {
+                hotspotPulseOverlay.onDetach(mapViewInstance)
+                radarOsmTileProvider.detach()
+                animatedRadarOsmTileProvider.detach()
+            }
+        }
+    }
 
     // Automatically pre-cache all Balasore tourism hotspots on launch for smooth unstable-network panning
     LaunchedEffect(Unit) {
@@ -590,6 +670,75 @@ fun BalasoreOsmTourismMapView(
                         map.overlays.add(0, vectorLayerOverlay)
                     }
 
+                    // Live Animated Doppler (RainViewer) or OpenWeatherMap radar overlay beneath markers
+                    val useAnimatedDoppler = showPrecipitationRadar &&
+                        selectedRadarLayer == OpenWeatherRadarLayer.PRECIPITATION &&
+                        activeRadarFrame != null
+                    if (useAnimatedDoppler) {
+                        radarOsmOverlay = OpenWeatherRadarOsmHelper.syncOverlayOnMap(
+                            mapView = map,
+                            existingOverlay = radarOsmOverlay,
+                            isEnabled = false,
+                            opacity = radarOpacity,
+                            isOfflineOnly = isOfflineOnly,
+                            provider = radarOsmTileProvider
+                        )
+                        animatedRadarOsmOverlay = AnimatedRadarOsmHelper.syncOverlayOnMap(
+                            mapView = map,
+                            existingOverlay = animatedRadarOsmOverlay,
+                            isEnabled = true,
+                            frame = activeRadarFrame,
+                            opacity = radarOpacity,
+                            isOfflineOnly = isOfflineOnly,
+                            provider = animatedRadarOsmTileProvider
+                        )
+                    } else {
+                        animatedRadarOsmOverlay = AnimatedRadarOsmHelper.syncOverlayOnMap(
+                            mapView = map,
+                            existingOverlay = animatedRadarOsmOverlay,
+                            isEnabled = false,
+                            frame = null,
+                            opacity = radarOpacity,
+                            isOfflineOnly = isOfflineOnly,
+                            provider = animatedRadarOsmTileProvider
+                        )
+                        radarOsmOverlay = OpenWeatherRadarOsmHelper.syncOverlayOnMap(
+                            mapView = map,
+                            existingOverlay = radarOsmOverlay,
+                            isEnabled = showPrecipitationRadar,
+                            opacity = radarOpacity,
+                            isOfflineOnly = isOfflineOnly,
+                            provider = radarOsmTileProvider
+                        )
+                    }
+
+                    // Pulsing radar rings & subtle damped entry bounce on tourist hotspot markers
+                    hotspotPulseOverlay.isEnabled = showTourismLayer
+                    hotspotPulseOverlay.setAnchors(
+                        if (showTourismLayer) {
+                            filteredSpots.map { spot ->
+                                val color = when (spot.categoryGroup) {
+                                    "BEACH" -> android.graphics.Color.rgb(2, 132, 199)
+                                    "TEMPLE" -> android.graphics.Color.rgb(217, 119, 6)
+                                    "PICNIC" -> android.graphics.Color.rgb(22, 163, 74)
+                                    "NATURE" -> android.graphics.Color.rgb(16, 185, 129)
+                                    else -> android.graphics.Color.rgb(99, 102, 241)
+                                }
+                                HotspotPulseAnchor(
+                                    id = spot.id,
+                                    geoPoint = GeoPoint(spot.latitude, spot.longitude),
+                                    colorArgb = color,
+                                    isSelected = selectedSpot?.id == spot.id && selectedCivicReport == null
+                                )
+                            }
+                        } else {
+                            emptyList()
+                        }
+                    )
+                    if (!map.overlays.contains(hotspotPulseOverlay)) {
+                        map.overlays.add(hotspotPulseOverlay)
+                    }
+
                     updateOsmMarkers(
                         mapView = map,
                         spots = filteredSpots,
@@ -605,6 +754,7 @@ fun BalasoreOsmTourismMapView(
                             selectedCivicReport = null
                             selectedLiveBus = null
                             showDetailSheet = true
+                            hotspotPulseOverlay.triggerBounce(spot.id)
                             map.controller.animateTo(GeoPoint(spot.latitude, spot.longitude))
                         },
                         onCivicReportClick = { report ->
@@ -886,6 +1036,38 @@ fun BalasoreOsmTourismMapView(
                     )
 
                     FilterChip(
+                        selected = showPrecipitationRadar,
+                        onClick = { showPrecipitationRadar = !showPrecipitationRadar },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = Icons.Default.Radar,
+                                contentDescription = null,
+                                modifier = Modifier.size(15.dp)
+                            )
+                        },
+                        label = {
+                            Text(
+                                text = if (language == AppLanguage.ODIA) {
+                                    if (showPrecipitationRadar) "ବର୍ଷା ରାଡାର୍: ଚାଲୁ" else "ବର୍ଷା ରାଡାର୍"
+                                } else {
+                                    if (showPrecipitationRadar) "Rain Radar: ON" else "Rain Radar"
+                                },
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        },
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = Color(0xFF0284C7),
+                            selectedLabelColor = Color.White,
+                            selectedLeadingIconColor = Color(0xFFBAE6FD),
+                            containerColor = Color(0xFFE0F2FE),
+                            labelColor = Color(0xFF0369A1)
+                        ),
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier.testTag("osm_toggle_precip_radar_layer")
+                    )
+
+                    FilterChip(
                         selected = isDarkMapStyle,
                         onClick = {
                             isDarkMapStyle = !isDarkMapStyle
@@ -909,6 +1091,40 @@ fun BalasoreOsmTourismMapView(
                         ),
                         shape = RoundedCornerShape(10.dp),
                         modifier = Modifier.testTag("osm_toggle_dark_map_style")
+                    )
+                }
+
+                // Live Animated Doppler & OpenWeatherMap Precipitation Radar HUD Card
+                AnimatedVisibility(visible = showPrecipitationRadar) {
+                    PrecipitationRadarOverlayCard(
+                        snapshot = radarSnapshot,
+                        isKeyConfigured = isOwmKeyConfigured,
+                        selectedLayer = selectedRadarLayer,
+                        opacity = radarOpacity,
+                        language = language,
+                        onLayerSelected = { layer ->
+                            selectedRadarLayer = layer
+                            radarOsmOverlay = null
+                            animatedRadarOsmOverlay = null
+                        },
+                        onOpacityChange = { radarOpacity = it },
+                        onRefresh = {
+                            OpenWeatherRadarTileEngine.invalidateCache(context, selectedRadarLayer)
+                            AnimatedRadarFrameEngine.invalidateCache(context)
+                            radarOsmOverlay = null
+                            animatedRadarOsmOverlay = null
+                            radarRefreshNonce += 1
+                            mapViewInstance?.invalidate()
+                        },
+                        animatedSnapshot = animatedRadarSnapshot,
+                        activeFrameIndex = radarFrameIndex,
+                        isPlayingLoop = isRadarPlaying,
+                        onTogglePlayLoop = { isRadarPlaying = !isRadarPlaying },
+                        onSelectFrameIndex = { idx ->
+                            isRadarPlaying = false
+                            radarFrameIndex = idx
+                        },
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
                     )
                 }
 
@@ -1065,6 +1281,22 @@ fun BalasoreOsmTourismMapView(
                     }
                 }
             }
+
+            // Floating one-tap live animated precipitation radar toggle directly on the map canvas
+            FloatingAnimatedRadarTogglePill(
+                isEnabled = showPrecipitationRadar,
+                isPlaying = isRadarPlaying,
+                activeFrameLabel = activeRadarFrame?.relativeLabel,
+                language = language,
+                onToggle = { showPrecipitationRadar = !showPrecipitationRadar },
+                testTag = "osm_tourism_floating_radar_pill",
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .padding(
+                        start = 12.dp,
+                        bottom = if (showDetailSheet && (selectedSpot != null || selectedCivicReport != null || selectedLiveBus != null)) 225.dp else 18.dp
+                    )
+            )
 
             // Bottom Selected Spot Detail Card
             AnimatedVisibility(
@@ -1484,6 +1716,7 @@ private fun updateOsmMarkers(
     if (showTourism) {
         for (spot in spots) {
             val marker = Marker(mapView).apply {
+                id = spot.id
                 position = GeoPoint(spot.latitude, spot.longitude)
                 title = if (language == AppLanguage.ODIA) spot.nameOr else spot.nameEn
                 snippet = "${spot.categoryEn} • ⭐ ${spot.rating}"

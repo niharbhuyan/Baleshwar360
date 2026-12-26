@@ -86,6 +86,14 @@ DEFAULT_NEWS_RSS_FEEDS: Tuple[Tuple[str, str], ...] = (
         "Google News Balasore Odia",
         "https://news.google.com/rss/search?q=%E0%AC%AC%E0%AC%BE%E0%AC%B2%E0%AD%87%E0%AC%B6%E0%AD%8D%E0%AC%B5%E0%AC%B0&hl=or&gl=IN&ceid=IN:or",
     ),
+    (
+        "Sambad English Odisha",
+        "https://sambadenglish.com/feed/",
+    ),
+    (
+        "Pragativadi Odisha",
+        "https://pragativadi.com/feed/",
+    ),
 )
 
 

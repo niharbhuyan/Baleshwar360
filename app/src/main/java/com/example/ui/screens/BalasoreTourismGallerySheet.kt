@@ -97,7 +97,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
-import com.example.R
+import com.example.core.R
 import com.example.data.local.ItineraryItemEntity
 import com.example.data.model.AppLanguage
 import com.example.data.model.Hotspot

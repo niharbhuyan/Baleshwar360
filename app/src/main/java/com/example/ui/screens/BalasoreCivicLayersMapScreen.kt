@@ -99,7 +99,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import com.example.R
+import com.example.core.R
 import com.example.data.local.CivicReportEntity
 import com.example.data.maps.BalasoreOfflineTileCacheManager
 import com.example.data.maps.BalasoreOsmOfflineTileProvider
@@ -115,6 +115,21 @@ import org.osmdroid.views.MapView
 import org.osmdroid.views.overlay.MapEventsOverlay
 import org.osmdroid.views.overlay.Marker
 import org.osmdroid.views.overlay.ScaleBarOverlay
+import androidx.compose.material.icons.filled.Radar
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.data.maps.AnimatedRadarFrameEngine
+import com.example.data.maps.AnimatedRadarOsmHelper
+import com.example.data.maps.AnimatedRadarOsmTileProvider
+import com.example.data.maps.OpenWeatherRadarLayer
+import com.example.data.maps.OpenWeatherRadarOsmHelper
+import com.example.data.maps.OpenWeatherRadarOsmTileProvider
+import com.example.data.maps.OpenWeatherRadarTileEngine
+import com.example.ui.components.FloatingAnimatedRadarTogglePill
+import com.example.ui.components.PrecipitationRadarOverlayCard
+import kotlinx.coroutines.delay
+import org.osmdroid.views.overlay.TilesOverlay
 import org.osmdroid.views.overlay.compass.CompassOverlay
 import org.osmdroid.views.overlay.compass.InternalCompassOrientationProvider
 import java.util.Locale
@@ -164,6 +179,68 @@ fun BalasoreCivicLayersMapScreen(
     var selectedPinId by remember { mutableStateOf<String?>(null) }
     var mapViewRef by remember { mutableStateOf<MapView?>(null) }
     var hasAutoFitted by remember { mutableStateOf(false) }
+
+    // Live Animated Doppler (RainViewer) + OpenWeatherMap Precipitation Radar Tile Layer State
+    var showPrecipitationRadar by remember { mutableStateOf(false) }
+    var selectedRadarLayer by remember { mutableStateOf(OpenWeatherRadarLayer.PRECIPITATION) }
+    var radarOpacity by remember { mutableFloatStateOf(0.75f) }
+    var radarRefreshNonce by remember { mutableIntStateOf(0) }
+    var isRadarPlaying by remember { mutableStateOf(true) }
+    var radarFrameIndex by remember { mutableIntStateOf(0) }
+    val radarSnapshot by OpenWeatherRadarTileEngine.snapshot.collectAsStateWithLifecycle()
+    val animatedRadarSnapshot by AnimatedRadarFrameEngine.snapshot.collectAsStateWithLifecycle()
+    val isOwmKeyConfigured = remember(context) { OpenWeatherRadarTileEngine.isApiKeyConfigured(context) }
+    var radarOsmOverlay by remember { mutableStateOf<TilesOverlay?>(null) }
+    var animatedRadarOsmOverlay by remember { mutableStateOf<TilesOverlay?>(null) }
+    val activeRadarFrame = animatedRadarSnapshot.frames.getOrNull(
+        if (animatedRadarSnapshot.frames.isNotEmpty()) {
+            radarFrameIndex.coerceIn(0, animatedRadarSnapshot.frames.lastIndex)
+        } else 0
+    )
+
+    LaunchedEffect(showPrecipitationRadar, radarRefreshNonce) {
+        if (showPrecipitationRadar) {
+            AnimatedRadarFrameEngine.ensureFramesLoaded(
+                context = context,
+                forceRefresh = radarRefreshNonce > 0
+            )
+        }
+    }
+
+    LaunchedEffect(showPrecipitationRadar, isRadarPlaying, selectedRadarLayer, animatedRadarSnapshot.frames.size) {
+        if (showPrecipitationRadar &&
+            isRadarPlaying &&
+            selectedRadarLayer == OpenWeatherRadarLayer.PRECIPITATION &&
+            animatedRadarSnapshot.frames.size > 1
+        ) {
+            while (true) {
+                delay(950L)
+                radarFrameIndex = (radarFrameIndex + 1) % animatedRadarSnapshot.frames.size
+            }
+        }
+    }
+
+    val radarOsmTileProvider = remember(context, selectedRadarLayer, radarRefreshNonce) {
+        OpenWeatherRadarOsmTileProvider(
+            rawContext = context.applicationContext ?: context,
+            layer = selectedRadarLayer,
+            onTileLoaded = { mapViewRef?.invalidate() }
+        )
+    }
+    val animatedRadarOsmTileProvider = remember(context, radarRefreshNonce) {
+        AnimatedRadarOsmTileProvider(
+            rawContext = context.applicationContext ?: context,
+            onTileLoaded = { mapViewRef?.invalidate() }
+        )
+    }
+    DisposableEffect(radarOsmTileProvider, animatedRadarOsmTileProvider) {
+        onDispose {
+            runCatching {
+                radarOsmTileProvider.detach()
+                animatedRadarOsmTileProvider.detach()
+            }
+        }
+    }
 
     // Real device GPS location for computing distance from user's current location
     var userLocation by remember {
@@ -505,7 +582,58 @@ fun BalasoreCivicLayersMapScreen(
                 },
                 update = { map ->
                     map.setUseDataConnection(!isOfflineOnly)
-                    // Replace only Marker overlays while preserving Compass, ScaleBar & MapEventsOverlay
+                    // Sync live Animated Doppler (RainViewer) or OpenWeatherMap radar overlay under markers
+                    val useAnimatedDoppler = showPrecipitationRadar &&
+                        selectedRadarLayer == OpenWeatherRadarLayer.PRECIPITATION &&
+                        activeRadarFrame != null
+                    if (useAnimatedDoppler) {
+                        radarOsmOverlay = OpenWeatherRadarOsmHelper.syncOverlayOnMap(
+                            mapView = map,
+                            existingOverlay = radarOsmOverlay,
+                            isEnabled = false,
+                            opacity = radarOpacity,
+                            isOfflineOnly = isOfflineOnly,
+                            provider = radarOsmTileProvider
+                        )
+                        val prevAnim = animatedRadarOsmOverlay
+                        val nextAnim = AnimatedRadarOsmHelper.syncOverlayOnMap(
+                            mapView = map,
+                            existingOverlay = prevAnim,
+                            isEnabled = true,
+                            frame = activeRadarFrame,
+                            opacity = radarOpacity,
+                            isOfflineOnly = isOfflineOnly,
+                            provider = animatedRadarOsmTileProvider
+                        )
+                        if (prevAnim != null && prevAnim !== nextAnim) {
+                            map.overlays.remove(prevAnim)
+                        }
+                        animatedRadarOsmOverlay = nextAnim
+                    } else {
+                        animatedRadarOsmOverlay = AnimatedRadarOsmHelper.syncOverlayOnMap(
+                            mapView = map,
+                            existingOverlay = animatedRadarOsmOverlay,
+                            isEnabled = false,
+                            frame = null,
+                            opacity = radarOpacity,
+                            isOfflineOnly = isOfflineOnly,
+                            provider = animatedRadarOsmTileProvider
+                        )
+                        val prevOverlay = radarOsmOverlay
+                        val nextOverlay = OpenWeatherRadarOsmHelper.syncOverlayOnMap(
+                            mapView = map,
+                            existingOverlay = prevOverlay,
+                            isEnabled = showPrecipitationRadar,
+                            opacity = radarOpacity,
+                            isOfflineOnly = isOfflineOnly,
+                            provider = radarOsmTileProvider
+                        )
+                        if (prevOverlay != null && prevOverlay !== nextOverlay) {
+                            map.overlays.remove(prevOverlay)
+                        }
+                        radarOsmOverlay = nextOverlay
+                    }
+                    // Replace only Marker overlays while preserving Compass, ScaleBar, Radar & MapEventsOverlay
                     map.overlays.removeAll { it is Marker }
 
                     userLocation?.let { (uLat, uLng) ->
@@ -564,6 +692,49 @@ fun BalasoreCivicLayersMapScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier.testTag("civic_layers_quick_bar")
                 ) {
+                    item(key = "OWM_PRECIP_RADAR") {
+                        FilterChip(
+                            selected = showPrecipitationRadar,
+                            onClick = {
+                                BalasoreHapticHelper.vibrateButtonClick(context)
+                                showPrecipitationRadar = !showPrecipitationRadar
+                            },
+                            label = {
+                                Text(
+                                    text = if (isOdia) {
+                                        if (showPrecipitationRadar) "ବର୍ଷା ରାଡାର୍: ଚାଲୁ" else "ବର୍ଷା ରାଡାର୍"
+                                    } else {
+                                        if (showPrecipitationRadar) "Rain Radar: ON" else "Rain Radar"
+                                    },
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = Icons.Default.Radar,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            },
+                            colors = FilterChipDefaults.filterChipColors(
+                                containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
+                                labelColor = MaterialTheme.colorScheme.onSurface,
+                                selectedContainerColor = Color(0xFF0284C7),
+                                selectedLabelColor = Color.White,
+                                selectedLeadingIconColor = Color(0xFFBAE6FD)
+                            ),
+                            border = FilterChipDefaults.filterChipBorder(
+                                enabled = true,
+                                selected = showPrecipitationRadar,
+                                borderColor = Color(0xFF0284C7).copy(alpha = 0.55f),
+                                selectedBorderColor = Color(0xFF0284C7)
+                            ),
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .testTag("civic_layers_precip_radar_toggle")
+                        )
+                    }
                     items(CivicIncidentLayer.entries, key = { it.name }) { layer ->
                         val isOn = layer in enabledLayers
                         val count = countsByLayer[layer] ?: 0
@@ -713,7 +884,62 @@ fun BalasoreCivicLayersMapScreen(
                         }
                     }
                 }
+
+                // Live Animated Doppler & OpenWeatherMap Precipitation Radar HUD Card
+                AnimatedVisibility(visible = showPrecipitationRadar) {
+                    PrecipitationRadarOverlayCard(
+                        snapshot = radarSnapshot,
+                        isKeyConfigured = isOwmKeyConfigured,
+                        selectedLayer = selectedRadarLayer,
+                        opacity = radarOpacity,
+                        language = language,
+                        onLayerSelected = { layer ->
+                            selectedRadarLayer = layer
+                            radarOsmOverlay?.let { mapViewRef?.overlays?.remove(it) }
+                            radarOsmOverlay = null
+                            animatedRadarOsmOverlay?.let { mapViewRef?.overlays?.remove(it) }
+                            animatedRadarOsmOverlay = null
+                        },
+                        onOpacityChange = { radarOpacity = it },
+                        onRefresh = {
+                            OpenWeatherRadarTileEngine.invalidateCache(context, selectedRadarLayer)
+                            AnimatedRadarFrameEngine.invalidateCache(context)
+                            radarOsmOverlay?.let { mapViewRef?.overlays?.remove(it) }
+                            radarOsmOverlay = null
+                            animatedRadarOsmOverlay?.let { mapViewRef?.overlays?.remove(it) }
+                            animatedRadarOsmOverlay = null
+                            radarRefreshNonce += 1
+                            mapViewRef?.invalidate()
+                        },
+                        animatedSnapshot = animatedRadarSnapshot,
+                        activeFrameIndex = radarFrameIndex,
+                        isPlayingLoop = isRadarPlaying,
+                        onTogglePlayLoop = { isRadarPlaying = !isRadarPlaying },
+                        onSelectFrameIndex = { idx ->
+                            isRadarPlaying = false
+                            radarFrameIndex = idx
+                        },
+                        modifier = Modifier.padding(horizontal = 12.dp)
+                    )
+                }
             }
+
+            // Floating one-tap live animated precipitation radar toggle directly on the map canvas
+            FloatingAnimatedRadarTogglePill(
+                isEnabled = showPrecipitationRadar,
+                isPlaying = isRadarPlaying,
+                activeFrameLabel = activeRadarFrame?.relativeLabel,
+                language = language,
+                onToggle = {
+                    BalasoreHapticHelper.vibrateButtonClick(context)
+                    showPrecipitationRadar = !showPrecipitationRadar
+                },
+                testTag = "civic_map_floating_radar_pill",
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .navigationBarsPadding()
+                    .padding(start = 12.dp, bottom = if (selectedPin != null) 210.dp else 18.dp)
+            )
 
             // Right-edge floating map controls (Zoom In / Zoom Out / Fit All / Recenter Balasore)
             Column(

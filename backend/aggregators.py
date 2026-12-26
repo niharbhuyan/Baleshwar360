@@ -743,6 +743,8 @@ class AggregationSummary:
     alerts_expired: int
     firestore_synced: bool
     errors: List[str]
+    fcm_daily_sent: bool = False
+    fcm_weather_alerts_sent: int = 0
 
 
 class BalasoreAggregationService:
@@ -790,10 +792,21 @@ class BalasoreAggregationService:
 
             alerts_expired = self.db.deactivate_expired_alerts()
 
+            fcm_daily_sent = False
+            fcm_weather_alerts_sent = 0
             try:
                 firestore_synced = self.firestore_sync.sync_all(articles, snapshots, alerts)
+                if firestore_synced and hasattr(self.firestore_sync, "dispatch_fcm_updates"):
+                    fcm_res = self.firestore_sync.dispatch_fcm_updates(
+                        articles,
+                        snapshots,
+                        alerts,
+                        send_daily_digest=trigger_type in {"SCHEDULED_DAILY", "MANUAL", "CLI_DAILY_CRON"},
+                    )
+                    fcm_daily_sent = bool(fcm_res.get("daily_digest_sent", False))
+                    fcm_weather_alerts_sent = int(fcm_res.get("weather_alerts_sent", 0))
             except Exception as fs_exc:
-                msg = f"Firestore sync skipped/failed: {fs_exc}"
+                msg = f"Firestore/FCM sync skipped/failed: {fs_exc}"
                 logger.warning(msg)
                 all_errors.append(msg)
 
@@ -823,6 +836,8 @@ class BalasoreAggregationService:
                 alerts_expired=alerts_expired,
                 firestore_synced=firestore_synced,
                 errors=all_errors,
+                fcm_daily_sent=fcm_daily_sent,
+                fcm_weather_alerts_sent=fcm_weather_alerts_sent,
             )
         except Exception as exc:
             logger.exception("Unhandled aggregation error")
@@ -857,10 +872,19 @@ class BalasoreAggregationService:
 
             alerts_expired = self.db.deactivate_expired_alerts()
 
+            fcm_weather_alerts_sent = 0
             try:
                 firestore_synced = self.firestore_sync.sync_all([], snapshots, alerts)
+                if firestore_synced and hasattr(self.firestore_sync, "dispatch_fcm_updates"):
+                    fcm_res = self.firestore_sync.dispatch_fcm_updates(
+                        [],
+                        snapshots,
+                        alerts,
+                        send_daily_digest=False,
+                    )
+                    fcm_weather_alerts_sent = int(fcm_res.get("weather_alerts_sent", 0))
             except Exception as fs_exc:
-                msg = redact_secrets(f"Firestore weather sync skipped/failed: {fs_exc}")
+                msg = redact_secrets(f"Firestore/FCM weather sync skipped/failed: {fs_exc}")
                 logger.warning(msg)
                 all_errors.append(msg)
 
@@ -890,6 +914,8 @@ class BalasoreAggregationService:
                 alerts_expired=alerts_expired,
                 firestore_synced=firestore_synced,
                 errors=all_errors,
+                fcm_daily_sent=False,
+                fcm_weather_alerts_sent=fcm_weather_alerts_sent,
             )
         except Exception as exc:
             logger.exception("Unhandled weather polling error")

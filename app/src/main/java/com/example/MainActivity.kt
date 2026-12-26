@@ -1,5 +1,7 @@
 package com.example
 
+
+import com.example.core.R
 import android.app.Activity
 import android.net.Uri
 import android.os.Bundle
@@ -314,6 +316,22 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        com.example.data.firebase.CoreModuleBridges.onSyncOfflinePack = { ctx ->
+            com.example.ui.components.BalasoreOfflineAccessManager.syncOfflinePackWhenOnline(ctx)
+        }
+        com.example.data.firebase.CoreModuleBridges.onRegisterSubmittedReview = { ctx, dbId, tType, tId, tTitle, uId, uName, rating, comment ->
+            com.example.ui.features.admin.ContentModerationRepository.registerSubmittedReview(
+                context = ctx,
+                reviewDbId = dbId,
+                targetType = tType,
+                targetId = tId,
+                targetTitle = tTitle,
+                userId = uId,
+                userName = uName,
+                rating = rating,
+                comment = comment
+            )
+        }
         com.example.data.firebase.configureAppCheck(this, intent)
         viewModel.preloadLocalPreferences(applicationContext)
         enableEdgeToEdge()
@@ -393,7 +411,10 @@ class MainActivity : ComponentActivity() {
                         com.example.widget.BalasoreFloodGaugeWidgetProvider.updateAllWidgets(appCtx)
                         com.example.data.notification.DailyNewsDigestManager.createNotificationChannel(appCtx)
                         if (com.example.data.notification.DailyNewsDigestManager.isDigestEnabled(appCtx)) {
-                            com.example.data.notification.DailyNewsDigestManager.scheduleDaily8AmDigest(appCtx)
+                            com.example.data.notification.DailyNewsDigestManager.applyDigestSchedule(
+                                appCtx,
+                                com.example.data.notification.DailyNewsDigestManager.getSavedScheduleMode(appCtx)
+                            )
                         }
                         if (com.example.data.notification.CivicProximityAlertManager.isEnabled(appCtx)) {
                             com.example.data.notification.CivicProximityAlertManager.scheduleProximityMonitor(appCtx)

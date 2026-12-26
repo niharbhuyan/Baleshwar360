@@ -109,7 +109,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.stringResource
-import com.example.R
+import com.example.core.R
 import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -2451,9 +2451,10 @@ fun CivicClusterDetailCard(
                                     .background(Color(0xFFE2E8F0)),
                                 contentAlignment = Alignment.Center
                             ) {
-                                if (report.photoUri != null && (report.photoUri.startsWith("content://") || report.photoUri.startsWith("file://"))) {
+                                val photoUriVal = report.photoUri
+                                if (photoUriVal != null && (photoUriVal.startsWith("content://") || photoUriVal.startsWith("file://"))) {
                                     AsyncImage(
-                                        model = report.photoUri,
+                                        model = photoUriVal,
                                         contentDescription = null,
                                         modifier = Modifier.fillMaxSize(),
                                         contentScale = ContentScale.Crop
@@ -2890,9 +2891,10 @@ fun CivicPinDetailCard(
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Row(modifier = Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-                            if (report.photoUri.startsWith("content://") || report.photoUri.startsWith("file://")) {
+                            val rowPhotoUri = report.photoUri
+                            if (rowPhotoUri != null && (rowPhotoUri.startsWith("content://") || rowPhotoUri.startsWith("file://"))) {
                                 AsyncImage(
-                                    model = report.photoUri,
+                                    model = rowPhotoUri,
                                     contentDescription = "Civic Eye Photo",
                                     modifier = Modifier
                                         .size(60.dp)
@@ -3401,9 +3403,10 @@ fun GalleryPhotoCard(
                     .height(115.dp)
                     .background(Color(0xFFE2E8F0))
             ) {
-                if (report.photoUri != null && (report.photoUri.startsWith("content://") || report.photoUri.startsWith("file://"))) {
+                val cardPhotoUri = report.photoUri
+                if (cardPhotoUri != null && (cardPhotoUri.startsWith("content://") || cardPhotoUri.startsWith("file://"))) {
                     AsyncImage(
-                        model = report.photoUri,
+                        model = cardPhotoUri,
                         contentDescription = "Pothole / Drainage Photo",
                         modifier = Modifier.fillMaxSize(),
                         contentScale = ContentScale.Crop
@@ -3589,9 +3592,10 @@ fun CivicPhotoLightboxDialog(
                         .padding(vertical = 12.dp),
                     contentAlignment = Alignment.Center
                 ) {
-                    if (report.photoUri != null && (report.photoUri.startsWith("content://") || report.photoUri.startsWith("file://"))) {
+                    val fullPhotoUri = report.photoUri
+                    if (fullPhotoUri != null && (fullPhotoUri.startsWith("content://") || fullPhotoUri.startsWith("file://"))) {
                         AsyncImage(
-                            model = report.photoUri,
+                            model = fullPhotoUri,
                             contentDescription = "Full evidence photo",
                             modifier = Modifier
                                 .fillMaxWidth()

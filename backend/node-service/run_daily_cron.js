@@ -22,6 +22,7 @@ const {
   createMongoDataStore,
   createDailyUpdateService,
 } = require('./server');
+const { createFirebaseNewsWeatherSyncService } = require('./firebase_news_weather_sync');
 
 function loadEnvFileIfPresent(envPath) {
   if (!fs.existsSync(envPath)) return;
@@ -71,7 +72,19 @@ function createStandaloneDailyCronRunner({
     cronExpression,
   });
 
+  const firebaseDbPath = resolveSafeDataPath(
+    process.env.FIREBASE_SYNC_DB_PATH,
+    'data/balasore_firebase_sync.db'
+  );
+  const firebaseSyncService = createFirebaseNewsWeatherSyncService({
+    dbPath: firebaseDbPath,
+    newsFetcher,
+    weatherFetcher,
+    mongoStore,
+  });
+
   function close() {
+    firebaseSyncService.close();
     dailyService.close();
     weatherAlertService.close();
     mongoStore.close();
@@ -81,6 +94,7 @@ function createStandaloneDailyCronRunner({
     dailyService,
     weatherAlertService,
     mongoStore,
+    firebaseSyncService,
     close,
   };
 }
@@ -108,6 +122,14 @@ async function main(argv = process.argv.slice(2)) {
         trigger: 'CLI_DAILY_CRON',
         bypassCache: true,
       });
+      const firebaseSummary = await runner.firebaseSyncService
+        .runSyncCycle({
+          trigger: 'CLI_DAILY_CRON',
+          bypassCache: false,
+          sendDailyDigestPush: true,
+        })
+        .catch((err) => ({ status: 'SKIPPED', mode: 'UNAVAILABLE', error: err.message }));
+
       console.log(
         JSON.stringify(
           {
@@ -118,7 +140,12 @@ async function main(argv = process.argv.slice(2)) {
             temperatureC: digest.weather?.temperatureC ?? null,
             newsCount: digest.news?.totalCount ?? 0,
             sectionCounts: digest.news?.sectionCounts || {},
-            severeAlertDispatched: Boolean(digest.severeWeatherWorker?.pushNotificationDispatched),
+            severeAlertDispatched: Boolean(
+              digest.severeWeatherWorker?.pushNotificationDispatched || firebaseSummary?.fcmBroadcastSent
+            ),
+            dailyDigestFcmSent: Boolean(firebaseSummary?.dailyDigestSent),
+            firebaseSyncMode: firebaseSummary?.mode || 'AUDIT_QUEUE_WITHOUT_CREDENTIALS',
+            firebaseSyncStatus: firebaseSummary?.status || 'UNKNOWN',
             nextScheduledAt: digest.nextScheduledAt,
           },
           null,

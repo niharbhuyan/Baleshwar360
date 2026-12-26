@@ -36,7 +36,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.emergency.EmergencySosManager
+import com.example.data.local.AppDatabase
 import com.example.data.model.AppLanguage
 import com.example.data.model.Hotspot
 import com.example.ui.features.map.BalasoreHotspotMediaResolver
@@ -65,8 +67,17 @@ fun TourismHotspotsNearbySection(
     var locationName by remember { mutableStateOf("Balasore Junction") }
     var isLiveGpsActive by remember { mutableStateOf(false) }
 
+    // Live Room User Reviews for all HOTSPOT attractions
+    val allHotspotReviews by remember(context) {
+        AppDatabase.getInstance(context.applicationContext).reviewDao().getReviewsByType("HOTSPOT")
+    }.collectAsStateWithLifecycle(initialValue = emptyList())
+    val reviewsBySpotId = remember(allHotspotReviews) {
+        allHotspotReviews.groupBy { it.targetId }
+    }
+
     // Filter and Sort State
     var selectedCategory by remember { mutableStateOf("All") }
+    var selectedSort by remember { mutableStateOf("NEAREST") } // "NEAREST", "TOP_RATED", "MOST_REVIEWED"
     var searchQuery by remember { mutableStateOf("") }
     var showAllSpots by remember { mutableStateOf(false) }
     var selectedHotspotDetail by remember { mutableStateOf<TouristLocationItem?>(null) }
@@ -100,10 +111,15 @@ fun TourismHotspotsNearbySection(
         "Landmark"
     )
 
-    val computedHotspots = remember(userLat, userLng, selectedCategory, searchQuery) {
-        BALASORE_TOURIST_LOCATIONS.map { spot ->
+    val computedHotspots = remember(userLat, userLng, selectedCategory, searchQuery, selectedSort, reviewsBySpotId) {
+        val filtered = BALASORE_TOURIST_LOCATIONS.map { spot ->
             val distance = calculateHaversineDistanceKm(userLat, userLng, spot.latitude, spot.longitude)
-            spot.copy(baseDistanceKm = distance)
+            val liveRating = computeHotspotRating(spot, reviewsBySpotId[spot.id].orEmpty())
+            spot.copy(
+                baseDistanceKm = distance,
+                rating = liveRating.averageRating,
+                reviewCount = liveRating.totalCount
+            )
         }.filter { spot ->
             val matchesCategory = when (selectedCategory) {
                 "All" -> true
@@ -121,7 +137,12 @@ fun TourismHotspotsNearbySection(
                 spot.detailedDescEn.contains(searchQuery, ignoreCase = true)
 
             matchesCategory && matchesSearch
-        }.sortedBy { it.baseDistanceKm }
+        }
+        when (selectedSort) {
+            "TOP_RATED" -> filtered.sortedWith(compareByDescending<TouristLocationItem> { it.rating }.thenBy { it.baseDistanceKm })
+            "MOST_REVIEWED" -> filtered.sortedWith(compareByDescending<TouristLocationItem> { it.reviewCount }.thenBy { it.baseDistanceKm })
+            else -> filtered.sortedBy { it.baseDistanceKm }
+        }
     }
 
     val openDirections: (TouristLocationItem) -> Unit = { spot ->
@@ -411,7 +432,51 @@ fun TourismHotspotsNearbySection(
                 }
             }
 
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(6.dp))
+
+            // Sort selector pills: Nearest / Top Rated / Most Reviewed
+            val sortOptions = listOf(
+                "NEAREST" to (if (isOdia) "ନିକଟତମ" else "Nearest"),
+                "TOP_RATED" to (if (isOdia) "ସର୍ବୋଚ୍ଚ ରେଟିଂ" else "Top Rated"),
+                "MOST_REVIEWED" to (if (isOdia) "ସର୍ବାଧିକ ରିଭ୍ୟୁ" else "Most Reviewed")
+            )
+            LazyRow(
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                items(sortOptions, key = { it.first }) { (key, label) ->
+                    val isSortActive = selectedSort == key
+                    FilterChip(
+                        selected = isSortActive,
+                        onClick = { selectedSort = key },
+                        label = {
+                            Text(
+                                text = label,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = if (isSortActive) FontWeight.Bold else FontWeight.Medium
+                            )
+                        },
+                        leadingIcon = if (key == "TOP_RATED") {
+                            {
+                                Icon(
+                                    imageVector = Icons.Default.Star,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                            }
+                        } else null,
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
+                            selectedLabelColor = MaterialTheme.colorScheme.onSecondaryContainer
+                        ),
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .testTag("hotspot_sort_chip_${key.lowercase(Locale.US)}")
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(10.dp))
 
             // Hotspots List sorted by distance
             if (computedHotspots.isEmpty()) {
@@ -514,247 +579,22 @@ fun TourismHotspotsNearbySection(
         }
     }
 
-    // Rich Destination Detail Dialog with Hero Photography, Heritage Notes, Transit & Map Integration
-    if (selectedHotspotDetail != null) {
-        val spot = selectedHotspotDetail!!
-        val heroDrawable = remember(spot.id) {
-            BalasoreHotspotMediaResolver.primaryDrawableFor(
-                spotId = spot.id,
-                category = spot.categoryGroup,
-                name = spot.nameEn
-            )
-        }
+    // Rich Destination Detail Modal Bottom Sheet with Embedded OSMDroid Map, Radar Toggle & User Rating System
+    selectedHotspotDetail?.let { spot ->
         val matchedHotspot = remember(spot.id, hotspots) {
             hotspots.find {
                 it.id.equals(spot.id, ignoreCase = true) ||
                     it.name.contains(spot.nameEn.substringBefore(" ("), ignoreCase = true)
             } ?: spot.toHotspotModel()
         }
-
-        AlertDialog(
-            onDismissRequest = { selectedHotspotDetail = null },
-            containerColor = MaterialTheme.colorScheme.surface,
-            titleContentColor = MaterialTheme.colorScheme.onSurface,
-            textContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-            title = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(160.dp)
-                            .clip(RoundedCornerShape(14.dp))
-                    ) {
-                        Image(
-                            painter = painterResource(id = heroDrawable),
-                            contentDescription = spot.nameEn,
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier.fillMaxSize()
-                        )
-                        Box(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .background(
-                                    Brush.verticalGradient(
-                                        colors = listOf(
-                                            Color.Transparent,
-                                            Color.Black.copy(alpha = 0.7f)
-                                        )
-                                    )
-                                )
-                        )
-                        Row(
-                            modifier = Modifier
-                                .align(Alignment.BottomStart)
-                                .fillMaxWidth()
-                                .padding(10.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Surface(
-                                shape = RoundedCornerShape(8.dp),
-                                color = Color.Black.copy(alpha = 0.6f)
-                            ) {
-                                Text(
-                                    text = "%.1f km • %.4f°N, %.4f°E".format(
-                                        Locale.US,
-                                        spot.baseDistanceKm,
-                                        spot.latitude,
-                                        spot.longitude
-                                    ),
-                                    color = Color.White,
-                                    fontSize = 10.5.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                                )
-                            }
-                            Surface(
-                                shape = RoundedCornerShape(8.dp),
-                                color = AmberGold
-                            ) {
-                                Text(
-                                    text = "★ ${spot.rating}",
-                                    color = Color(0xFF1E293B),
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                                )
-                            }
-                        }
-                    }
-
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(spot.highlightEmoji, fontSize = 20.sp)
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Column {
-                            Text(
-                                text = if (isOdia) spot.nameOr else spot.nameEn,
-                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold),
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            Text(
-                                text = if (isOdia) spot.categoryOr else spot.categoryEn,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.primary
-                            )
-                        }
-                    }
-                }
-            },
-            text = {
-                Column(
-                    modifier = Modifier.verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Text(
-                        text = if (isOdia) spot.shortDescOr else spot.detailedDescEn,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        lineHeight = 18.sp
-                    )
-
-                    if (spot.historicalSignificance.isNotBlank() && !isOdia) {
-                        Surface(
-                            shape = RoundedCornerShape(10.dp),
-                            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text(
-                                text = "🏛️ Heritage: ${spot.historicalSignificance}",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                modifier = Modifier.padding(10.dp),
-                                lineHeight = 17.sp
-                            )
-                        }
-                    }
-
-                    Surface(
-                        shape = RoundedCornerShape(10.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainerLow,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(10.dp),
-                            verticalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            Text(
-                                text = "🕒 Timings: ${spot.timings}",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            Text(
-                                text = "🎟️ Entry: ${spot.entryFee}",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            Text(
-                                text = "🚌 Nearest Stop: ${spot.nearestTransitStop} (~${spot.transitTravelTimeMins} min)",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            Text(
-                                text = "🛣️ Routes: ${spot.transitRoutes.joinToString(", ")}",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            Text(
-                                text = "💰 Approx Fare: ${spot.estimatedTransitFare}",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.primary,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-                    }
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        OutlinedButton(
-                            onClick = {
-                                selectedHotspotDetail = null
-                                onOpenFullMap()
-                            },
-                            modifier = Modifier
-                                .weight(1f)
-                                .minimumInteractiveComponentSize()
-                                .testTag("hotspot_detail_open_map_btn"),
-                            shape = RoundedCornerShape(12.dp)
-                        ) {
-                            Icon(Icons.Default.Map, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(if (isOdia) "ମାନଚିତ୍ର" else "Map Pin")
-                        }
-                        OutlinedButton(
-                            onClick = {
-                                onAddToItinerary(matchedHotspot)
-                                Toast.makeText(
-                                    context,
-                                    "Added ${spot.nameEn} to itinerary",
-                                    Toast.LENGTH_SHORT
-                                ).show()
-                            },
-                            modifier = Modifier
-                                .weight(1f)
-                                .minimumInteractiveComponentSize()
-                                .testTag("hotspot_detail_add_trip_btn"),
-                            shape = RoundedCornerShape(12.dp)
-                        ) {
-                            Icon(Icons.Default.BookmarkAdd, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(if (isOdia) "ଯାତ୍ରା" else "Add Trip")
-                        }
-                    }
-                }
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        openDirections(spot)
-                        selectedHotspotDetail = null
-                    },
-                    modifier = Modifier
-                        .minimumInteractiveComponentSize()
-                        .testTag("hotspot_detail_navigate_btn")
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Directions,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(if (isOdia) "ଦିଗନିର୍ଦ୍ଦେଶ" else "Navigate")
-                }
-            },
-            dismissButton = {
-                TextButton(
-                    onClick = { selectedHotspotDetail = null },
-                    modifier = Modifier.minimumInteractiveComponentSize()
-                ) {
-                    Text(if (isOdia) "ବନ୍ଦ କରନ୍ତୁ" else "Close")
-                }
-            }
+        TourismHotspotDetailAndRatingSheet(
+            spot = spot,
+            userReviews = reviewsBySpotId[spot.id].orEmpty(),
+            language = language,
+            onDismiss = { selectedHotspotDetail = null },
+            onOpenFullMap = onOpenFullMap,
+            onAddToTrip = { onAddToItinerary(matchedHotspot) },
+            onNavigate = { openDirections(spot) }
         )
     }
 }

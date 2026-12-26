@@ -9,7 +9,7 @@ import android.content.Intent
 import android.net.Uri
 import android.widget.RemoteViews
 import com.example.MainActivity
-import com.example.R
+import com.example.core.R
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale

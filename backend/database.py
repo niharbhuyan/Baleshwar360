@@ -800,3 +800,74 @@ class FirestoreSyncAdapter:
             batch.commit()
             logger.info("Synced %d aggregated documents to Firestore database %s", op_count, self.database_id)
         return True
+
+    def dispatch_fcm_updates(
+        self,
+        articles: List[NewsArticleRecord],
+        snapshots: List[WeatherSnapshotRecord],
+        alerts: List[WeatherAlertRecord],
+        send_daily_digest: bool = False,
+    ) -> Dict[str, Any]:
+        """Broadcast daily briefing & severe weather alerts to FCM topics when Firebase Admin is active."""
+        result: Dict[str, Any] = {
+            "daily_digest_sent": False,
+            "weather_alerts_sent": 0,
+            "topics": [],
+        }
+        if self._ensure_client() is None:
+            return result
+
+        try:
+            from firebase_admin import messaging
+        except ImportError:
+            return result
+
+        if send_daily_digest and (articles or snapshots):
+            primary_snap = next((s for s in snapshots if s.region_code == "BLS_SADAR"), snapshots[0] if snapshots else None)
+            top_headline = articles[0].title[:120] if articles else "Daily Baleshwar civic & coastal briefing is ready."
+            temp_part = f"{primary_snap.temperature_c:.0f}°C {primary_snap.condition_summary}" if primary_snap else "Weather updated"
+            body = f"{temp_part} • {top_headline}"[:200]
+            daily_msg = messaging.Message(
+                topic="balasore_daily_updates",
+                notification=messaging.Notification(
+                    title="Daily Baleshwar Briefing",
+                    body=body,
+                ),
+                data={
+                    "type": "DAILY_UPDATE",
+                    "channel": "daily_updates",
+                    "headline": top_headline,
+                    "temperatureC": f"{primary_snap.temperature_c:.1f}" if primary_snap else "",
+                    "articlesCount": str(len(articles)),
+                    "regionCode": "BALASORE_ODISHA",
+                },
+            )
+            messaging.send(daily_msg)
+            result["daily_digest_sent"] = True
+            result["topics"].append("balasore_daily_updates")
+
+        urgent_alerts = [a for a in alerts if a.severity in {"WARNING", "EMERGENCY"}]
+        if urgent_alerts:
+            top_alert = max(urgent_alerts, key=lambda a: 2 if a.severity == "EMERGENCY" else 1)
+            for topic_name in ("balasore_weather_alerts", "balasore_severe_weather"):
+                alert_msg = messaging.Message(
+                    topic=topic_name,
+                    notification=messaging.Notification(
+                        title=top_alert.headline[:120],
+                        body=top_alert.description[:180],
+                    ),
+                    data={
+                        "type": "SEVERE_WEATHER",
+                        "channel": "weather",
+                        "severity": top_alert.severity,
+                        "eventType": top_alert.event_type,
+                        "alertId": top_alert.id,
+                        "regionCode": top_alert.region_code,
+                    },
+                )
+                messaging.send(alert_msg)
+                result["weather_alerts_sent"] += 1
+                result["topics"].append(topic_name)
+
+        return result
+

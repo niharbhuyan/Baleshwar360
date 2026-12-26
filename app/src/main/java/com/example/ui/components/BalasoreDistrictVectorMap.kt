@@ -82,28 +82,7 @@ import com.example.ui.theme.EmeraldGreen
 import com.example.ui.theme.OceanBlue
 import kotlin.math.hypot
 
-/**
- * Coordinate-to-screen projector function for Balasore District geographical canvas.
- */
-fun geoToCanvasOffset(
-    lat: Double,
-    lng: Double,
-    minLat: Double,
-    maxLat: Double,
-    minLng: Double,
-    maxLng: Double,
-    canvasWidth: Float,
-    canvasHeight: Float,
-    zoom: Float,
-    pan: Offset
-): Offset {
-    val normX = ((lng - minLng) / (maxLng - minLng)).toFloat()
-    val normY = 1f - ((lat - minLat) / (maxLat - minLat)).toFloat()
-
-    val screenX = (normX * canvasWidth * zoom) + pan.x
-    val screenY = (normY * canvasHeight * zoom) + pan.y
-    return Offset(screenX, screenY)
-}
+// geoToCanvasOffset moved to :core
 
 /**
  * High-performance, offline-first 2D Vector District Map of Balasore.
