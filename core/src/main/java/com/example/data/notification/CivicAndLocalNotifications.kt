@@ -1,13 +1,25 @@
 package com.example.data.notification
 
+import android.Manifest
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.Context
-import android.app.PendingIntent
-import android.content.Intent
+import android.content.pm.PackageManager
 import android.os.Build
 import androidx.core.app.NotificationCompat
+import androidx.core.content.ContextCompat
 import com.example.data.model.BalasoreWeatherAlert
+
+private fun hasPostNotificationsPermission(context: Context): Boolean {
+    return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.POST_NOTIFICATIONS
+        ) == PackageManager.PERMISSION_GRANTED
+    } else {
+        true
+    }
+}
 
 object CivicIssueNotificationHelper {
     private const val CHANNEL_ID = "balasore_civic_updates_high"
@@ -68,6 +80,7 @@ object CivicNotificationHelper {
         wardLocation: String = "Balasore Ward",
         category: String = "Civic Issue"
     ): Boolean {
+        if (!hasPostNotificationsPermission(context)) return false
         val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return false
         ensureChannel(context, nm)
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
@@ -77,8 +90,12 @@ object CivicNotificationHelper {
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
             .setAutoCancel(true)
             .build()
-        nm.notify(reportId.hashCode(), notification)
-        return true
+        return try {
+            nm.notify(reportId.hashCode(), notification)
+            true
+        } catch (_: SecurityException) {
+            false
+        }
     }
 
     fun notifyWardMunicipalAlert(
@@ -90,6 +107,7 @@ object CivicNotificationHelper {
         alertType: String = "MUNICIPAL_UPDATE",
         department: String = "Balasore Municipality"
     ): Boolean {
+        if (!hasPostNotificationsPermission(context)) return false
         val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return false
         ensureChannel(context, nm)
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
@@ -100,8 +118,12 @@ object CivicNotificationHelper {
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setAutoCancel(true)
             .build()
-        nm.notify((wardNumber + title).hashCode(), notification)
-        return true
+        return try {
+            nm.notify((wardNumber + title).hashCode(), notification)
+            true
+        } catch (_: SecurityException) {
+            false
+        }
     }
 
     fun notifyWardMunicipalAlert(
@@ -147,6 +169,7 @@ class LocalAlertNotificationManager(private val context: Context) {
     }
 
     fun triggerSevereAlertNotification(alert: BalasoreWeatherAlert): Boolean {
+        if (!hasPostNotificationsPermission(context)) return false
         val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return false
         createNotificationChannels()
         val notification = NotificationCompat.Builder(context, channelId)
@@ -157,11 +180,16 @@ class LocalAlertNotificationManager(private val context: Context) {
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setAutoCancel(true)
             .build()
-        nm.notify(alert.id.hashCode(), notification)
-        return true
+        return try {
+            nm.notify(alert.id.hashCode(), notification)
+            true
+        } catch (_: SecurityException) {
+            false
+        }
     }
 
     fun dispatchAlertNotification(title: String, message: String, alertId: Int = 2001): Boolean {
+        if (!hasPostNotificationsPermission(context)) return false
         val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return false
         createNotificationChannels()
         val notification = NotificationCompat.Builder(context, channelId)
@@ -171,7 +199,11 @@ class LocalAlertNotificationManager(private val context: Context) {
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setAutoCancel(true)
             .build()
-        nm.notify(alertId, notification)
-        return true
+        return try {
+            nm.notify(alertId, notification)
+            true
+        } catch (_: SecurityException) {
+            false
+        }
     }
 }

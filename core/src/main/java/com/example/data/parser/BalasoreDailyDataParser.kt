@@ -736,14 +736,18 @@ object BalasoreDailyDataParser {
         val cleaned = raw.trim()
         if (cleaned.isEmpty()) return System.currentTimeMillis()
         val formats = listOf(
-            "EEE, dd MMM yyyy HH:mm:ss Z",
-            "EEE, dd MMM yyyy HH:mm:ss zzz",
-            "yyyy-MM-dd'T'HH:mm:ss'Z'",
-            "yyyy-MM-dd'T'HH:mm:ssXXX"
+            "EEE, dd MMM yyyy HH:mm:ss Z" to false,
+            "EEE, dd MMM yyyy HH:mm:ss zzz" to false,
+            "yyyy-MM-dd'T'HH:mm:ss.SSS'Z'" to true,
+            "yyyy-MM-dd'T'HH:mm:ss'Z'" to true,
+            "yyyy-MM-dd'T'HH:mm:ssXXX" to true
         )
-        for (pattern in formats) {
+        val utcTz = TimeZone.getTimeZone("UTC")
+        for ((pattern, useUtc) in formats) {
             runCatching {
-                val sdf = SimpleDateFormat(pattern, Locale.US)
+                val sdf = SimpleDateFormat(pattern, Locale.US).apply {
+                    if (useUtc) timeZone = utcTz
+                }
                 val dt = sdf.parse(cleaned)
                 if (dt != null) return dt.time
             }

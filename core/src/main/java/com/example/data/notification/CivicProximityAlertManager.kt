@@ -377,7 +377,18 @@ object CivicProximityAlertManager {
             .setAutoCancel(true)
             .build()
 
-        nm.notify(NOTIFICATION_ID_BASE, notification)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.POST_NOTIFICATIONS
+            ) != PackageManager.PERMISSION_GRANTED
+        ) {
+            return
+        }
+        try {
+            nm.notify(NOTIFICATION_ID_BASE, notification)
+        } catch (_: SecurityException) {
+        }
     }
 
     fun scheduleProximityMonitor(context: Context, triggerImmediate: Boolean = false) {
