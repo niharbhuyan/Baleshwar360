@@ -1046,6 +1046,9 @@ fun BalasoreApp(
                                 Triple("submenu_baleshwar_map", if (activeLang == AppLanguage.ODIA) "🗺️ ବାଲେଶ୍ୱର ମ୍ୟାପ୍" else "🗺️ Baleshwar Map") {
                                     viewModel.openBaleshwarMap()
                                 },
+                                Triple("submenu_baleshwar_road_map", if (activeLang == AppLanguage.ODIA) "🛣️ ସଡ଼କ ମାନଚିତ୍ର" else "🛣️ Road Map") {
+                                    viewModel.openBaleshwarRoadMap()
+                                },
                                 Triple("submenu_tourism_map", if (activeLang == AppLanguage.ODIA) "🏖️ ପର୍ଯ୍ୟଟନ ମାନଚିତ୍ର" else "🏖️ Hotspot Map") {
                                     viewModel.openFeatureSheet(UniqueFeatureSheetType.TOURISM_INTERACTIVE_MAP)
                                 },
@@ -1056,6 +1059,9 @@ fun BalasoreApp(
                             1 -> listOf(
                                 Triple("submenu_hub_baleshwar_map", if (activeLang == AppLanguage.ODIA) "🗺️ ବାଲେଶ୍ୱର ମ୍ୟାପ୍" else "🗺️ Baleshwar Map") {
                                     viewModel.openBaleshwarMap()
+                                },
+                                Triple("submenu_hub_baleshwar_road_map", if (activeLang == AppLanguage.ODIA) "🛣️ ସଡ଼କ ମାନଚିତ୍ର" else "🛣️ Road Map") {
+                                    viewModel.openBaleshwarRoadMap()
                                 },
                                 Triple("submenu_hub_tide", if (activeLang == AppLanguage.ODIA) "🌊 ଚାନ୍ଦିପୁର ଜୁଆର" else "🌊 Chandipur Tide") {
                                     viewModel.openFeatureSheet(UniqueFeatureSheetType.CHANDIPUR_TIDE_TIMER)
@@ -1130,6 +1136,9 @@ fun BalasoreApp(
                             4 -> listOf(
                                 Triple("submenu_sos_baleshwar_map", if (activeLang == AppLanguage.ODIA) "🗺️ ବାଲେଶ୍ୱର ମ୍ୟାପ୍" else "🗺️ Baleshwar Map") {
                                     viewModel.openBaleshwarMap()
+                                },
+                                Triple("submenu_sos_baleshwar_road_map", if (activeLang == AppLanguage.ODIA) "🛣️ ସଡ଼କ ମାନଚିତ୍ର" else "🛣️ Road Map") {
+                                    viewModel.openBaleshwarRoadMap()
                                 },
                                 Triple("submenu_sos_map", if (activeLang == AppLanguage.ODIA) "🏥 ଜରୁରୀ ମାନଚିତ୍ର" else "🏥 Emergency Map") {
                                     viewModel.openFeatureSheet(UniqueFeatureSheetType.NEAREST_EMERGENCY_SERVICES_MAP)
@@ -2090,6 +2099,17 @@ fun BalasoreApp(
                             language = uiState.language,
                             initialLayer = uiState.initialBaleshwarMapLayer,
                             initialPinId = uiState.initialBaleshwarMapPinId,
+                            onClose = { viewModel.closeFeatureSheet() }
+                        )
+                    }
+                }
+                UniqueFeatureSheetType.BALESHWAR_ROAD_MAP -> {
+                    ModalBottomSheet(
+                        onDismissRequest = { viewModel.closeFeatureSheet() },
+                        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+                    ) {
+                        com.example.ui.screens.BaleshwarRoadMapScreen(
+                            language = uiState.language,
                             onClose = { viewModel.closeFeatureSheet() }
                         )
                     }

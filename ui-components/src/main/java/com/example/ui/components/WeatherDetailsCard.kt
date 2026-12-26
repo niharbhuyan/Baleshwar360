@@ -419,11 +419,13 @@ fun WeatherDetailsCard(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
-                            Icon(
+                            PulsingConditionVectorIcon(
                                 imageVector = Icons.Default.WaterDrop,
                                 contentDescription = "Humidity icon",
                                 tint = OceanBlue,
-                                modifier = Modifier.size(16.dp)
+                                iconSize = 16.dp,
+                                floatAmplitudeDp = 2.0f,
+                                cycleDurationMs = 2200
                             )
                             Text(
                                 text = if (isOdia) "ଆର୍ଦ୍ରତା" else "Humidity",
@@ -504,11 +506,13 @@ fun WeatherDetailsCard(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
-                            Icon(
+                            PulsingConditionVectorIcon(
                                 imageVector = Icons.Default.Air,
                                 contentDescription = "Wind direction icon",
                                 tint = OceanBlue,
-                                modifier = Modifier.size(16.dp)
+                                iconSize = 16.dp,
+                                floatAmplitudeDp = 2.0f,
+                                cycleDurationMs = 2600
                             )
                             Text(
                                 text = if (isOdia) "ପବନ ଦିଗ" else "Wind Direction",
@@ -819,18 +823,15 @@ private fun ForecastGridDayTile(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1
             )
-            Icon(
+            PulsingConditionVectorIcon(
                 imageVector = conditionToIcon(day.condition),
                 contentDescription = day.condition,
                 tint = if (day.rainChancePct >= 50) OceanBlue else AmberGold,
-                modifier = Modifier
-                    .size(22.dp)
-                    .graphicsLayer {
-                        if (isToday || isSelected) {
-                            scaleX = pulseScale
-                            scaleY = pulseScale
-                        }
-                    }
+                iconSize = 22.dp,
+                enableFloat = true,
+                floatAmplitudeDp = if (isToday || isSelected) 2.6f else 1.5f,
+                pulseScaleMax = if (isToday || isSelected) 1.15f else 1.07f,
+                cycleDurationMs = 1900 + (staggerIndex * 180)
             )
             Text(
                 text = formatDisplayTemp(day.highC, isFahrenheit),

@@ -56,7 +56,8 @@ data class OpenMeteoAirQualityResponse(
     @field:Json(name = "latitude") val latitude: Double? = null,
     @field:Json(name = "longitude") val longitude: Double? = null,
     @field:Json(name = "timezone") val timezone: String? = null,
-    @field:Json(name = "current") val current: CurrentAirQualityDto? = null
+    @field:Json(name = "current") val current: CurrentAirQualityDto? = null,
+    @field:Json(name = "hourly") val hourly: HourlyAirQualityDto? = null
 )
 
 @JsonClass(generateAdapter = true)
@@ -69,4 +70,12 @@ data class CurrentAirQualityDto(
     @field:Json(name = "sulphur_dioxide") val sulphurDioxide: Double? = null,
     @field:Json(name = "ozone") val ozone: Double? = null,
     @field:Json(name = "european_aqi") val europeanAqi: Int? = null
+)
+
+@JsonClass(generateAdapter = true)
+data class HourlyAirQualityDto(
+    @field:Json(name = "time") val time: List<String>? = null,
+    @field:Json(name = "pm10") val pm10: List<Double?>? = null,
+    @field:Json(name = "pm2_5") val pm25: List<Double?>? = null,
+    @field:Json(name = "european_aqi") val europeanAqi: List<Int?>? = null
 )

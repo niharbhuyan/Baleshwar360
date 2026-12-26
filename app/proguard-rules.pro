@@ -51,6 +51,11 @@
 -keep class * extends androidx.room.RoomDatabase { *; }
 -keep @androidx.room.Entity class * { *; }
 
+# Preserve manifest-registered FCM services, receivers, and home screen widgets
+-keep class com.example.data.fcm.** { *; }
+-keep class com.example.widget.** { *; }
+-keepattributes Exceptions,MethodParameters
+
 # Suppress optional transitive dependency warnings during R8 minification (OSMDroid, OkHttp, Room, Firebase, ML Kit)
 -dontwarn androidx.room.paging.**
 -dontwarn org.osmdroid.**

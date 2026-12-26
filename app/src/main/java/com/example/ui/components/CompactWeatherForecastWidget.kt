@@ -2,6 +2,7 @@ package com.example.ui.components
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
@@ -21,6 +22,7 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -373,12 +375,22 @@ fun CompactWeatherForecastWidget(
     )
     val heroIconPulseScale by livePulseTransition.animateFloat(
         initialValue = 1f,
-        targetValue = 1.055f,
+        targetValue = 1.07f,
         animationSpec = infiniteRepeatable(
             animation = tween(durationMillis = 2200, easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Reverse
         ),
         label = "compact_hero_icon_pulse"
+    )
+    val heroIconFloatPx = with(LocalDensity.current) { 2.8.dp.toPx() }
+    val heroIconFloatY by livePulseTransition.animateFloat(
+        initialValue = -heroIconFloatPx,
+        targetValue = heroIconFloatPx,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 2500, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "compact_hero_icon_float_y"
     )
 
     val cardGradient = Brush.linearGradient(
@@ -473,13 +485,18 @@ fun CompactWeatherForecastWidget(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
+                    val unitInteraction = remember { MutableInteractionSource() }
+                    val refreshInteraction = remember { MutableInteractionSource() }
+                    val fullInteraction = remember { MutableInteractionSource() }
                     Surface(
                         onClick = onToggleTempUnit,
+                        interactionSource = unitInteraction,
                         shape = RoundedCornerShape(10.dp),
                         color = colorScheme.surface,
                         border = BorderStroke(1.dp, colorScheme.outlineVariant),
                         modifier = Modifier
                             .minimumInteractiveComponentSize()
+                            .dashboardPressFeedback(unitInteraction, pressedScale = 0.90f)
                             .semantics { contentDescription = unitToggleCd }
                             .testTag("compact_weather_unit_toggle")
                     ) {
@@ -494,8 +511,10 @@ fun CompactWeatherForecastWidget(
 
                     IconButton(
                         onClick = onRefresh,
+                        interactionSource = refreshInteraction,
                         modifier = Modifier
                             .minimumInteractiveComponentSize()
+                            .dashboardPressFeedback(refreshInteraction, pressedScale = 0.88f)
                             .testTag("compact_weather_refresh_button")
                     ) {
                         if (isLoading) {
@@ -516,9 +535,11 @@ fun CompactWeatherForecastWidget(
 
                     TextButton(
                         onClick = onOpenFullWeather,
+                        interactionSource = fullInteraction,
                         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
                         modifier = Modifier
                             .minimumInteractiveComponentSize()
+                            .dashboardPressFeedback(fullInteraction, pressedScale = 0.94f)
                             .semantics { contentDescription = fullCd }
                             .testTag("compact_weather_full_button")
                     ) {
@@ -545,7 +566,7 @@ fun CompactWeatherForecastWidget(
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(14.dp))
                     .background(colorScheme.surface.copy(alpha = 0.85f))
-                    .clickable(onClick = onOpenFullWeather)
+                    .bouncyDashboardClickable(pressedScale = 0.98f, onClick = onOpenFullWeather)
                     .padding(horizontal = 12.dp, vertical = 10.dp)
                     .testTag("compact_weather_current_summary"),
                 verticalAlignment = Alignment.CenterVertically,
@@ -567,6 +588,7 @@ fun CompactWeatherForecastWidget(
                             .graphicsLayer {
                                 scaleX = heroIconPulseScale
                                 scaleY = heroIconPulseScale
+                                translationY = heroIconFloatY
                             }
                             .testTag("compact_weather_hero_badge")
                     ) {
@@ -637,12 +659,14 @@ fun CompactWeatherForecastWidget(
                     CompactMicroMetricPill(
                         icon = Icons.Default.WaterDrop,
                         label = currentWeather.humidity,
-                        contentDesc = stringResource(R.string.compact_forecast_humidity)
+                        contentDesc = stringResource(R.string.compact_forecast_humidity),
+                        cycleDurationMs = 2200
                     )
                     CompactMicroMetricPill(
                         icon = Icons.Default.Air,
                         label = currentWeather.windSpeedKmh,
-                        contentDesc = stringResource(R.string.compact_forecast_wind)
+                        contentDesc = stringResource(R.string.compact_forecast_wind),
+                        cycleDurationMs = 1900
                     )
                 }
             }
@@ -657,12 +681,26 @@ fun CompactWeatherForecastWidget(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
+                    val dailyModeInteraction = remember { MutableInteractionSource() }
+                    val hourlyModeInteraction = remember { MutableInteractionSource() }
+                    val dailyModeBg by animateColorAsState(
+                        targetValue = if (!showHourlyRainMode) colorScheme.primary else colorScheme.surfaceContainerHigh,
+                        animationSpec = tween(200),
+                        label = "compact_daily_mode_bg"
+                    )
+                    val hourlyModeBg by animateColorAsState(
+                        targetValue = if (showHourlyRainMode) colorScheme.primary else colorScheme.surfaceContainerHigh,
+                        animationSpec = tween(200),
+                        label = "compact_hourly_mode_bg"
+                    )
                     Surface(
                         onClick = { showHourlyRainMode = false },
+                        interactionSource = dailyModeInteraction,
                         shape = RoundedCornerShape(10.dp),
-                        color = if (!showHourlyRainMode) colorScheme.primary else colorScheme.surfaceContainerHigh,
+                        color = dailyModeBg,
                         modifier = Modifier
                             .minimumInteractiveComponentSize()
+                            .dashboardPressFeedback(dailyModeInteraction, pressedScale = 0.92f)
                             .testTag("compact_weather_mode_daily_btn")
                     ) {
                         Text(
@@ -676,10 +714,12 @@ fun CompactWeatherForecastWidget(
 
                     Surface(
                         onClick = { showHourlyRainMode = true },
+                        interactionSource = hourlyModeInteraction,
                         shape = RoundedCornerShape(10.dp),
-                        color = if (showHourlyRainMode) colorScheme.primary else colorScheme.surfaceContainerHigh,
+                        color = hourlyModeBg,
                         modifier = Modifier
                             .minimumInteractiveComponentSize()
+                            .dashboardPressFeedback(hourlyModeInteraction, pressedScale = 0.92f)
                             .testTag("compact_weather_mode_hourly_btn")
                     ) {
                         Row(
@@ -703,6 +743,7 @@ fun CompactWeatherForecastWidget(
                     }
                 }
 
+                val pinWidgetInteraction = remember { MutableInteractionSource() }
                 Surface(
                     onClick = {
                         if (onOpenWidgetStudio != null) {
@@ -727,11 +768,13 @@ fun CompactWeatherForecastWidget(
                             }
                         }
                     },
+                    interactionSource = pinWidgetInteraction,
                     shape = RoundedCornerShape(10.dp),
                     color = colorScheme.secondaryContainer.copy(alpha = 0.75f),
                     border = BorderStroke(1.dp, colorScheme.outlineVariant),
                     modifier = Modifier
                         .minimumInteractiveComponentSize()
+                        .dashboardPressFeedback(pinWidgetInteraction, pressedScale = 0.92f)
                         .testTag("compact_weather_pin_home_widget_btn")
                 ) {
                     Row(
@@ -920,18 +963,15 @@ fun CompactWeatherForecastWidget(
                                 overflow = TextOverflow.Ellipsis
                             )
 
-                            Icon(
+                            PulsingConditionVectorIcon(
                                 imageVector = day.iconKind.toVectorIcon(),
                                 contentDescription = day.condition,
                                 tint = if (isSelected) colorScheme.primary else colorScheme.onSurfaceVariant,
-                                modifier = Modifier
-                                    .size(18.dp)
-                                    .graphicsLayer {
-                                        if (index == 0 || isSelected) {
-                                            scaleX = heroIconPulseScale
-                                            scaleY = heroIconPulseScale
-                                        }
-                                    }
+                                iconSize = 18.dp,
+                                enableFloat = true,
+                                floatAmplitudeDp = if (index == 0 || isSelected) 2.4f else 1.4f,
+                                pulseScaleMax = if (index == 0 || isSelected) 1.13f else 1.06f,
+                                cycleDurationMs = 1950 + (index * 160)
                             )
 
                             Text(
@@ -1040,12 +1080,14 @@ fun CompactWeatherForecastWidget(
                                     CompactMicroMetricPill(
                                         icon = Icons.Default.Umbrella,
                                         label = "${day.rainChancePercent}%",
-                                        contentDesc = stringResource(R.string.compact_forecast_rain)
+                                        contentDesc = stringResource(R.string.compact_forecast_rain),
+                                        cycleDurationMs = 2300
                                     )
                                     CompactMicroMetricPill(
                                         icon = Icons.Default.Air,
                                         label = day.windSummary,
-                                        contentDesc = stringResource(R.string.compact_forecast_wind)
+                                        contentDesc = stringResource(R.string.compact_forecast_wind),
+                                        cycleDurationMs = 1950
                                     )
                                 }
                             }
@@ -1063,7 +1105,8 @@ fun CompactWeatherForecastWidget(
 private fun CompactMicroMetricPill(
     icon: ImageVector,
     label: String,
-    contentDesc: String
+    contentDesc: String,
+    cycleDurationMs: Int = 2100
 ) {
     val colorScheme = MaterialTheme.colorScheme
     Row(
@@ -1074,11 +1117,15 @@ private fun CompactMicroMetricPill(
             .background(colorScheme.surfaceContainerHigh.copy(alpha = 0.75f))
             .padding(horizontal = 6.dp, vertical = 3.dp)
     ) {
-        Icon(
+        PulsingConditionVectorIcon(
             imageVector = icon,
             contentDescription = contentDesc,
             tint = colorScheme.primary,
-            modifier = Modifier.size(12.dp)
+            iconSize = 13.dp,
+            enableFloat = true,
+            floatAmplitudeDp = 1.6f,
+            pulseScaleMax = 1.10f,
+            cycleDurationMs = cycleDurationMs
         )
         Text(
             text = label,

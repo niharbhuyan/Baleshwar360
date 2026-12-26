@@ -1,18 +1,24 @@
 package com.example.ui.components
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -44,6 +50,7 @@ import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material.icons.filled.ReportProblem
+import androidx.compose.material.icons.filled.Route
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Water
 import androidx.compose.material.icons.filled.WbSunny
@@ -120,8 +127,14 @@ fun CoastalSpeedDialFab(
     ) {
         AnimatedVisibility(
             visible = expanded,
-            enter = fadeIn() + expandVertically(expandFrom = Alignment.Bottom),
-            exit = fadeOut() + shrinkVertically(shrinkTowards = Alignment.Bottom)
+            enter = fadeIn(tween(180)) + expandVertically(
+                expandFrom = Alignment.Bottom,
+                animationSpec = spring(dampingRatio = Spring.DampingRatioLowBouncy, stiffness = Spring.StiffnessMediumLow)
+            ) + scaleIn(
+                initialScale = 0.90f,
+                animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium)
+            ),
+            exit = fadeOut(tween(130)) + shrinkVertically(shrinkTowards = Alignment.Bottom) + scaleOut(targetScale = 0.92f)
         ) {
             Column(
                 horizontalAlignment = Alignment.End,
@@ -169,10 +182,22 @@ fun CoastalSpeedDialFab(
             }
         }
 
+        val fabInteractionSource = remember { MutableInteractionSource() }
+        val fabContainerColor by animateColorAsState(
+            targetValue = if (expanded) MaterialTheme.colorScheme.surfaceContainerHighest else MaterialTheme.colorScheme.primary,
+            animationSpec = tween(200),
+            label = "speed_dial_fab_bg"
+        )
+        val fabContentColor by animateColorAsState(
+            targetValue = if (expanded) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onPrimary,
+            animationSpec = tween(200),
+            label = "speed_dial_fab_fg"
+        )
         FloatingActionButton(
             onClick = { expanded = !expanded },
-            containerColor = if (expanded) MaterialTheme.colorScheme.surfaceContainerHighest else MaterialTheme.colorScheme.primary,
-            contentColor = if (expanded) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onPrimary,
+            interactionSource = fabInteractionSource,
+            containerColor = fabContainerColor,
+            contentColor = fabContentColor,
             shape = RoundedCornerShape(18.dp),
             elevation = FloatingActionButtonDefaults.elevation(
                 defaultElevation = 6.dp,
@@ -180,6 +205,7 @@ fun CoastalSpeedDialFab(
             ),
             modifier = Modifier
                 .minimumInteractiveComponentSize()
+                .dashboardPressFeedback(fabInteractionSource, pressedScale = 0.91f)
                 .testTag("fab_speed_dial_toggle")
         ) {
             Icon(
@@ -201,17 +227,21 @@ private fun SpeedDialActionPill(
     testTag: String,
     onClick: () -> Unit
 ) {
+    val pillInteraction = remember { MutableInteractionSource() }
+    val buttonInteraction = remember { MutableInteractionSource() }
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Surface(
             onClick = onClick,
+            interactionSource = pillInteraction,
             shape = RoundedCornerShape(14.dp),
             color = MaterialTheme.colorScheme.surface,
             tonalElevation = 6.dp,
             shadowElevation = 4.dp,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+            modifier = Modifier.dashboardPressFeedback(pillInteraction, pressedScale = 0.94f)
         ) {
             Text(
                 text = label,
@@ -223,11 +253,13 @@ private fun SpeedDialActionPill(
 
         SmallFloatingActionButton(
             onClick = onClick,
+            interactionSource = buttonInteraction,
             containerColor = containerColor,
             contentColor = Color.White,
             shape = RoundedCornerShape(14.dp),
             modifier = Modifier
                 .minimumInteractiveComponentSize()
+                .dashboardPressFeedback(buttonInteraction, pressedScale = 0.90f)
                 .testTag(testTag)
         ) {
             Icon(
@@ -273,6 +305,7 @@ fun TourismEditorialHeroCard(
     onOpenPushAlerts: () -> Unit,
     onOpenAdminPanel: () -> Unit,
     onShareApp: () -> Unit,
+    onOpenRoadMap: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     Column(
@@ -324,22 +357,27 @@ fun TourismEditorialHeroCard(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
+                        val heroWeatherChipInteraction = remember { MutableInteractionSource() }
                         Surface(
                             onClick = onOpenWeather,
+                            interactionSource = heroWeatherChipInteraction,
                             shape = RoundedCornerShape(999.dp),
                             color = Color(0xFF071B26).copy(alpha = 0.62f),
-                            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.24f))
+                            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.24f)),
+                            modifier = Modifier.dashboardPressFeedback(heroWeatherChipInteraction, pressedScale = 0.94f)
                         ) {
                             Row(
                                 modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
-                                Icon(
+                                PulsingConditionVectorIcon(
                                     imageVector = Icons.Default.WbSunny,
                                     contentDescription = "Current Weather",
                                     tint = Color(0xFFFCD34D),
-                                    modifier = Modifier.size(15.dp)
+                                    iconSize = 15.dp,
+                                    floatAmplitudeDp = 1.6f,
+                                    cycleDurationMs = 2100
                                 )
                                 Text(
                                     text = "${weather.tempCelsius}°C",
@@ -417,11 +455,15 @@ fun TourismEditorialHeroCard(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
+                            val heroMapCtaInteraction = remember { MutableInteractionSource() }
+                            val heroWeatherCtaInteraction = remember { MutableInteractionSource() }
                             Button(
                                 onClick = onOpenMap,
+                                interactionSource = heroMapCtaInteraction,
                                 modifier = Modifier
                                     .weight(1f)
                                     .height(44.dp)
+                                    .dashboardPressFeedback(heroMapCtaInteraction, pressedScale = 0.95f)
                                     .testTag("open_osm_map_sheet_btn"),
                                 shape = RoundedCornerShape(14.dp),
                                 colors = ButtonDefaults.buttonColors(
@@ -446,9 +488,11 @@ fun TourismEditorialHeroCard(
 
                             Surface(
                                 onClick = onOpenWeather,
+                                interactionSource = heroWeatherCtaInteraction,
                                 modifier = Modifier
                                     .weight(1f)
                                     .height(44.dp)
+                                    .dashboardPressFeedback(heroWeatherCtaInteraction, pressedScale = 0.95f)
                                     .testTag("navigate_weather_tab_btn"),
                                 shape = RoundedCornerShape(14.dp),
                                 color = Color.White.copy(alpha = 0.16f),
@@ -486,6 +530,7 @@ fun TourismEditorialHeroCard(
         // Clean Horizontally Scrollable Material Icon Quick-Action Rail
         val quickActions = remember(isOdia, isSignedIn, activeUserName) {
             listOf(
+                HeroQuickActionItem("hero_open_road_map_btn", if (isOdia) "ସଡ଼କ ମ୍ୟାପ୍" else "Road Map", Icons.Default.Route, Color(0xFFD97706), onOpenRoadMap),
                 HeroQuickActionItem("hero_open_civic_eye_btn", if (isOdia) "ସିଭିକ୍ ଆଇ" else "Civic Eye", Icons.Default.ReportProblem, CoralOrange, onOpenCivicEye),
                 HeroQuickActionItem("hero_open_push_notifications_btn", if (isOdia) "ଆଲର୍ଟ" else "Tide Alerts", Icons.Default.NotificationsActive, OceanBlue, onOpenPushAlerts),
                 HeroQuickActionItem("hero_open_ar_landmark_btn", if (isOdia) "AR ଐତିହ୍ୟ" else "AR View", Icons.Default.Explore, Color(0xFF0077A3), onOpenAr),
@@ -518,7 +563,7 @@ fun TourismEditorialHeroCard(
                         .width(70.dp)
                         .minimumInteractiveComponentSize()
                         .clip(RoundedCornerShape(16.dp))
-                        .clickable { action.onClick() }
+                        .bouncyDashboardClickable(pressedScale = 0.90f, onClick = action.onClick)
                         .padding(vertical = 4.dp)
                         .testTag(action.tag)
                 ) {
@@ -592,13 +637,31 @@ fun TourismSectionSwitcher(
         ) {
             TourismSectionMode.entries.forEach { mode ->
                 val active = mode == selectedMode
+                val tabInteraction = remember(mode) { MutableInteractionSource() }
+                val containerColor by animateColorAsState(
+                    targetValue = if (active) MaterialTheme.colorScheme.primary else Color.Transparent,
+                    animationSpec = tween(durationMillis = 220),
+                    label = "tourism_mode_bg_${mode.name}"
+                )
+                val labelColor by animateColorAsState(
+                    targetValue = if (active) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    animationSpec = tween(durationMillis = 200),
+                    label = "tourism_mode_fg_${mode.name}"
+                )
+                val tonalElev by animateDpAsState(
+                    targetValue = if (active) 3.dp else 0.dp,
+                    animationSpec = tween(durationMillis = 200),
+                    label = "tourism_mode_elev_${mode.name}"
+                )
                 Surface(
                     onClick = { onSelectMode(mode) },
+                    interactionSource = tabInteraction,
                     shape = RoundedCornerShape(14.dp),
-                    color = if (active) MaterialTheme.colorScheme.primary else Color.Transparent,
-                    tonalElevation = if (active) 2.dp else 0.dp,
+                    color = containerColor,
+                    tonalElevation = tonalElev,
                     modifier = Modifier
                         .minimumInteractiveComponentSize()
+                        .dashboardPressFeedback(tabInteraction, pressedScale = 0.93f)
                         .testTag("tourism_mode_tab_${mode.name.lowercase()}")
                 ) {
                     Text(
@@ -606,7 +669,7 @@ fun TourismSectionSwitcher(
                         style = MaterialTheme.typography.labelMedium.copy(
                             fontWeight = if (active) FontWeight.Bold else FontWeight.SemiBold
                         ),
-                        color = if (active) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = labelColor,
                         maxLines = 1,
                         modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp)
                     )
@@ -636,23 +699,33 @@ fun LiveCoastalPulseStrip(
             .horizontalScroll(rememberScrollState()),
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
+        val weatherPillInteraction = remember { MutableInteractionSource() }
+        val tidePillInteraction = remember { MutableInteractionSource() }
+        val busPillInteraction = remember { MutableInteractionSource() }
+        val sosPillInteraction = remember { MutableInteractionSource() }
+
         Surface(
             onClick = onOpenWeather,
+            interactionSource = weatherPillInteraction,
             shape = RoundedCornerShape(14.dp),
             color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)),
-            modifier = Modifier.minimumInteractiveComponentSize()
+            modifier = Modifier
+                .minimumInteractiveComponentSize()
+                .dashboardPressFeedback(weatherPillInteraction, pressedScale = 0.94f)
         ) {
             Row(
                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                Icon(
+                PulsingConditionVectorIcon(
                     imageVector = Icons.Default.WbSunny,
                     contentDescription = "Live Temperature",
                     tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(16.dp)
+                    iconSize = 16.dp,
+                    floatAmplitudeDp = 1.6f,
+                    cycleDurationMs = 2000
                 )
                 Text(
                     text = "${weather.tempCelsius}°C • ${weather.humidity} • ${weather.condition}",
@@ -665,21 +738,26 @@ fun LiveCoastalPulseStrip(
 
         Surface(
             onClick = onOpenWeather,
+            interactionSource = tidePillInteraction,
             shape = RoundedCornerShape(14.dp),
             color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.65f),
             border = BorderStroke(1.dp, EmeraldGreen.copy(alpha = 0.3f)),
-            modifier = Modifier.minimumInteractiveComponentSize()
+            modifier = Modifier
+                .minimumInteractiveComponentSize()
+                .dashboardPressFeedback(tidePillInteraction, pressedScale = 0.94f)
         ) {
             Row(
                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                Icon(
+                PulsingConditionVectorIcon(
                     imageVector = Icons.Default.Water,
                     contentDescription = "Chandipur Tide Status",
                     tint = EmeraldGreen,
-                    modifier = Modifier.size(16.dp)
+                    iconSize = 16.dp,
+                    floatAmplitudeDp = 1.8f,
+                    cycleDurationMs = 2450
                 )
                 Text(
                     text = weather.tideStatus,
@@ -693,10 +771,13 @@ fun LiveCoastalPulseStrip(
 
         Surface(
             onClick = onOpenBusTracker,
+            interactionSource = busPillInteraction,
             shape = RoundedCornerShape(14.dp),
             color = MaterialTheme.colorScheme.surfaceContainerHigh,
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-            modifier = Modifier.minimumInteractiveComponentSize()
+            modifier = Modifier
+                .minimumInteractiveComponentSize()
+                .dashboardPressFeedback(busPillInteraction, pressedScale = 0.94f)
         ) {
             Text(
                 text = if (isOdia) "🚌 ବସ୍ ETA ଦେଖନ୍ତୁ" else "🚌 Live Bus ETA",
@@ -708,10 +789,13 @@ fun LiveCoastalPulseStrip(
 
         Surface(
             onClick = onOpenSos,
+            interactionSource = sosPillInteraction,
             shape = RoundedCornerShape(14.dp),
             color = MaterialTheme.colorScheme.errorContainer,
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.35f)),
-            modifier = Modifier.minimumInteractiveComponentSize()
+            modifier = Modifier
+                .minimumInteractiveComponentSize()
+                .dashboardPressFeedback(sosPillInteraction, pressedScale = 0.94f)
         ) {
             Text(
                 text = if (isOdia) "🆘 112 ଜରୁରୀ SOS" else "🆘 112 Coastal SOS",
@@ -774,11 +858,14 @@ fun HotspotsEmptyStateCard(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center
             )
+            val resetFiltersInteraction = remember { MutableInteractionSource() }
             Button(
                 onClick = onResetFilters,
+                interactionSource = resetFiltersInteraction,
                 shape = RoundedCornerShape(14.dp),
                 modifier = Modifier
                     .minimumInteractiveComponentSize()
+                    .dashboardPressFeedback(resetFiltersInteraction, pressedScale = 0.94f)
                     .testTag("tourism_reset_filters_btn")
             ) {
                 Text(if (isOdia) "ସମସ୍ତ ସ୍ଥଳୀ ଦେଖନ୍ତୁ" else "Show All Hotspots")

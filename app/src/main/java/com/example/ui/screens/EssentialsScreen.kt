@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -1823,6 +1824,21 @@ fun EssentialsScreen(
                                 maxLines = 1
                             )
                         }
+                    }
+                    OutlinedButton(
+                        onClick = { onOpenFeatureSheet(UniqueFeatureSheetType.BALESHWAR_ROAD_MAP) },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .testTag("essentials_open_baleshwar_road_map_btn"),
+                        shape = RoundedCornerShape(10.dp)
+                    ) {
+                        Text(
+                            text = if (isOdia) "🛣️ ବାଲେଶ୍ୱର ସଡ଼କ ମାନଚିତ୍ର (NH-16 • SH-57 • ରୁଟ୍)" else "🛣️ Baleshwar Road Map (Highways & Routes)",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1
+                        )
                     }
                 }
             }

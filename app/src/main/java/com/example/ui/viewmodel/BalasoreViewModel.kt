@@ -2600,6 +2600,13 @@ class BalasoreViewModel(
         )
     }
 
+    fun openBaleshwarRoadMap() {
+        _uiState.value = _uiState.value.copy(
+            activeFeatureSheet = UniqueFeatureSheetType.BALESHWAR_ROAD_MAP,
+            initialDirectoryCategory = null
+        )
+    }
+
     fun closeFeatureSheet() {
         _uiState.value = _uiState.value.copy(
             activeFeatureSheet = null,

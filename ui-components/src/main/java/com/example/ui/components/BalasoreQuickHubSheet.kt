@@ -348,6 +348,24 @@ fun BalasoreQuickHubSheet(
                 }
             ),
             QuickHubSubMenuItem(
+                id = "baleshwar_road_map",
+                category = QuickHubMenuCategory.COASTAL_WEATHER,
+                titleEn = "Baleshwar Road Map",
+                titleOd = "ବାଲେଶ୍ୱର ସଡ଼କ ମାନଚିତ୍ର",
+                subtitleEn = "NH-16, SH-57, Coastal Drives & Route ETA",
+                subtitleOd = "NH-16, SH-57, ଉପକୂଳ ସଡ଼କ ଓ ରୁଟ୍ ସମୟ",
+                badgeEn = "HIGHWAYS",
+                icon = Icons.Default.Route,
+                iconTint = Color(0xFFD97706),
+                lightBg = Color(0xFFFEF3C7),
+                lightBorder = Color(0xFFFCD34D),
+                testTag = "quick_hub_baleshwar_road_map_btn",
+                onClickAction = {
+                    onDismiss()
+                    onOpenFeatureSheet(UniqueFeatureSheetType.BALESHWAR_ROAD_MAP)
+                }
+            ),
+            QuickHubSubMenuItem(
                 id = "interactive_map",
                 category = QuickHubMenuCategory.COASTAL_WEATHER,
                 titleEn = "Interactive 360° Map",

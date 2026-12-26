@@ -549,7 +549,7 @@ fun BalasoreRealtimeWeatherWidget(
                     border = BorderStroke(1.dp, colorScheme.primary.copy(alpha = 0.22f)),
                     modifier = Modifier
                         .weight(1f)
-                        .clickable(onClick = onOpenFullWeather)
+                        .bouncyDashboardClickable(pressedScale = 0.96f, onClick = onOpenFullWeather)
                         .testTag("realtime_weather_temperature_card")
                 ) {
                     Column(
@@ -564,7 +564,9 @@ fun BalasoreRealtimeWeatherWidget(
                                 imageVector = conditionToIcon(snapshot.condition),
                                 contentDescription = snapshot.condition,
                                 tint = colorScheme.primary,
-                                iconSize = 19.dp
+                                iconSize = 19.dp,
+                                floatAmplitudeDp = 2.4f,
+                                cycleDurationMs = 2000
                             )
                             Text(
                                 text = if (isOdia) {
@@ -627,7 +629,7 @@ fun BalasoreRealtimeWeatherWidget(
                     border = BorderStroke(1.dp, colorScheme.tertiary.copy(alpha = 0.25f)),
                     modifier = Modifier
                         .weight(1f)
-                        .clickable(onClick = onOpenFullWeather)
+                        .bouncyDashboardClickable(pressedScale = 0.96f, onClick = onOpenFullWeather)
                         .testTag("realtime_weather_humidity_card")
                 ) {
                     Column(
@@ -638,11 +640,14 @@ fun BalasoreRealtimeWeatherWidget(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
-                            Icon(
+                            PulsingConditionVectorIcon(
                                 imageVector = Icons.Default.WaterDrop,
                                 contentDescription = stringResource(R.string.realtime_weather_humidity_label),
                                 tint = colorScheme.tertiary,
-                                modifier = Modifier.size(18.dp)
+                                iconSize = 18.dp,
+                                floatAmplitudeDp = 2.6f,
+                                pulseScaleMax = 1.11f,
+                                cycleDurationMs = 2350
                             )
                             Text(
                                 text = if (isOdia) {
@@ -728,11 +733,14 @@ fun BalasoreRealtimeWeatherWidget(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
-                            Icon(
+                            PulsingConditionVectorIcon(
                                 imageVector = Icons.Default.Air,
                                 contentDescription = stringResource(R.string.compact_forecast_wind),
                                 tint = colorScheme.primary,
-                                modifier = Modifier.size(14.dp)
+                                iconSize = 14.dp,
+                                floatAmplitudeDp = 1.6f,
+                                pulseScaleMax = 1.10f,
+                                cycleDurationMs = 1850
                             )
                             Text(
                                 text = "${snapshot.windKmh} km/h",
@@ -753,11 +761,14 @@ fun BalasoreRealtimeWeatherWidget(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
-                            Icon(
+                            PulsingConditionVectorIcon(
                                 imageVector = Icons.Default.DeviceThermostat,
                                 contentDescription = stringResource(R.string.compact_forecast_rain),
                                 tint = colorScheme.secondary,
-                                modifier = Modifier.size(14.dp)
+                                iconSize = 14.dp,
+                                floatAmplitudeDp = 1.6f,
+                                pulseScaleMax = 1.10f,
+                                cycleDurationMs = 2500
                             )
                             Text(
                                 text = String.format(Locale.US, "%.1f mm", snapshot.precipitationMm),

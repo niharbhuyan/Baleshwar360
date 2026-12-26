@@ -70,6 +70,8 @@ enum class UniqueFeatureSheetType {
     MATI_MANISHA_ARTISANS,
     // Google Maps Explorer (Hotspots & Cyclone Shelters)
     BALASORE_MAP_EXPLORER,
+    // Dedicated Baleshwar Road Map (NH-16, NH-18, SH-57, SH-19, Coastal & Town Corridors)
+    BALESHWAR_ROAD_MAP,
     // 6 Extended Unique Suites with Auto-Updating Telemetry
     SALT_PAN_HERITAGE,
     HILSA_MIGRATION,

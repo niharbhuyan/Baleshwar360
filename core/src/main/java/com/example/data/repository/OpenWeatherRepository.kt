@@ -784,6 +784,68 @@ class OpenWeatherRepository(
         )
     }
 
+    suspend fun fetchAirQuality24hHistory(
+        lat: Double = BALASORE_LAT,
+        lon: Double = BALASORE_LON
+    ): Result<List<AqiHourlyTrendPoint>> = runCatching {
+        val response = OpenMeteoAirQualityService.create().getBalasoreAirQuality24hHistory(
+            latitude = lat,
+            longitude = lon
+        )
+        val hourly = response.hourly ?: error("Missing hourly air quality payload")
+        val times = hourly.time.orEmpty()
+        val pm25s = hourly.pm25.orEmpty()
+        val pm10s = hourly.pm10.orEmpty()
+        if (times.isEmpty()) error("Empty hourly air quality series")
+
+        val nowIsoFmt = java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm", java.util.Locale.US).apply {
+            timeZone = java.util.TimeZone.getTimeZone("Asia/Kolkata")
+        }
+        val parseFmt = java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm", java.util.Locale.US).apply {
+            timeZone = java.util.TimeZone.getTimeZone("Asia/Kolkata")
+        }
+        val labelFmt = java.text.SimpleDateFormat("ha", java.util.Locale.US).apply {
+            timeZone = java.util.TimeZone.getTimeZone("Asia/Kolkata")
+        }
+        val nowMs = System.currentTimeMillis()
+
+        val allPoints = times.indices.mapNotNull { idx ->
+            val iso = times[idx]
+            val pm25 = pm25s.getOrNull(idx) ?: return@mapNotNull null
+            val pm10 = pm10s.getOrNull(idx) ?: (pm25 * 1.85)
+            val tsMs = runCatching { parseFmt.parse(iso)?.time }.getOrNull() ?: return@mapNotNull null
+            if (tsMs > nowMs + 1_800_000L) return@mapNotNull null
+            val pm25Sub = when {
+                pm25 <= 30.0 -> (pm25 / 30.0) * 50.0
+                pm25 <= 60.0 -> 51.0 + ((pm25 - 30.0) / 30.0) * 49.0
+                pm25 <= 90.0 -> 101.0 + ((pm25 - 60.0) / 30.0) * 99.0
+                pm25 <= 120.0 -> 201.0 + ((pm25 - 90.0) / 30.0) * 99.0
+                pm25 <= 250.0 -> 301.0 + ((pm25 - 120.0) / 130.0) * 99.0
+                else -> 450.0
+            }
+            val pm10Sub = when {
+                pm10 <= 50.0 -> (pm10 / 50.0) * 50.0
+                pm10 <= 100.0 -> 51.0 + ((pm10 - 50.0) / 50.0) * 49.0
+                pm10 <= 250.0 -> 101.0 + ((pm10 - 100.0) / 150.0) * 99.0
+                pm10 <= 350.0 -> 201.0 + ((pm10 - 250.0) / 100.0) * 99.0
+                pm10 <= 430.0 -> 301.0 + ((pm10 - 350.0) / 80.0) * 99.0
+                else -> 450.0
+            }
+            val aqiCpcb = kotlin.math.max(pm25Sub, pm10Sub).toInt().coerceIn(0, 500)
+            AqiHourlyTrendPoint(
+                hourLabel = labelFmt.format(java.util.Date(tsMs)).replace("AM", "a").replace("PM", "p"),
+                isoTime = iso.ifBlank { nowIsoFmt.format(java.util.Date(tsMs)) },
+                aqiCpcb = aqiCpcb,
+                pm25 = pm25.coerceAtLeast(0.0),
+                pm10 = pm10.coerceAtLeast(0.0),
+                isLive = true
+            )
+        }
+
+        if (allPoints.isEmpty()) error("No past 24h AQI observations found")
+        allPoints.takeLast(24)
+    }
+
     fun createBaselineBalasoreWeather(cycle: Int = 1): OpenWeatherCurrentResponse =
         getCuratedBalasoreWeatherFallback()
 

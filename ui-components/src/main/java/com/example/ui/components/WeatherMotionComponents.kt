@@ -45,6 +45,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -90,6 +91,8 @@ fun WeatherAnimatedConditionIcon(
     borderColor: Color = Color.White.copy(alpha = 0.3f),
     pulseTint: Color = borderColor,
     enablePulse: Boolean = true,
+    enableFloat: Boolean = true,
+    floatAmplitudeDp: Float = 3.0f,
     content: @Composable BoxScope.() -> Unit
 ) {
     var entered by remember { mutableStateOf(false) }
@@ -111,19 +114,29 @@ fun WeatherAnimatedConditionIcon(
         label = "weather_icon_entrance_alpha"
     )
 
+    val floatAmplitudePx = with(LocalDensity.current) { floatAmplitudeDp.dp.toPx() }
     val infiniteTransition = rememberInfiniteTransition(label = "weather_icon_pulse_loop")
     val pulseScale by infiniteTransition.animateFloat(
         initialValue = 1.0f,
-        targetValue = if (enablePulse) 1.07f else 1.0f,
+        targetValue = if (enablePulse) 1.08f else 1.0f,
         animationSpec = infiniteRepeatable(
             animation = tween(durationMillis = 2200, easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Reverse
         ),
         label = "weather_icon_breathe_scale"
     )
+    val floatOffsetY by infiniteTransition.animateFloat(
+        initialValue = if (enableFloat) -floatAmplitudePx else 0f,
+        targetValue = if (enableFloat) floatAmplitudePx else 0f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 2600, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "weather_icon_float_y"
+    )
     val haloScale by infiniteTransition.animateFloat(
         initialValue = 0.94f,
-        targetValue = if (enablePulse) 1.14f else 0.94f,
+        targetValue = if (enablePulse) 1.15f else 0.94f,
         animationSpec = infiniteRepeatable(
             animation = tween(durationMillis = 2200, easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Reverse
@@ -183,6 +196,7 @@ fun WeatherAnimatedConditionIcon(
                     modifier = Modifier.graphicsLayer {
                         scaleX = pulseScale
                         scaleY = pulseScale
+                        translationY = floatOffsetY
                     },
                     contentAlignment = Alignment.Center,
                     content = content
@@ -193,7 +207,7 @@ fun WeatherAnimatedConditionIcon(
 }
 
 /**
- * Compact pulsing vector icon for inline metric headers (cards & rows).
+ * Compact pulsing and softly floating vector icon for inline metric headers (cards & rows).
  */
 @Composable
 fun PulsingConditionVectorIcon(
@@ -201,17 +215,31 @@ fun PulsingConditionVectorIcon(
     contentDescription: String?,
     tint: Color,
     modifier: Modifier = Modifier,
-    iconSize: Dp = 18.dp
+    iconSize: Dp = 18.dp,
+    enableFloat: Boolean = true,
+    floatAmplitudeDp: Float = 2.2f,
+    pulseScaleMax: Float = 1.12f,
+    cycleDurationMs: Int = 2000
 ) {
-    val infiniteTransition = rememberInfiniteTransition(label = "compact_condition_pulse")
+    val floatAmplitudePx = with(LocalDensity.current) { floatAmplitudeDp.dp.toPx() }
+    val infiniteTransition = rememberInfiniteTransition(label = "compact_condition_pulse_float")
     val pulse by infiniteTransition.animateFloat(
         initialValue = 1f,
-        targetValue = 1.12f,
+        targetValue = pulseScaleMax,
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 1900, easing = FastOutSlowInEasing),
+            animation = tween(durationMillis = cycleDurationMs, easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Reverse
         ),
         label = "compact_icon_scale"
+    )
+    val floatY by infiniteTransition.animateFloat(
+        initialValue = if (enableFloat) -floatAmplitudePx else 0f,
+        targetValue = if (enableFloat) floatAmplitudePx else 0f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = cycleDurationMs + 450, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "compact_icon_float_y"
     )
     AnimatedContent(
         targetState = imageVector,
@@ -230,6 +258,7 @@ fun PulsingConditionVectorIcon(
                 .graphicsLayer {
                     scaleX = pulse
                     scaleY = pulse
+                    translationY = floatY
                 }
         )
     }

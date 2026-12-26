@@ -123,8 +123,11 @@ android {
         release {
             signingConfig = signingConfigs.getByName("release")
             isCrunchPngs = false
-            isMinifyEnabled = false
+            isMinifyEnabled = true
             isShrinkResources = false
+            ndk {
+                debugSymbolLevel = "SYMBOL_TABLE"
+            }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"

@@ -3,16 +3,29 @@ package com.example.ui.screens
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -39,6 +52,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Analytics
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.BookmarkBorder
+import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DarkMode
@@ -56,6 +70,7 @@ import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.WbSunny
 import androidx.compose.material.icons.outlined.StarBorder
 import com.example.ui.components.HotspotsEmptyStateCard
 import com.example.ui.components.LiveCoastalPulseStrip
@@ -159,9 +174,19 @@ import com.example.data.repository.BalasoreRepository
 import com.example.ui.components.BALASORE_TOURIST_LOCATIONS
 import com.example.ui.components.BalasoreExploreMapSection
 import com.example.ui.components.BalasoreFiveDayForecastWeatherWidget
+import com.example.ui.components.BalasoreAqi24hTrendRechartsCard
+import com.example.ui.components.BalasoreAqiThresholdAlertCard
+import com.example.ui.components.BalasoreAqiTrendAndParticulateSection
+import com.example.ui.components.BalasoreLiveAqiDashboardWidget
+import com.example.ui.components.BalasoreLiveAqiEstimator
 import com.example.ui.components.BalasoreOpenWeatherSummaryWidget
 import com.example.ui.components.BalasoreSevenDayWeatherTrendsRechartsCard
 import com.example.ui.components.CompactWeatherForecastWidget
+import com.example.ui.components.DashboardAnimatedCardContainer
+import com.example.ui.components.DashboardSevenDayWeatherWidget
+import com.example.ui.components.DashboardSpringSpecs
+import com.example.ui.components.bouncyDashboardClickable
+import com.example.ui.components.dashboardPressFeedback
 import com.example.ui.components.BaleshwarEventCalendarCard
 import com.example.ui.components.ChandipurTidalAnalyticsDashboard
 import com.example.ui.components.ChandipurTideScheduleCard
@@ -325,11 +350,14 @@ fun TourismScreen(
     }
 
     var isDashboardPullRefreshing by remember { mutableStateOf(false) }
+    var liveAqiRefreshTrigger by remember { mutableIntStateOf(0) }
+    var showSevenDayForecastPanel by remember { mutableStateOf(false) }
     val effectiveDashboardRefreshing = isOpenWeatherLoading || isDashboardPullRefreshing
     val dashboardPullRefreshState = rememberPullToRefreshState()
     val triggerDashboardPullRefresh: () -> Unit = {
         if (!isDashboardPullRefreshing) {
             isDashboardPullRefreshing = true
+            liveAqiRefreshTrigger++
             onRefreshOpenWeather()
             onRefreshWeather()
             onRefreshDailyPulse()
@@ -464,6 +492,10 @@ fun TourismScreen(
                     runCatching {
                         context.startActivity(Intent.createChooser(sendIntent, "Share Baleshwar 360"))
                     }
+                },
+                onOpenRoadMap = {
+                    BalasoreHapticHelper.vibrateButtonClick(context)
+                    onOpenFeatureSheet(UniqueFeatureSheetType.BALESHWAR_ROAD_MAP)
                 }
             )
         }
@@ -490,74 +522,267 @@ fun TourismScreen(
             )
         }
 
-        // 1-RealtimeWeather. Real-Time Balasore Temperature & Humidity Dashboard Widget
+        // 1-WeatherSwitcher. Animated Crossfade & Slide Toggle: Current Metrics <-> 7-Day Forecast
         item {
-            com.example.ui.components.BalasoreRealtimeWeatherWidget(
-                weather = weather,
-                language = language,
-                isFahrenheit = isFahrenheit,
-                isRefreshingExternal = isOpenWeatherLoading,
-                onToggleTempUnit = onToggleTempUnit,
-                onRefreshWeather = {
-                    onRefreshWeather()
-                    onRefreshOpenWeather()
-                },
-                onOpenFullWeather = onNavigateToWeather,
-                modifier = Modifier
-                    .padding(horizontal = 16.dp)
-                    .testTag("home_realtime_weather_widget")
+            val metricsInteraction = remember { MutableInteractionSource() }
+            val sevenDayInteraction = remember { MutableInteractionSource() }
+            val metricsBg by animateColorAsState(
+                targetValue = if (!showSevenDayForecastPanel) OceanBlue else Color.Transparent,
+                animationSpec = tween(durationMillis = 240),
+                label = "weather_mode_metrics_bg"
             )
+            val metricsFg by animateColorAsState(
+                targetValue = if (!showSevenDayForecastPanel) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+                animationSpec = tween(durationMillis = 240),
+                label = "weather_mode_metrics_fg"
+            )
+            val sevenDayBg by animateColorAsState(
+                targetValue = if (showSevenDayForecastPanel) OceanBlue else Color.Transparent,
+                animationSpec = tween(durationMillis = 240),
+                label = "weather_mode_seven_day_bg"
+            )
+            val sevenDayFg by animateColorAsState(
+                targetValue = if (showSevenDayForecastPanel) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+                animationSpec = tween(durationMillis = 240),
+                label = "weather_mode_seven_day_fg"
+            )
+
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp)
+                    .testTag("weather_dashboard_view_switcher")
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Surface(
+                        onClick = {
+                            if (showSevenDayForecastPanel) {
+                                BalasoreHapticHelper.vibrateButtonClick(context)
+                                showSevenDayForecastPanel = false
+                            }
+                        },
+                        interactionSource = metricsInteraction,
+                        shape = RoundedCornerShape(12.dp),
+                        color = metricsBg,
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 48.dp)
+                            .dashboardPressFeedback(metricsInteraction, pressedScale = 0.96f)
+                            .testTag("weather_view_mode_metrics_btn")
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
+                            horizontalArrangement = Arrangement.Center,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.WbSunny,
+                                contentDescription = if (isOdia) "ବର୍ତ୍ତମାନର ପାଣିପାଗ" else "Current Weather Metrics",
+                                tint = metricsFg,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = if (isOdia) "ବର୍ତ୍ତମାନ ମେଟ୍ରିକ୍ସ" else "Current Metrics",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.SemiBold,
+                                color = metricsFg,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+
+                    Surface(
+                        onClick = {
+                            if (!showSevenDayForecastPanel) {
+                                BalasoreHapticHelper.vibrateButtonClick(context)
+                                showSevenDayForecastPanel = true
+                            }
+                        },
+                        interactionSource = sevenDayInteraction,
+                        shape = RoundedCornerShape(12.dp),
+                        color = sevenDayBg,
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 48.dp)
+                            .dashboardPressFeedback(sevenDayInteraction, pressedScale = 0.96f)
+                            .testTag("weather_view_mode_seven_day_btn")
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
+                            horizontalArrangement = Arrangement.Center,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.CalendarMonth,
+                                contentDescription = if (isOdia) "୭-ଦିନର ପୂର୍ବାନୁମାନ" else "7-Day Weather Forecast",
+                                tint = sevenDayFg,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = if (isOdia) "୭-ଦିନ ପୂର୍ବାନୁମାନ" else "7-Day Forecast",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.SemiBold,
+                                color = sevenDayFg,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                }
+            }
         }
 
-        // 1-CompactForecast. Compact At-a-Glance Dashboard Weather Forecast Widget
+        // 1-WeatherAnimatedPanel. Smooth Crossfade + Directional Slide between Current Metrics and 7-Day Forecast
         item {
-            CompactWeatherForecastWidget(
-                currentWeather = weather,
-                openWeatherForecast = openWeatherSevenDayForecast,
-                fallbackForecastDays = forecastDays,
-                hourlyForecast = hourlyForecast,
-                language = language,
-                isFahrenheit = isFahrenheit,
-                isLoading = isOpenWeatherLoading,
-                selectedDayIndex = selectedForecastIndex,
-                onSelectDay = onSelectForecastDay,
-                onToggleTempUnit = onToggleTempUnit,
-                onRefresh = {
-                    onRefreshOpenWeather()
-                    onRefreshWeather()
+            AnimatedContent(
+                targetState = showSevenDayForecastPanel,
+                transitionSpec = {
+                    val forward = targetState && !initialState
+                    val slideIn = slideInHorizontally(
+                        animationSpec = tween(durationMillis = 360)
+                    ) { fullWidth -> if (forward) fullWidth / 3 else -fullWidth / 3 }
+                    val slideOut = slideOutHorizontally(
+                        animationSpec = tween(durationMillis = 300)
+                    ) { fullWidth -> if (forward) -fullWidth / 3 else fullWidth / 3 }
+                    (slideIn + fadeIn(animationSpec = tween(durationMillis = 320)))
+                        .togetherWith(slideOut + fadeOut(animationSpec = tween(durationMillis = 240)))
+                        .using(SizeTransform(clip = false))
                 },
-                onOpenFullWeather = onNavigateToWeather,
-                onOpenWidgetStudio = {
-                    onOpenFeatureSheet(UniqueFeatureSheetType.TIDE_WEATHER_GLANCE_WIDGET_HUB)
-                },
-                modifier = Modifier
-                    .padding(horizontal = 16.dp)
-                    .testTag("home_compact_weather_forecast_widget")
-            )
+                label = "weather_metrics_vs_seven_day_transition",
+                modifier = Modifier.fillMaxWidth()
+            ) { showingSevenDay ->
+                if (showingSevenDay) {
+                    DashboardSevenDayWeatherWidget(
+                        currentWeather = weather,
+                        openWeatherForecast = openWeatherSevenDayForecast,
+                        fallbackForecastDays = forecastDays,
+                        language = language,
+                        isFahrenheit = isFahrenheit,
+                        isLoading = isOpenWeatherLoading,
+                        onToggleTempUnit = onToggleTempUnit,
+                        onRefresh = {
+                            onRefreshOpenWeather()
+                            onRefreshWeather()
+                        },
+                        onOpenFullWeather = onNavigateToWeather,
+                        modifier = Modifier
+                            .padding(horizontal = 16.dp)
+                            .testTag("home_standalone_seven_day_forecast_widget")
+                    )
+                } else {
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        com.example.ui.components.BalasoreRealtimeWeatherWidget(
+                            weather = weather,
+                            language = language,
+                            isFahrenheit = isFahrenheit,
+                            isRefreshingExternal = isOpenWeatherLoading,
+                            onToggleTempUnit = onToggleTempUnit,
+                            onRefreshWeather = {
+                                onRefreshWeather()
+                                onRefreshOpenWeather()
+                            },
+                            onOpenFullWeather = onNavigateToWeather,
+                            modifier = Modifier
+                                .padding(horizontal = 16.dp)
+                                .testTag("home_realtime_weather_widget")
+                        )
+
+                        CompactWeatherForecastWidget(
+                            currentWeather = weather,
+                            openWeatherForecast = openWeatherSevenDayForecast,
+                            fallbackForecastDays = forecastDays,
+                            hourlyForecast = hourlyForecast,
+                            language = language,
+                            isFahrenheit = isFahrenheit,
+                            isLoading = isOpenWeatherLoading,
+                            selectedDayIndex = selectedForecastIndex,
+                            onSelectDay = onSelectForecastDay,
+                            onToggleTempUnit = onToggleTempUnit,
+                            onRefresh = {
+                                onRefreshOpenWeather()
+                                onRefreshWeather()
+                            },
+                            onOpenFullWeather = onNavigateToWeather,
+                            onOpenWidgetStudio = {
+                                onOpenFeatureSheet(UniqueFeatureSheetType.TIDE_WEATHER_GLANCE_WIDGET_HUB)
+                            },
+                            modifier = Modifier
+                                .padding(horizontal = 16.dp)
+                                .testTag("home_compact_weather_forecast_widget")
+                        )
+                    }
+                }
+            }
+        }
+
+        // 1-LiveAqi. Real-Time Air Quality Index (AQI) Monitoring Dashboard Widget
+        item {
+            DashboardAnimatedCardContainer(delayMillis = 90) {
+                BalasoreLiveAqiDashboardWidget(
+                    language = language,
+                    refreshKey = liveAqiRefreshTrigger,
+                    onOpenFullWeather = onNavigateToWeather,
+                    modifier = Modifier
+                        .padding(horizontal = 16.dp)
+                        .testTag("home_live_aqi_dashboard_widget")
+                )
+            }
+        }
+
+        // 1-Aqi24hTrend. Paired 24-Hour Historical AQI Recharts AreaChart & PM2.5/PM10 Breakdown Card
+        item {
+            DashboardAnimatedCardContainer(delayMillis = 105) {
+                BalasoreAqiTrendAndParticulateSection(
+                    language = language,
+                    refreshKey = liveAqiRefreshTrigger,
+                    chartTestTag = "home_aqi_24h_recharts_card",
+                    breakdownTestTag = "home_particulate_breakdown_card",
+                    modifier = Modifier.padding(horizontal = 16.dp)
+                )
+            }
         }
 
         // 1-SmartMorningBrief. 6:30 AM Audio & Digest Card + 11 Auto-Updating Smart Suite Launcher
         item {
-            com.example.ui.components.SmartMorningBriefCard(
-                language = language,
-                onOpenFeatureSheet = { targetSheet ->
-                    BalasoreHapticHelper.vibrateButtonClick(context)
-                    onOpenFeatureSheet(targetSheet)
-                },
-                modifier = Modifier.padding(horizontal = 16.dp)
-            )
+            DashboardAnimatedCardContainer(delayMillis = 100) {
+                com.example.ui.components.SmartMorningBriefCard(
+                    language = language,
+                    onOpenFeatureSheet = { targetSheet ->
+                        BalasoreHapticHelper.vibrateButtonClick(context)
+                        onOpenFeatureSheet(targetSheet)
+                    },
+                    modifier = Modifier.padding(horizontal = 16.dp)
+                )
+            }
         }
 
         // 1-Panjika. Live Auto-Updating Odia Calendar & Multi-Edition Panjika Card
         item {
-            OdiaCalendarPanjikaDashboardCard(
-                language = language,
-                onOpenFullPanjikaHub = {
-                    BalasoreHapticHelper.vibrateButtonClick(context)
-                    onOpenFeatureSheet(UniqueFeatureSheetType.ODIA_PANJIKA_CALENDAR)
-                },
-                modifier = Modifier.padding(horizontal = 16.dp)
-            )
+            DashboardAnimatedCardContainer(delayMillis = 120) {
+                OdiaCalendarPanjikaDashboardCard(
+                    language = language,
+                    onOpenFullPanjikaHub = {
+                        BalasoreHapticHelper.vibrateButtonClick(context)
+                        onOpenFeatureSheet(UniqueFeatureSheetType.ODIA_PANJIKA_CALENDAR)
+                    },
+                    modifier = Modifier.padding(horizontal = 16.dp)
+                )
+            }
         }
 
         // 1-Switcher. Clean 4-Mode Discovery Switcher preventing 24-card scroll fatigue
@@ -771,9 +996,14 @@ fun TourismScreen(
                                 (cat == "Beaches" && selectedCategory.equals("Beach", ignoreCase = true)) ||
                                 (cat == "Picnic Spots" && selectedCategory.contains("Picnic", ignoreCase = true)) ||
                                 (cat == "Wildlife" && selectedCategory.equals("Eco-Tourism", ignoreCase = true))
+                            val chipInteraction = remember(cat) { MutableInteractionSource() }
                             FilterChip(
                                 selected = isCatSelected,
-                                onClick = { onCategorySelected(cat) },
+                                onClick = {
+                                    BalasoreHapticHelper.vibrateToggle(context)
+                                    onCategorySelected(cat)
+                                },
+                                interactionSource = chipInteraction,
                                 label = {
                                     Text(
                                         text = catLabel,
@@ -781,7 +1011,9 @@ fun TourismScreen(
                                         fontWeight = if (isCatSelected) FontWeight.Bold else FontWeight.Medium
                                     )
                                 },
-                                modifier = Modifier.testTag("tourism_category_chip_${cat.lowercase().replace(" ", "_")}")
+                                modifier = Modifier
+                                    .dashboardPressFeedback(chipInteraction, pressedScale = 0.92f)
+                                    .testTag("tourism_category_chip_${cat.lowercase().replace(" ", "_")}")
                             )
                         }
                     }
@@ -828,20 +1060,34 @@ fun TourismScreen(
                 val spotLat = if (spot.latitude != 21.4934 || spot.id == "fakir_mohan_smruti") spot.latitude else (mappedLocation?.latitude ?: 21.4934)
                 val spotLng = if (spot.longitude != 86.9135 || spot.id == "fakir_mohan_smruti") spot.longitude else (mappedLocation?.longitude ?: 86.9135)
                 var isExpandedCard by remember(spot.id) { mutableStateOf(false) }
+                val spotCardInteraction = remember(spot.id) { MutableInteractionSource() }
+                val cardBorderColor by animateColorAsState(
+                    targetValue = if (isVisited) {
+                        EmeraldGreen.copy(alpha = 0.55f)
+                    } else if (isExpandedCard) {
+                        MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)
+                    } else {
+                        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)
+                    },
+                    animationSpec = tween(durationMillis = 220),
+                    label = "hotspot_card_border_${spot.id}"
+                )
 
                 Card(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp)
-                        .clickable { selectedDetailHotspot = spot }
+                        .animateContentSize(animationSpec = DashboardSpringSpecs.cardExpandSizeSpring())
+                        .dashboardPressFeedback(spotCardInteraction, pressedScale = 0.985f, pressedAlpha = 0.96f)
+                        .clickable(
+                            interactionSource = spotCardInteraction,
+                            indication = androidx.compose.foundation.LocalIndication.current
+                        ) { selectedDetailHotspot = spot }
                         .testTag("tourism_hotspot_${spot.id}"),
                     shape = RoundedCornerShape(22.dp),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-                    border = BorderStroke(
-                        width = 1.dp,
-                        color = if (isVisited) EmeraldGreen.copy(alpha = 0.55f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)
-                    )
+                    elevation = CardDefaults.cardElevation(defaultElevation = if (isExpandedCard) 4.dp else 2.dp),
+                    border = BorderStroke(width = 1.dp, color = cardBorderColor)
                 ) {
                     Column(modifier = Modifier.padding(16.dp)) {
                         HotspotSwipeablePhotoGallery(
@@ -954,6 +1200,16 @@ fun TourismScreen(
                             }
 
                             Row {
+                                val favInteraction = remember(spot.id) { MutableInteractionSource() }
+                                val favIconScale by animateFloatAsState(
+                                    targetValue = if (isFavorite) 1.18f else 1f,
+                                    animationSpec = spring(
+                                        dampingRatio = Spring.DampingRatioMediumBouncy,
+                                        stiffness = Spring.StiffnessMedium
+                                    ),
+                                    label = "favorite_pop_${spot.id}"
+                                )
+                                val shareInteraction = remember(spot.id) { MutableInteractionSource() }
                                 IconButton(
                                     onClick = {
                                         BalasoreHapticHelper.vibrateToggle(context)
@@ -974,19 +1230,26 @@ fun TourismScreen(
                                             }
                                         }
                                     },
+                                    interactionSource = favInteraction,
                                     modifier = Modifier
                                         .minimumInteractiveComponentSize()
+                                        .dashboardPressFeedback(favInteraction, pressedScale = 0.86f)
                                         .testTag("favorite_hotspot_btn_${spot.id}")
                                 ) {
                                     Icon(
                                         imageVector = if (isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
                                         contentDescription = "Favorite Hotspot",
-                                        tint = if (isFavorite) Color(0xFFE11D48) else MaterialTheme.colorScheme.onSurfaceVariant
+                                        tint = if (isFavorite) Color(0xFFE11D48) else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.graphicsLayer {
+                                            scaleX = favIconScale
+                                            scaleY = favIconScale
+                                        }
                                     )
                                 }
 
                                 IconButton(
                                     onClick = {
+                                        BalasoreHapticHelper.vibrateButtonClick(context)
                                         val shareText = buildString {
                                             append("📍 ${spot.name} (${spot.category}) — ⭐ $displayRating\n")
                                             append("${spot.effectiveDetailedDescription}\n")
@@ -1008,8 +1271,10 @@ fun TourismScreen(
                                             )
                                         }
                                     },
+                                    interactionSource = shareInteraction,
                                     modifier = Modifier
                                         .minimumInteractiveComponentSize()
+                                        .dashboardPressFeedback(shareInteraction, pressedScale = 0.86f)
                                         .testTag("share_hotspot_btn_${spot.id}")
                                 ) {
                                     Icon(
@@ -1034,6 +1299,19 @@ fun TourismScreen(
                         Spacer(modifier = Modifier.height(12.dp))
 
                         // Clean Primary Action Row with Location Pin + Get Directions Mapping API CTA
+                        val directionsInteraction = remember(spot.id) { MutableInteractionSource() }
+                        val detailsInteraction = remember(spot.id) { MutableInteractionSource() }
+                        val rateInteraction = remember(spot.id) { MutableInteractionSource() }
+                        val expandInteraction = remember(spot.id) { MutableInteractionSource() }
+                        val expandChevronRotation by animateFloatAsState(
+                            targetValue = if (isExpandedCard) 180f else 0f,
+                            animationSpec = spring(
+                                dampingRatio = Spring.DampingRatioMediumBouncy,
+                                stiffness = Spring.StiffnessMedium
+                            ),
+                            label = "hotspot_expand_chevron_${spot.id}"
+                        )
+
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -1041,6 +1319,7 @@ fun TourismScreen(
                         ) {
                             Button(
                                 onClick = {
+                                    BalasoreHapticHelper.vibrateButtonClick(context)
                                     com.example.data.model.BalasoreMappingDirectionsHelper.launchGetDirections(
                                         context = context,
                                         name = spot.name,
@@ -1048,12 +1327,14 @@ fun TourismScreen(
                                         longitude = spotLng
                                     )
                                 },
+                                interactionSource = directionsInteraction,
                                 shape = RoundedCornerShape(12.dp),
                                 contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
                                 colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
                                 modifier = Modifier
                                     .weight(1f)
                                     .minimumInteractiveComponentSize()
+                                    .dashboardPressFeedback(directionsInteraction, pressedScale = 0.94f)
                                     .testTag("navigate_hotspot_btn_${spot.id}")
                             ) {
                                 Icon(Icons.Default.Navigation, contentDescription = null, modifier = Modifier.size(15.dp))
@@ -1062,11 +1343,16 @@ fun TourismScreen(
                             }
 
                             OutlinedButton(
-                                onClick = { selectedDetailHotspot = spot },
+                                onClick = {
+                                    BalasoreHapticHelper.vibrateButtonClick(context)
+                                    selectedDetailHotspot = spot
+                                },
+                                interactionSource = detailsInteraction,
                                 shape = RoundedCornerShape(12.dp),
                                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
                                 modifier = Modifier
                                     .minimumInteractiveComponentSize()
+                                    .dashboardPressFeedback(detailsInteraction, pressedScale = 0.93f)
                                     .testTag("view_hotspot_details_btn_${spot.id}")
                             ) {
                                 Icon(Icons.Default.Info, contentDescription = "View Hotspot Details", modifier = Modifier.size(15.dp))
@@ -1075,11 +1361,16 @@ fun TourismScreen(
                             }
 
                             OutlinedButton(
-                                onClick = { ratingDialogSpot = spot },
+                                onClick = {
+                                    BalasoreHapticHelper.vibrateButtonClick(context)
+                                    ratingDialogSpot = spot
+                                },
+                                interactionSource = rateInteraction,
                                 shape = RoundedCornerShape(12.dp),
                                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
                                 modifier = Modifier
                                     .minimumInteractiveComponentSize()
+                                    .dashboardPressFeedback(rateInteraction, pressedScale = 0.93f)
                                     .testTag("rate_hotspot_btn_${spot.id}")
                             ) {
                                 Icon(Icons.Default.Star, contentDescription = null, tint = AmberGold, modifier = Modifier.size(15.dp))
@@ -1090,12 +1381,17 @@ fun TourismScreen(
 
                         // Expandable Progressive Disclosure Drawer (Map, History, Reviews & Offline Actions)
                         Surface(
-                            onClick = { isExpandedCard = !isExpandedCard },
+                            onClick = {
+                                BalasoreHapticHelper.vibrateToggle(context)
+                                isExpandedCard = !isExpandedCard
+                            },
+                            interactionSource = expandInteraction,
                             shape = RoundedCornerShape(12.dp),
                             color = MaterialTheme.colorScheme.surfaceContainerLow,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(top = 10.dp)
+                                .dashboardPressFeedback(expandInteraction, pressedScale = 0.97f)
                                 .testTag("hotspot_expand_toggle_${spot.id}")
                         ) {
                             Row(
@@ -1118,15 +1414,22 @@ fun TourismScreen(
                                     imageVector = if (isExpandedCard) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
                                     contentDescription = if (isExpandedCard) "Collapse hotspot tools" else "Expand hotspot tools",
                                     tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(18.dp)
+                                    modifier = Modifier
+                                        .size(18.dp)
+                                        .rotate(expandChevronRotation)
                                 )
                             }
                         }
 
                         AnimatedVisibility(
                             visible = isExpandedCard,
-                            enter = fadeIn() + expandVertically(),
-                            exit = fadeOut() + shrinkVertically()
+                            enter = fadeIn(tween(200)) + expandVertically(
+                                animationSpec = spring(
+                                    dampingRatio = Spring.DampingRatioLowBouncy,
+                                    stiffness = Spring.StiffnessMediumLow
+                                )
+                            ),
+                            exit = fadeOut(tween(150)) + shrinkVertically(tween(170))
                         ) {
                             Column(
                                 modifier = Modifier.padding(top = 10.dp),
@@ -1234,9 +1537,13 @@ fun TourismScreen(
                                     verticalArrangement = Arrangement.spacedBy(8.dp),
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
+                                    val visitedChipInteraction = remember(spot.id) { MutableInteractionSource() }
+                                    val offlineChipInteraction = remember(spot.id) { MutableInteractionSource() }
+                                    val socialShareInteraction = remember(spot.id) { MutableInteractionSource() }
                                     FilterChip(
                                         selected = isVisited,
                                         onClick = {
+                                            BalasoreHapticHelper.vibrateToggle(context)
                                             coroutineScope.launch {
                                                 visitedSpotIds = firestoreService.toggleVisitedSpot(
                                                     userId = activeUid,
@@ -1253,6 +1560,7 @@ fun TourismScreen(
                                                 Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
                                             }
                                         },
+                                        interactionSource = visitedChipInteraction,
                                         label = {
                                             Text(
                                                 text = if (isVisited) (if (isOdia) "✓ ଭ୍ରମଣ ହୋଇଛି" else "✓ Visited") else (if (isOdia) "ଭ୍ରମଣ ଚିହ୍ନଟ" else "Mark Visited"),
@@ -1260,7 +1568,9 @@ fun TourismScreen(
                                                 fontWeight = FontWeight.Bold
                                             )
                                         },
-                                        modifier = Modifier.testTag("mark_visited_hotspot_btn_${spot.id}")
+                                        modifier = Modifier
+                                            .dashboardPressFeedback(visitedChipInteraction, pressedScale = 0.92f)
+                                            .testTag("mark_visited_hotspot_btn_${spot.id}")
                                     )
 
                                     val isSpotDownloaded = downloadedHotspotIds.contains(spot.id)
@@ -1281,6 +1591,7 @@ fun TourismScreen(
                                                 Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
                                             }
                                         },
+                                        interactionSource = offlineChipInteraction,
                                         label = {
                                             Text(
                                                 text = if (isSpotDownloaded) {
@@ -1292,14 +1603,22 @@ fun TourismScreen(
                                                 fontWeight = FontWeight.Bold
                                             )
                                         },
-                                        modifier = Modifier.testTag("hotspot_offline_download_btn_${spot.id}")
+                                        modifier = Modifier
+                                            .dashboardPressFeedback(offlineChipInteraction, pressedScale = 0.92f)
+                                            .testTag("hotspot_offline_download_btn_${spot.id}")
                                     )
 
                                     OutlinedButton(
-                                        onClick = { socialShareHotspot = spot },
+                                        onClick = {
+                                            BalasoreHapticHelper.vibrateButtonClick(context)
+                                            socialShareHotspot = spot
+                                        },
+                                        interactionSource = socialShareInteraction,
                                         shape = RoundedCornerShape(10.dp),
                                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                                        modifier = Modifier.testTag("share_hotspot_social_btn_${spot.id}")
+                                        modifier = Modifier
+                                            .dashboardPressFeedback(socialShareInteraction, pressedScale = 0.93f)
+                                            .testTag("share_hotspot_social_btn_${spot.id}")
                                     ) {
                                         Icon(Icons.Default.Share, contentDescription = "Share ${spot.name} on social media", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(14.dp))
                                         Spacer(modifier = Modifier.width(4.dp))
@@ -1313,19 +1632,46 @@ fun TourismScreen(
             }
         } else if (activeSectionMode == TourismSectionMode.LIVE_PULSE) {
             item {
-                com.example.ui.components.BalasoreHourlyWeatherCardsSection(
-                    language = language,
-                    onOpenFullWeather = onNavigateToWeather
-                )
+                DashboardAnimatedCardContainer(delayMillis = 20) {
+                    BalasoreLiveAqiDashboardWidget(
+                        language = language,
+                        refreshKey = liveAqiRefreshTrigger,
+                        onOpenFullWeather = onNavigateToWeather,
+                        modifier = Modifier
+                            .padding(horizontal = 16.dp)
+                            .testTag("live_pulse_aqi_dashboard_widget")
+                    )
+                }
             }
             item {
-                com.example.ui.components.BalasoreDailyNewsWeatherDashboardCard(
-                    language = language,
-                    onOpenFullWeather = onNavigateToWeather,
-                    onOpenNewsArticleFallback = {
-                        onOpenFeatureSheet(UniqueFeatureSheetType.BALASORE_AUTO_UPDATE_CENTER)
-                    }
-                )
+                DashboardAnimatedCardContainer(delayMillis = 32) {
+                    BalasoreAqiTrendAndParticulateSection(
+                        language = language,
+                        refreshKey = liveAqiRefreshTrigger,
+                        chartTestTag = "live_pulse_aqi_24h_recharts_card",
+                        breakdownTestTag = "live_pulse_particulate_breakdown_card",
+                        modifier = Modifier.padding(horizontal = 16.dp)
+                    )
+                }
+            }
+            item {
+                DashboardAnimatedCardContainer(delayMillis = 40) {
+                    com.example.ui.components.BalasoreHourlyWeatherCardsSection(
+                        language = language,
+                        onOpenFullWeather = onNavigateToWeather
+                    )
+                }
+            }
+            item {
+                DashboardAnimatedCardContainer(delayMillis = 60) {
+                    com.example.ui.components.BalasoreDailyNewsWeatherDashboardCard(
+                        language = language,
+                        onOpenFullWeather = onNavigateToWeather,
+                        onOpenNewsArticleFallback = {
+                            onOpenFeatureSheet(UniqueFeatureSheetType.BALASORE_AUTO_UPDATE_CENTER)
+                        }
+                    )
+                }
             }
             item {
                 Column(
@@ -1379,6 +1725,16 @@ fun TourismScreen(
             }
         } else if (activeSectionMode == TourismSectionMode.TRANSIT_MAP) {
             item {
+                com.example.ui.components.BaleshwarRoadMapEntryCard(
+                    language = language,
+                    onOpenRoadMap = {
+                        BalasoreHapticHelper.vibrateButtonClick(context)
+                        onOpenFeatureSheet(UniqueFeatureSheetType.BALESHWAR_ROAD_MAP)
+                    },
+                    modifier = Modifier.padding(horizontal = 16.dp)
+                )
+            }
+            item {
                 BalasoreExploreMapSection(
                     language = language,
                     onOpenFullScreenMap = { onOpenFeatureSheet(UniqueFeatureSheetType.OSM_OFFLINE_TOURISM_MAP) }
@@ -1415,11 +1771,18 @@ fun TourismScreen(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
+                            val fullBusBtnInteraction = remember { MutableInteractionSource() }
                             OutlinedButton(
-                                onClick = { onOpenFeatureSheet(UniqueFeatureSheetType.LOCAL_TRANSPORT) },
+                                onClick = {
+                                    BalasoreHapticHelper.vibrateButtonClick(context)
+                                    onOpenFeatureSheet(UniqueFeatureSheetType.LOCAL_TRANSPORT)
+                                },
+                                interactionSource = fullBusBtnInteraction,
                                 shape = RoundedCornerShape(10.dp),
                                 contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
-                                modifier = Modifier.testTag("open_full_bus_tracker_screen_btn")
+                                modifier = Modifier
+                                    .dashboardPressFeedback(fullBusBtnInteraction, pressedScale = 0.93f)
+                                    .testTag("open_full_bus_tracker_screen_btn")
                             ) {
                                 Text(
                                     text = if (isOdia) "ସମ୍ପୂର୍ଣ୍ଣ ତାଲିକା" else "Full Screen",
@@ -1436,7 +1799,10 @@ fun TourismScreen(
                                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)),
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clickable { onOpenFeatureSheet(UniqueFeatureSheetType.LOCAL_TRANSPORT) }
+                                    .bouncyDashboardClickable(pressedScale = 0.97f) {
+                                        BalasoreHapticHelper.vibrateButtonClick(context)
+                                        onOpenFeatureSheet(UniqueFeatureSheetType.LOCAL_TRANSPORT)
+                                    }
                                     .testTag("home_bus_eta_row_${bus.busId}")
                             ) {
                                 Row(
@@ -1541,10 +1907,12 @@ fun TourismScreen(
                     }
                 }
 
+                DashboardAnimatedCardContainer(delayMillis = 20) {
                 Card(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp)
+                        .animateContentSize(animationSpec = DashboardSpringSpecs.cardExpandSizeSpring())
                         .testTag("home_daily_news_brief_card"),
                     shape = RoundedCornerShape(20.dp),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
@@ -1571,9 +1939,11 @@ fun TourismScreen(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
+                            val briefRefreshInteraction = remember { MutableInteractionSource() }
                             OutlinedButton(
                                 onClick = {
                                     if (!isGeneratingBrief) {
+                                        BalasoreHapticHelper.vibrateButtonClick(context)
                                         isGeneratingBrief = true
                                         coroutineScope.launch {
                                             val fresh = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
@@ -1588,9 +1958,12 @@ fun TourismScreen(
                                         }
                                     }
                                 },
+                                interactionSource = briefRefreshInteraction,
                                 shape = RoundedCornerShape(10.dp),
                                 contentPadding = PaddingValues(horizontal = 10.dp, vertical = 5.dp),
-                                modifier = Modifier.testTag("home_daily_news_brief_refresh_btn")
+                                modifier = Modifier
+                                    .dashboardPressFeedback(briefRefreshInteraction, pressedScale = 0.92f)
+                                    .testTag("home_daily_news_brief_refresh_btn")
                             ) {
                                 Icon(Icons.Default.Refresh, contentDescription = "Refresh Daily News Brief", modifier = Modifier.size(14.dp))
                                 Spacer(modifier = Modifier.width(4.dp))
@@ -1619,6 +1992,7 @@ fun TourismScreen(
                             )
                         }
                     }
+                }
                 }
             }
             item {
@@ -2764,6 +3138,28 @@ fun WeatherScreen(
                             onRefreshOpenWeather()
                         },
                         modifier = Modifier.testTag("weather_tab_aqi_telemetry_card")
+                    )
+                }
+                item {
+                    val liveComponents = airPollution.list.firstOrNull()?.components
+                    val pm25 = liveComponents?.pm2_5 ?: 18.4
+                    val pm10 = liveComponents?.pm10 ?: 36.2
+                    val cpcbAqi = BalasoreLiveAqiEstimator.computeIndiaCpcbAqi(pm25 = pm25, pm10 = pm10)
+                    BalasoreAqiThresholdAlertCard(
+                        currentAqi = cpcbAqi,
+                        pm25 = pm25,
+                        pm10 = pm10,
+                        isLiveReading = liveComponents != null,
+                        language = language,
+                        modifier = Modifier.testTag("weather_tab_aqi_threshold_alert_card")
+                    )
+                }
+                item {
+                    BalasoreAqiTrendAndParticulateSection(
+                        language = language,
+                        refreshKey = aqiRefreshTrigger,
+                        chartTestTag = "weather_tab_aqi_24h_recharts_card",
+                        breakdownTestTag = "weather_tab_particulate_breakdown_card"
                     )
                 }
                 item {

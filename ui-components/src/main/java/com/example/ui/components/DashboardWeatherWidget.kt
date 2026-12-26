@@ -347,11 +347,22 @@ fun DashboardWeatherWidget(
                     }
 
                     Column(horizontalAlignment = Alignment.End) {
-                        Text(
-                            text = "⛅",
-                            fontSize = 38.sp
-                        )
-                        Spacer(modifier = Modifier.height(4.dp))
+                        WeatherAnimatedConditionIcon(
+                            conditionKey = weather.condition,
+                            badgeSize = 54.dp,
+                            containerColor = Color.White.copy(alpha = 0.16f),
+                            borderColor = Color.White.copy(alpha = 0.34f),
+                            pulseTint = Color.White.copy(alpha = 0.5f),
+                            enablePulse = true,
+                            enableFloat = true,
+                            floatAmplitudeDp = 2.8f
+                        ) {
+                            Text(
+                                text = "⛅",
+                                fontSize = 30.sp
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(6.dp))
                         Surface(
                             shape = RoundedCornerShape(12.dp),
                             color = Color.White.copy(alpha = 0.2f),
@@ -392,6 +403,8 @@ fun DashboardWeatherWidget(
                     iconTint = Color(0xFF0284C7),
                     label = "Humidity",
                     value = weather.humidity,
+                    cycleDurationMs = 2150,
+                    floatAmplitudeDp = 2.0f,
                     modifier = Modifier.weight(1f)
                 )
                 MicroWeatherTile(
@@ -399,6 +412,8 @@ fun DashboardWeatherWidget(
                     iconTint = Color(0xFF16A34A),
                     label = "Wind",
                     value = weather.windSpeedKmh,
+                    cycleDurationMs = 1850,
+                    floatAmplitudeDp = 2.2f,
                     modifier = Modifier.weight(1f)
                 )
                 MicroWeatherTile(
@@ -406,6 +421,8 @@ fun DashboardWeatherWidget(
                     iconTint = Color(0xFFEA580C),
                     label = "AQI Air",
                     value = "54 (Good)",
+                    cycleDurationMs = 2450,
+                    floatAmplitudeDp = 1.9f,
                     modifier = Modifier.weight(1f)
                 )
             }
@@ -944,7 +961,9 @@ fun MicroWeatherTile(
     iconTint: Color,
     label: String,
     value: String,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    cycleDurationMs: Int = 2100,
+    floatAmplitudeDp: Float = 2.0f
 ) {
     Surface(
         modifier = modifier,
@@ -956,11 +975,15 @@ fun MicroWeatherTile(
             modifier = Modifier.padding(8.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Icon(
+            PulsingConditionVectorIcon(
                 imageVector = icon,
                 contentDescription = label,
                 tint = iconTint,
-                modifier = Modifier.size(16.dp)
+                iconSize = 17.dp,
+                enableFloat = true,
+                floatAmplitudeDp = floatAmplitudeDp,
+                pulseScaleMax = 1.12f,
+                cycleDurationMs = cycleDurationMs
             )
             Spacer(modifier = Modifier.height(2.dp))
             Text(

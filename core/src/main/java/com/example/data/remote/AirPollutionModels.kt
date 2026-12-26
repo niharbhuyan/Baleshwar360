@@ -58,3 +58,15 @@ data class OutdoorSafeHealthWindow(
     val suitableActivitiesOr: String,
     val iconEmoji: String
 )
+
+/**
+ * Single hourly data point for the 24-hour historical AQI Recharts trend graph.
+ */
+data class AqiHourlyTrendPoint(
+    val hourLabel: String,
+    val isoTime: String,
+    val aqiCpcb: Int,
+    val pm25: Double,
+    val pm10: Double,
+    val isLive: Boolean = true
+)

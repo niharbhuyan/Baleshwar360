@@ -67,6 +67,16 @@ interface OpenMeteoAirQualityService {
         @Query("timezone") timezone: String = "Asia/Kolkata"
     ): OpenMeteoAirQualityResponse
 
+    @GET("v1/air-quality")
+    suspend fun getBalasoreAirQuality24hHistory(
+        @Query("latitude") latitude: Double = 21.4934,
+        @Query("longitude") longitude: Double = 86.9135,
+        @Query("hourly") hourly: String = "pm10,pm2_5,european_aqi",
+        @Query("past_days") pastDays: Int = 1,
+        @Query("forecast_days") forecastDays: Int = 1,
+        @Query("timezone") timezone: String = "Asia/Kolkata"
+    ): OpenMeteoAirQualityResponse
+
     companion object {
         private const val BASE_URL = "https://air-quality-api.open-meteo.com/"
 
