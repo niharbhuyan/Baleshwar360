@@ -72,6 +72,8 @@ enum class UniqueFeatureSheetType {
     BALASORE_MAP_EXPLORER,
     // Dedicated Baleshwar Road Map (NH-16, NH-18, SH-57, SH-19, Coastal & Town Corridors)
     BALESHWAR_ROAD_MAP,
+    // Unified Balasore Tourism Hotspots Hub (Attractions, Historical Sites & Restaurants + Interactive Map)
+    BALASORE_TOURISM_HOTSPOTS_HUB,
     // 6 Extended Unique Suites with Auto-Updating Telemetry
     SALT_PAN_HERITAGE,
     HILSA_MIGRATION,
@@ -310,5 +312,7 @@ enum class UniqueFeatureSheetType {
     LOST_FOUND_COMMUNITY_BOARD,
     BLOCK_GRAM_PANCHAYAT_TRACKER,
     EXPLORE_BALASORE_PASSPORT,
-    OFFLINE_EMERGENCY_PACK
+    OFFLINE_EMERGENCY_PACK,
+    // Unified 8-Feature Auto-Updating Citizen Innovation Suite
+    BALASORE_ALL_FEATURES_SUITE
 }

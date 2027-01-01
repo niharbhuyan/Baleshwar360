@@ -2607,6 +2607,27 @@ class BalasoreViewModel(
         )
     }
 
+    fun openTourismHotspotsHub() {
+        _uiState.value = _uiState.value.copy(
+            activeFeatureSheet = UniqueFeatureSheetType.BALASORE_TOURISM_HOTSPOTS_HUB,
+            initialDirectoryCategory = null
+        )
+    }
+
+    var selectedAllFeaturesSuiteTab: com.example.data.sync.BalasoreSuiteTab =
+        com.example.data.sync.BalasoreSuiteTab.RIVER_FLOOD
+        private set
+
+    fun openAllFeaturesSuite(
+        initialTab: com.example.data.sync.BalasoreSuiteTab = com.example.data.sync.BalasoreSuiteTab.RIVER_FLOOD
+    ) {
+        selectedAllFeaturesSuiteTab = initialTab
+        _uiState.value = _uiState.value.copy(
+            activeFeatureSheet = UniqueFeatureSheetType.BALASORE_ALL_FEATURES_SUITE,
+            initialDirectoryCategory = null
+        )
+    }
+
     fun closeFeatureSheet() {
         _uiState.value = _uiState.value.copy(
             activeFeatureSheet = null,

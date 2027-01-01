@@ -366,6 +366,24 @@ fun BalasoreQuickHubSheet(
                 }
             ),
             QuickHubSubMenuItem(
+                id = "tourism_hotspots_hub",
+                category = QuickHubMenuCategory.COASTAL_WEATHER,
+                titleEn = "Tourism Hotspots & Dining",
+                titleOd = "ପର୍ଯ୍ୟଟନ, ଐତିହ୍ୟ ଓ ରେଷ୍ଟୁରାଣ୍ଟ",
+                subtitleEn = "Attractions, Historical Sites & Restaurants Map",
+                subtitleOd = "ପର୍ଯ୍ୟଟନ ସ୍ଥଳ, ଐତିହାସିକ କ୍ଷେତ୍ର ଓ ଖାଦ୍ୟ ମ୍ୟାପ୍",
+                badgeEn = "50+ SPOTS",
+                icon = Icons.Default.Explore,
+                iconTint = OceanBlue,
+                lightBg = Color(0xFFE0F2FE),
+                lightBorder = Color(0xFF38BDF8),
+                testTag = "quick_hub_tourism_hotspots_btn",
+                onClickAction = {
+                    onDismiss()
+                    onOpenFeatureSheet(UniqueFeatureSheetType.BALASORE_TOURISM_HOTSPOTS_HUB)
+                }
+            ),
+            QuickHubSubMenuItem(
                 id = "interactive_map",
                 category = QuickHubMenuCategory.COASTAL_WEATHER,
                 titleEn = "Interactive 360° Map",

@@ -306,6 +306,7 @@ fun TourismEditorialHeroCard(
     onOpenAdminPanel: () -> Unit,
     onShareApp: () -> Unit,
     onOpenRoadMap: () -> Unit = {},
+    onOpenTourismHub: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     Column(
@@ -530,6 +531,7 @@ fun TourismEditorialHeroCard(
         // Clean Horizontally Scrollable Material Icon Quick-Action Rail
         val quickActions = remember(isOdia, isSignedIn, activeUserName) {
             listOf(
+                HeroQuickActionItem("hero_open_tourism_hub_btn", if (isOdia) "ପର୍ଯ୍ୟଟନ ହବ୍" else "Hotspots", Icons.Default.Explore, OceanBlue, onOpenTourismHub),
                 HeroQuickActionItem("hero_open_road_map_btn", if (isOdia) "ସଡ଼କ ମ୍ୟାପ୍" else "Road Map", Icons.Default.Route, Color(0xFFD97706), onOpenRoadMap),
                 HeroQuickActionItem("hero_open_civic_eye_btn", if (isOdia) "ସିଭିକ୍ ଆଇ" else "Civic Eye", Icons.Default.ReportProblem, CoralOrange, onOpenCivicEye),
                 HeroQuickActionItem("hero_open_push_notifications_btn", if (isOdia) "ଆଲର୍ଟ" else "Tide Alerts", Icons.Default.NotificationsActive, OceanBlue, onOpenPushAlerts),

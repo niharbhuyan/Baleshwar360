@@ -10,6 +10,8 @@ import com.example.data.local.DailyNewsWeatherUpdateDao
 import com.example.data.local.DailyNewsWeatherUpdateEntity
 import com.example.data.local.NewsArticleEntity
 import com.example.data.local.NewsDao
+import com.example.data.local.SevereWeatherAlertDao
+import com.example.data.local.SevereWeatherAlertEntity
 import com.example.data.local.WeatherCacheEntity
 import com.example.data.local.WeatherDao
 import com.example.data.parser.BalasoreDailyDataParser
@@ -103,7 +105,8 @@ class BalasorePublicNewsWeatherService(
     private val weatherApiService: WeatherApiService = WeatherApiService.create(),
     private val httpClient: OkHttpClient = defaultHttpClient(),
     private val newsApiOrgClient: com.example.data.repository.NewsApiOrgClient = com.example.data.repository.NewsApiOrgClient(),
-    private val openWeatherApiKey: String = BuildConfig.OPENWEATHERMAP_API_KEY
+    private val openWeatherApiKey: String = BuildConfig.OPENWEATHERMAP_API_KEY,
+    private val severeWeatherAlertDao: SevereWeatherAlertDao? = null
 ) {
     private val moshi: Moshi = Moshi.Builder()
         .addLast(KotlinJsonAdapterFactory())
@@ -138,7 +141,8 @@ class BalasorePublicNewsWeatherService(
                 dailyUpdateDao = db.dailyNewsWeatherUpdateDao(),
                 weatherDao = db.weatherDao(),
                 newsDao = db.newsDao(),
-                cacheMetadataDao = db.cacheMetadataDao()
+                cacheMetadataDao = db.cacheMetadataDao(),
+                severeWeatherAlertDao = db.severeWeatherAlertDao()
             )
         }
 
@@ -314,6 +318,30 @@ class BalasorePublicNewsWeatherService(
                             lastUpdated = nowMs
                         )
                     )
+                    val normalizedLevel = alertLevel.trim().uppercase(Locale.US)
+                    if (severeWeatherAlertDao != null &&
+                        normalizedLevel in setOf("CYCLONE_ALERT", "CRITICAL", "SEVERE", "URGENT", "WARNING", "ADVISORY")
+                    ) {
+                        val bucket = nowMs / (6 * 60 * 60 * 1000L)
+                        runCatching {
+                            severeWeatherAlertDao.insertAlert(
+                                SevereWeatherAlertEntity(
+                                    id = "live_api_${normalizedLevel.lowercase(Locale.US)}_$bucket",
+                                    title = liveWeather.alertTitle.ifBlank { "Balasore Weather $normalizedLevel" },
+                                    odiaTitle = "ବାଲେଶ୍ୱର ପାଣିପାଗ ସତର୍କତା ($normalizedLevel)",
+                                    summary = alertMessage,
+                                    severity = normalizedLevel,
+                                    affectedZones = "Balasore Town, Chandipur, Remuna, Bhograi, Nilagiri",
+                                    issuingAuthority = liveWeather.sourceLabel,
+                                    validFromMillis = nowMs,
+                                    validUntilMillis = nowMs + (6 * 60 * 60 * 1000L),
+                                    receivedAtMillis = nowMs
+                                )
+                            )
+                        }.onFailure { err ->
+                            Log.w(TAG, "Severe alert Room persist notice: ${err.message}")
+                        }
+                    }
                 }
 
                 if (liveNews.isNotEmpty()) {

@@ -18,6 +18,7 @@ import com.example.data.parser.ParsedWeatherDigest
 import com.example.data.remote.OpenWeatherMapApiService
 import com.example.data.repository.NewsApiOrgClient
 import com.example.data.service.BalasorePublicNewsWeatherService
+import com.example.data.service.BalasorePublicTourismApiService
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -57,13 +58,19 @@ class DailyNewsWeatherSyncWorker(
 
         try {
             val previousWeather = runCatching { db.weatherDao().getWeatherCacheSync() }.getOrNull()
-            val (weatherDigest, rssArticles, newsApiArticles) = coroutineScope {
+            val tourismService = BalasorePublicTourismApiService.fromContext(applicationContext)
+            val (weatherDigest, rssArticles, newsApiArticles, tourismSyncResult) = coroutineScope {
                 val weatherJob = async { fetchParsedWeather(applicationContext) }
                 val rssJob = async { fetchParsedRssNews(httpClient) }
                 val newsApiJob = async { fetchParsedNewsApiArticles() }
-                Triple(weatherJob.await(), rssJob.await(), newsApiJob.await())
+                val tourismJob = async {
+                    runCatching { tourismService.fetchAndSyncPublicTourism(forceRefresh = true).getOrNull() }
+                        .getOrNull()
+                }
+                Quadruple(weatherJob.await(), rssJob.await(), newsApiJob.await(), tourismJob.await())
             }
             val mergedArticles = BalasoreDailyDataParser.deduplicateNews(newsApiArticles + rssArticles).take(25)
+            val tourismSyncedCount = tourismSyncResult?.totalSynced ?: 0
 
             // If OpenWeatherMap is unconfigured/unreachable, delegate weather fallback to keyless Open-Meteo service
             if (weatherDigest == null) {
@@ -78,11 +85,12 @@ class DailyNewsWeatherSyncWorker(
                     current = latestWeatherAfterFallback
                 )
                 refreshHomeScreenWidgets(applicationContext)
-                return@withContext if (fallbackRes.isSuccess || mergedArticles.isNotEmpty()) {
+                return@withContext if (fallbackRes.isSuccess || mergedArticles.isNotEmpty() || tourismSyncedCount > 0) {
                     Result.success(
                         workDataOf(
                             KEY_STATUS to "SUCCESS_FALLBACK",
                             KEY_NEWS_COUNT to mergedArticles.size,
+                            KEY_TOURISM_COUNT to tourismSyncedCount,
                             KEY_SEVERE_PUSH_DISPATCHED to fallbackDispatched,
                             KEY_SYNCED_AT to System.currentTimeMillis()
                         )
@@ -136,13 +144,14 @@ class DailyNewsWeatherSyncWorker(
 
             Log.i(
                 TAG,
-                "Daily NewsAPI + RSS + OpenWeatherMap sync succeeded: temp=${brief.weather.temperatureC}°C, news=${brief.news.totalCount}"
+                "Daily sync succeeded: temp=${brief.weather.temperatureC}°C, news=${brief.news.totalCount}, tourism=$tourismSyncedCount"
             )
             Result.success(
                 workDataOf(
                     KEY_STATUS to "SUCCESS",
                     KEY_WEATHER_PROVIDER to brief.weather.provider,
                     KEY_NEWS_COUNT to brief.news.totalCount,
+                    KEY_TOURISM_COUNT to tourismSyncedCount,
                     KEY_SEVERE_PUSH_DISPATCHED to severePushDispatched,
                     KEY_SYNCED_AT to brief.generatedAtMs
                 )
@@ -366,8 +375,16 @@ class DailyNewsWeatherSyncWorker(
         const val KEY_STATUS = "daily_sync_status"
         const val KEY_WEATHER_PROVIDER = "daily_weather_provider"
         const val KEY_NEWS_COUNT = "daily_news_count"
+        const val KEY_TOURISM_COUNT = "daily_tourism_count"
         const val KEY_SEVERE_PUSH_DISPATCHED = "daily_severe_push_dispatched"
         const val KEY_SYNCED_AT = "daily_synced_at"
+
+        private data class Quadruple<A, B, C, D>(
+            val first: A,
+            val second: B,
+            val third: C,
+            val fourth: D
+        )
 
         fun severityRank(level: String?): Int = when (level?.trim()?.uppercase()) {
             "CYCLONE_ALERT", "CRITICAL", "SEVERE" -> 4

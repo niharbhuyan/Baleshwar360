@@ -389,6 +389,7 @@ class MainActivity : ComponentActivity() {
                         com.example.data.sync.OdiaCalendarPanjikaAutoUpdateEngine.scheduleAutoUpdates(appCtx)
                         com.example.data.sync.EnglishHindiCalendarAutoUpdateEngine.scheduleAutoUpdates(appCtx)
                         com.example.data.sync.BalasorePulseProAutoEngine.scheduleAutoUpdates(appCtx)
+                        com.example.data.sync.BalasoreAllFeaturesAutoUpdateEngine.scheduleAutoUpdates(appCtx)
                     } catch (t: Throwable) {
                         Log.w("MainActivity", "SyncManager schedulePeriodicSync fallback: ${t.message}")
                     }
@@ -1031,6 +1032,9 @@ fun BalasoreApp(
                                 Triple("submenu_tourism_all", if (activeLang == AppLanguage.ODIA) "🌐 ସମସ୍ତ ସ୍ଥଳୀ" else "🌐 All Spots") {
                                     viewModel.setHotspotCategory("All")
                                 },
+                                Triple("submenu_tourism_hub", if (activeLang == AppLanguage.ODIA) "🧭 ପର୍ଯ୍ୟଟନ ହବ୍" else "🧭 Hotspots Hub") {
+                                    viewModel.openTourismHotspotsHub()
+                                },
                                 Triple("submenu_tourism_beach", if (activeLang == AppLanguage.ODIA) "🏖️ ବେଳାଭୂମି" else "🏖️ Beaches") {
                                     viewModel.setHotspotCategory("Beach")
                                 },
@@ -1062,6 +1066,9 @@ fun BalasoreApp(
                                 },
                                 Triple("submenu_hub_baleshwar_road_map", if (activeLang == AppLanguage.ODIA) "🛣️ ସଡ଼କ ମାନଚିତ୍ର" else "🛣️ Road Map") {
                                     viewModel.openBaleshwarRoadMap()
+                                },
+                                Triple("submenu_hub_tourism_hotspots", if (activeLang == AppLanguage.ODIA) "🧭 ପର୍ଯ୍ୟଟନ ଓ ଖାଦ୍ୟ" else "🧭 Hotspots & Food") {
+                                    viewModel.openTourismHotspotsHub()
                                 },
                                 Triple("submenu_hub_tide", if (activeLang == AppLanguage.ODIA) "🌊 ଚାନ୍ଦିପୁର ଜୁଆର" else "🌊 Chandipur Tide") {
                                     viewModel.openFeatureSheet(UniqueFeatureSheetType.CHANDIPUR_TIDE_TIMER)
@@ -1492,6 +1499,7 @@ fun BalasoreApp(
                             onNavigateToSpecialFeatures = { viewModel.selectTab(1) },
                             onOpenFeatureSheet = { viewModel.openFeatureSheet(it) },
                             onOpenSmartCitizenHub = { tab -> viewModel.openSmartCitizenHub(tab) },
+                            onOpenAllFeaturesSuite = { tab -> viewModel.openAllFeaturesSuite(tab) },
                             onOpenCitizenPlusHub = { tab -> viewModel.openCitizenPlusHub(tab) },
                             itineraryItems = uiState.itineraryItems,
                             liveEmergencyAlerts = uiState.liveEmergencyAlerts,
@@ -2110,6 +2118,29 @@ fun BalasoreApp(
                     ) {
                         com.example.ui.screens.BaleshwarRoadMapScreen(
                             language = uiState.language,
+                            onClose = { viewModel.closeFeatureSheet() }
+                        )
+                    }
+                }
+                UniqueFeatureSheetType.BALASORE_TOURISM_HOTSPOTS_HUB -> {
+                    ModalBottomSheet(
+                        onDismissRequest = { viewModel.closeFeatureSheet() },
+                        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+                    ) {
+                        com.example.ui.screens.BalasoreTourismHotspotsScreen(
+                            language = uiState.language,
+                            onClose = { viewModel.closeFeatureSheet() }
+                        )
+                    }
+                }
+                UniqueFeatureSheetType.BALASORE_ALL_FEATURES_SUITE -> {
+                    ModalBottomSheet(
+                        onDismissRequest = { viewModel.closeFeatureSheet() },
+                        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+                    ) {
+                        com.example.ui.screens.BalasoreAllFeaturesSuiteScreen(
+                            language = uiState.language,
+                            initialTab = viewModel.selectedAllFeaturesSuiteTab,
                             onClose = { viewModel.closeFeatureSheet() }
                         )
                     }

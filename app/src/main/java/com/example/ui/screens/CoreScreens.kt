@@ -242,6 +242,7 @@ fun TourismScreen(
     onNavigateToSpecialFeatures: () -> Unit = {},
     onOpenFeatureSheet: (UniqueFeatureSheetType) -> Unit = {},
     onOpenSmartCitizenHub: (com.example.data.model.SmartCitizenHubTab) -> Unit = {},
+    onOpenAllFeaturesSuite: (com.example.data.sync.BalasoreSuiteTab) -> Unit = {},
     onOpenCitizenPlusHub: (com.example.data.model.CitizenPlusTab) -> Unit = {},
     itineraryItems: List<ItineraryItemEntity> = emptyList(),
     liveEmergencyAlerts: List<EmergencyAlertDto> = emptyList(),
@@ -496,6 +497,10 @@ fun TourismScreen(
                 onOpenRoadMap = {
                     BalasoreHapticHelper.vibrateButtonClick(context)
                     onOpenFeatureSheet(UniqueFeatureSheetType.BALESHWAR_ROAD_MAP)
+                },
+                onOpenTourismHub = {
+                    BalasoreHapticHelper.vibrateButtonClick(context)
+                    onOpenFeatureSheet(UniqueFeatureSheetType.BALASORE_TOURISM_HOTSPOTS_HUB)
                 }
             )
         }
@@ -798,23 +803,50 @@ fun TourismScreen(
         }
 
         if (activeSectionMode == TourismSectionMode.DISCOVER) {
+            // Unified Balasore Tourism Hotspots Entry Card (Attractions, Historical Sites & Restaurants + Interactive Map)
+            item {
+                com.example.ui.components.BalasoreTourismHotspotsEntryCard(
+                    language = language,
+                    onOpenHotspotsHub = {
+                        BalasoreHapticHelper.vibrateButtonClick(context)
+                        onOpenFeatureSheet(UniqueFeatureSheetType.BALASORE_TOURISM_HOTSPOTS_HUB)
+                    },
+                    modifier = Modifier.padding(horizontal = 16.dp)
+                )
+            }
+
             // Interactive Balasore Tourism Location Pin Map & Get Directions Explorer
             item {
                 com.example.ui.features.tourism.BalasoreTourismInteractivePinExplorer(
                     hotspots = filteredHotspots.ifEmpty { effectiveHotspots },
                     isOdia = isOdia,
                     onOpenSpotDetails = { selectedDetailHotspot = it },
-                    onOpenFullMap = { onOpenFeatureSheet(UniqueFeatureSheetType.OSM_OFFLINE_TOURISM_MAP) }
+                    onOpenFullMap = { onOpenFeatureSheet(UniqueFeatureSheetType.BALASORE_TOURISM_HOTSPOTS_HUB) }
                 )
             }
 
-            // Real-Time Balasore News & Weather Mobile Dashboard Card (Live Open-Meteo/OWM + Regional News)
+            // Unified Live Hub: Real-Time Weather Alerts, Local News & Public API Tourism Hotspots
             item {
-                com.example.ui.components.BalasoreDailyNewsWeatherDashboardCard(
+                com.example.ui.components.BalasoreUnifiedDailyHubCard(
                     language = language,
                     onOpenFullWeather = onNavigateToWeather,
-                    onOpenNewsArticleFallback = {
+                    onOpenAllNews = {
                         onOpenFeatureSheet(UniqueFeatureSheetType.BALASORE_AUTO_UPDATE_CENTER)
+                    },
+                    onOpenTourismHub = {
+                        BalasoreHapticHelper.vibrateButtonClick(context)
+                        onOpenFeatureSheet(UniqueFeatureSheetType.BALASORE_TOURISM_HOTSPOTS_HUB)
+                    }
+                )
+            }
+
+            // All 8 Auto-Updating Balasore Innovation Features (Floods, Seabed, Voice, Tours, Mandi, Trips, Blood/L&F, Cyclone Kit)
+            item {
+                com.example.ui.components.BalasoreAllFeaturesEntryCard(
+                    language = language,
+                    onOpenModule = { tab ->
+                        BalasoreHapticHelper.vibrateButtonClick(context)
+                        onOpenAllFeaturesSuite(tab)
                     }
                 )
             }
